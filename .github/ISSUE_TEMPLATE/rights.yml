@@ -1,0 +1,30 @@
+name: Rights concern or takedown request
+description: Report a copyright, trademark or other rights concern about material hosted here.
+title: "[Rights] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report will be public.** Leave out personal details, confidential records and game files.
+        See [our process](https://github.com/seandettmann/isaacdsplus/blob/main/TAKEDOWN.md) for formal reporting options.
+  - type: input
+    id: location
+    attributes:
+      label: Affected content
+      description: Which exact page URL or file path should we review?
+    validations:
+      required: true
+  - type: textarea
+    id: concern
+    attributes:
+      label: Work or right involved
+      description: Identify the original work or mark and briefly explain the concern. Include a public reference if available.
+    validations:
+      required: true
+  - type: textarea
+    id: remedy
+    attributes:
+      label: Requested action
+      description: What would resolve your concern?
+    validations:
+      required: true
