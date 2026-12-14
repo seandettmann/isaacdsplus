@@ -1,0 +1,61 @@
+name: Attach signed APK to a draft
+on:
+  push:
+    branches: [main]
+    paths: [release.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dsplus-draft
+  cancel-in-progress: false
+
+jobs:
+  attach:
+    if: github.repository == 'seandettmann/isaacdsplus' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PIN: f284482db51b5943bb17edd924521957434cc56ceaac23d876721137b913ffe5
+    steps:
+      - name: Verify package, signer and draft before attaching
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api -H 'Accept: application/vnd.github.raw+json' "$repo/contents/release.json?ref=$GITHUB_SHA" > release.json
+          tag=$(jq -er '.tag' release.json)
+          id=$(jq -er '.draft_id' release.json)
+          blob=$(jq -er '.blob' release.json)
+          sha=$(jq -er '.sha256' release.json)
+          code=$(jq -er '.version_code' release.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-test\.[0-9]+$ ]]
+          [[ "$id" =~ ^[0-9]+$ && "$code" =~ ^[0-9]+$ ]]
+          [[ "$sha" =~ ^[a-f0-9]{64}$ && "$blob" =~ ^[a-f0-9]{40}$ ]]
+          apk="isaacdsplus-${tag#v}.apk"
+          gh api "$repo/releases/$id" > draft.json
+          jq -e --arg tag "$tag" --arg sha "$sha" '
+            .draft and .prerelease and .tag_name == $tag and .target_commitish == "main"
+            and (.assets|length == 0) and (.body|contains($sha))' draft.json
+          # The signed file is staged as a GitHub blob, never in the source tree.
+          gh api -H 'Accept: application/vnd.github.raw+json' "$repo/git/blobs/$blob" > "$apk"
+          echo "$sha  $apk" | sha256sum --check
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$tools" verify --print-certs "$apk" > cert.txt
+          [[ "$(grep -c 'certificate SHA-256 digest:' cert.txt)" == 1 ]]
+          grep -Fx "Signer #1 certificate SHA-256 digest: $PIN" cert.txt
+          "$(dirname "$tools")/aapt" dump badging "$apk" > package.txt
+          grep -F "package: name='io.github.isaacrecomp.thorpreview' versionCode='$code' versionName='${tag#v}'" package.txt
+          grep -Fx "native-code: 'arm64-v8a'" package.txt
+          if grep -q 'application-debuggable' package.txt; then exit 1; fi
+          gh release upload "$tag" "$apk" --repo "$GITHUB_REPOSITORY"
+          gh api "$repo/releases/$id" | jq -e --arg apk "$apk" --arg digest "sha256:$sha" '
+            .draft and .prerelease and (.assets|length == 1)
+            and .assets[0].name == $apk and .assets[0].state == "uploaded"
+            and .assets[0].digest == $digest'
