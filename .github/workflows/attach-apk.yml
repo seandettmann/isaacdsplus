@@ -46,11 +46,12 @@ jobs:
           # The signed file is staged as a GitHub blob, never in the source tree.
           gh api -H 'Accept: application/vnd.github.raw+json' "$repo/git/blobs/$blob" > "$apk"
           echo "$sha  $apk" | sha256sum --check
-          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-          "$tools" verify --print-certs "$apk" > cert.txt
+          tools="$ANDROID_HOME/build-tools/34.0.0"
+          test -x "$tools/apksigner" || { echo "::error::Missing Android build tools 34.0.0"; exit 1; }
+          "$tools/apksigner" verify --verbose --print-certs "$apk" | tee cert.txt
           [[ "$(grep -c 'certificate SHA-256 digest:' cert.txt)" == 1 ]]
           grep -Fx "Signer #1 certificate SHA-256 digest: $PIN" cert.txt
-          "$(dirname "$tools")/aapt" dump badging "$apk" > package.txt
+          "$tools/aapt" dump badging "$apk" | tee package.txt
           grep -F "package: name='io.github.isaacrecomp.thorpreview' versionCode='$code' versionName='${tag#v}'" package.txt
           grep -Fx "native-code: 'arm64-v8a'" package.txt
           if grep -q 'application-debuggable' package.txt; then exit 1; fi
