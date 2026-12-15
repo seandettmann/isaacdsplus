@@ -11,7 +11,7 @@ DS+ is an independent Android project exploring dual-screen play on the AYN Thor
 
 ## Install the ARM64 test build
 
-[DS+ 0.0.15 test 2 · Release notes and download](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.15-test.2)
+[DS+ 0.0.16 test 7 · Release notes and download](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16-test.7)
 
 DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy of the [original 2011 game](https://store.steampowered.com/app/113200/). Expansion content requires [Wrath of the Lamb](https://store.steampowered.com/app/113204/). Rebirth is a separate game.
 
@@ -23,10 +23,10 @@ Steam setup uses the unofficial JavaSteam client and requires Internet access. D
 
 ### Upgrades and saves
 
-**Update 0.0.14-test.1 in place.** Back up any existing saves first. Earlier disposable builds have a different certificate. If Android reports a signature conflict, stop and protect your saves before changing the installation.
+**Update previous public test builds in place.** Back up any existing saves first. Earlier disposable builds have a different certificate. If Android reports a signature conflict, stop and protect your saves before changing the installation.
 
 - A new Steam installation keeps game data and saves in private app storage. Uninstalling DS+ or clearing storage deletes private data. To export a save, long-press the app icon and choose **Local achievements → Save management**.
-- If you already use shared storage and DS+ cannot see it, choose **Use existing IsaacFlash folder** before signing in. Only shared storage requires a storage grant, including **All files access** on Android 11 or later. An accessible shared `IsaacFlash` folder keeps its save and settings locations. Custom paths in `IsaacFlash/datadir.txt` and external `IsaacFlash` folders still take precedence over `/storage/emulated/0/IsaacFlash/`.
+- If you already use shared storage and DS+ cannot see it, choose **Use local files** before signing in. Only shared storage requires a storage grant, including **All files access** on Android 11 or later. An accessible shared `IsaacFlash` folder keeps its save and settings locations. Custom paths in `IsaacFlash/datadir.txt` and external `IsaacFlash` folders still take precedence over `/storage/emulated/0/IsaacFlash/`.
 
 ### Split the HUD across both screens
 
