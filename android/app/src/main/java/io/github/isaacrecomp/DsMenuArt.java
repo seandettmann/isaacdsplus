@@ -33,7 +33,7 @@ final class DsMenuArt {
         HOME(0, null), EDITION(0, null), CONNECT(2, Label.CONNECT), SCAN(-1, Label.SCAN),
         LOGIN(0, Label.LOGIN), LICENSE(4, Label.LICENSE), CATALOG(4, Label.CATALOG),
         DOWNLOAD(6, Label.DOWNLOAD), RECONNECT(6, Label.RECONNECT),
-        CHECK(8, Label.CHECK), VERIFY(8, Label.VERIFY),
+        CLOUD(6, null), CHECK(8, Label.CHECK), VERIFY(8, Label.VERIFY),
         START_FAILED(10, Label.START_FAILED), PAUSED(10, Label.PAUSED),
         STORAGE(10, Label.STORAGE), UNSUPPORTED(10, Label.UNSUPPORTED);
 
@@ -50,6 +50,7 @@ final class DsMenuArt {
             switch (stage) {
                 case LOCAL: return CHECK;
                 case LOGIN: return LOGIN;
+                case CLOUD: return CLOUD;
                 case LICENSE: return LICENSE;
                 case CATALOG: return CATALOG;
                 case SCAN: return SCAN;
@@ -81,7 +82,7 @@ final class DsMenuArt {
             figure(sheet, 2 + frame, 384, 337, 212, 202);
         } else {
             if (scene.tile >= 0) figure(sheet, scene.tile + frame, 60, 132, 500, 460);
-            label(sheet, scene.heading, 565, scene.headingY());
+            if (scene.heading != null) label(sheet, scene.heading, 565, scene.headingY());
         }
         if (selectedY >= 0) sheet.draw(frame * 60, 1700, 60, 60, 614, selectedY - 30, 60, 60);
         if (scene == Scene.SCAN) {

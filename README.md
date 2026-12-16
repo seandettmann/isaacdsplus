@@ -19,18 +19,18 @@ DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy
 2. Open DS+. If it finds a compatible game, it starts offline. Otherwise, choose **Sign in with Steam**. On a separate phone, open Steam Guard in Steam Mobile, scan the QR code and review the request. Approve only a sign-in you started for **Isaac DS+ on Android**.
 3. DS+ checks ownership, downloads and verifies `Isaac.exe` and starts the game. After setup you can play offline.
 
-Steam setup uses the unofficial JavaSteam client and requires Internet access. DS+ keeps session tokens in memory during setup. It never asks for your Steam password. Steam Cloud save import and achievement sync are disabled. Keep QR codes, game files, saves, account details and raw logs out of public issues.
+Steam setup uses the unofficial JavaSteam client and requires Internet access. DS+ keeps session tokens in memory during setup. It never asks for your Steam password. On Thor, tap **⚙ → Save Management** on the lower title screen. This closes the running game. Back reopens the original edition. You can also use the launcher shortcut **Local achievements → Save management**. Select the matching edition, export a recovery copy, then choose **Import file** or **Import from Steam Cloud**. For Cloud import, use Steam Guard. Review the local replacement before confirming. Only supported serial.txt progress transfers. Steam does not identify the edition reliably. There are no Cloud uploads or Steam achievement writes. Keep QR codes, game files, saves, account details and raw logs out of public issues.
 
 ### Upgrades and saves
 
 **Test.18 and test.21 share the current signer.** Older releases such as test.7 require a separate save backup before reinstalling. Back up any existing saves first. Earlier disposable builds have a different certificate. If Android reports a signature conflict, stop and protect your saves before changing the installation.
 
-- A new Steam installation keeps game data and saves in private app storage. Uninstalling DS+ or clearing storage deletes private data. To export a save, long-press the app icon and choose **Local achievements → Save management**.
+- A new Steam installation keeps game data and saves in private app storage. Uninstalling DS+ or clearing storage deletes private data. Choose **Export active save** and keep the suggested filename. Recovery copies preserve local data. IsaacRecomp, Flash and Steam exports are for transfer. Follow the displayed filename instructions on the destination device.
 - If you already use shared storage and DS+ cannot see it, choose **Use local files** before signing in. Only shared storage requires a storage grant, including **All files access** on Android 11 or later. An accessible shared `IsaacFlash` folder keeps its save and settings locations. Custom paths in `IsaacFlash/datadir.txt` and external `IsaacFlash` folders still take precedence over `/storage/emulated/0/IsaacFlash/`.
 
 ### Split the HUD across both screens
 
-A fresh install keeps the upper HUD visible and previews it on the lower display. To enable the experimental split with a physical controller, long-press the app icon and choose **Local achievements → Display settings → Split HUD (controller only) → Save for next launch**. Restart DS+ with mods disabled and a single eligible secondary display. Gameplay touch controls are disabled in split mode. Select **Mirror HUD** to restore the preview.
+Thor defaults to controller-only split during gameplay unless you saved a display choice. The regular HUD stays off the upper screen from the first game frame, even during the title fade or a stalled lower draw. Disconnecting the lower display restores the standard layout. Contextual boss health stays on top. To enable split manually, use the title gear and choose **Display & Map → Split HUD (controller only) → Save for next launch**. Restart DS+ with mods disabled and a single eligible secondary display. Gameplay touch controls are disabled in split mode. Select **Mirror HUD** to restore the preview.
 
 ### Build and updates
 

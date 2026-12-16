@@ -70,7 +70,7 @@ final class DsProgress {
         int n=0; for(int i=0;i<ids.length;i++)if(ids[i]!=null&&flags.get(i))n++; return n;
     }
     private static IllegalArgumentException bad() {return new IllegalArgumentException("Invalid native save or candidate ledger");}
-    private static final class Reader {
+    static final class Reader {
         final byte[] b; int p;
         Reader(byte[] b){this.b=b;}
         int get(){if(p>=b.length)throw bad();return b[p++]&255;}

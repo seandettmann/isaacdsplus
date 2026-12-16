@@ -16,12 +16,43 @@ import android.view.Window;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
+import android.widget.FrameLayout;
+import android.content.SharedPreferences;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** Non-interactive secondary display preview. SDL keeps sole ownership of the game and controller. */
+/** SDL owns gameplay. Only the title overlay accepts lower-display input. */
 final class ThorPresentationController implements DisplayManager.DisplayListener {
     private static final String TAG = "IsaacFlashThor";
     private final IsaacActivity activity;
+    private final SharedPreferences titlePrefs;
+    private final Random titleRandom = new Random();
+
+    // Called only on the render thread, once per title visit. This preference
+    // is independent of game saves, edition selection and gameplay RNG.
+    int nextTitlePhoto() {
+        if (titlePrefs == null) return 0;
+        int state = DsTitlePhotos.next(titlePrefs.getInt("bag", 0), titleRandom);
+        titlePrefs.edit().putInt("bag", state).apply();
+        return 1 + DsTitlePhotos.index(state);
+    }
+    private volatile boolean titleActive;
+    private int[] titleInk;
+    private int titleEdition;
+
+    void labels(int frameGeneration,int edition,int[] pixels){
+        if(frameGeneration!=generation)return;
+        titleActive=edition>=0;
+        ui.post(()->{
+            if(frameGeneration!=generation)return;
+            titleInk=pixels;
+            titleEdition=edition;
+            if(edition<0 && presentation!=null)presentation.hideMenu();
+        });
+    }
+    boolean menuKey(android.view.KeyEvent event){
+        return titleActive && presentation!=null && presentation.menu!=null && presentation.menu.key(event);
+    }
     private final DisplayManager manager;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Preview presentation;
@@ -61,6 +92,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     }
     ThorPresentationController(IsaacActivity activity) {
         this.activity=activity;
+        titlePrefs = DsThorKeys.THOR ? activity.getSharedPreferences("ds_title_photos", Context.MODE_PRIVATE) : null;
         manager=(DisplayManager)activity.getSystemService(Context.DISPLAY_SERVICE);
     }
     int previewHeight() { return height; }
@@ -68,7 +100,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     boolean frameReady(int expectedGeneration, int token) {
         synchronized(lock) {
             long age=SystemClock.elapsedRealtime()-acknowledgedAt;
-            return height>0 && expectedGeneration==generation && token!=0 && acknowledgedToken==token && age>=0 && age<=350;
+            return height>0 && expectedGeneration==generation && token>0 && acknowledgedToken==token && age>=0 && age<=350;
         }
     }
     private void invalidateFrames() {
@@ -86,6 +118,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         close();
     }
     private void close() {
+        titleActive=false;titleInk=null;
         invalidateFrames();
         Preview old=presentation;
         presentation=null;
@@ -137,7 +170,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         if(pixels!=null && (w!=640 || h!=height || pixels.length!=w*h)) return;
         synchronized(lock) {
             if(height==0 || frameGeneration!=generation || (pixels!=null && h!=height)) return;
-            if(pixels==null) { clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
+            if(pixels==null || token<0) { clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
             pending=new Frame(frameGeneration,token,w,h,pixels,clearSerial);
             if(posted) return;
             posted=true;
@@ -161,7 +194,18 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         }
     }
     private final class Preview extends Presentation {
-        private ImageView image;
+        private ImageView image, photo;
+        private DsTitleMenu menu;
+        private void hideMenu(){
+            if(menu!=null && menu.getVisibility()==View.VISIBLE){
+                menu.hide();
+                if(getWindow()!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            }
+        }
+        private boolean canOpen(){
+            return presentation==this && showingPhoto && titleActive && titleEdition>=0 && !activity.isFinishing();
+        }
+        private boolean showingPhoto;
         private Bitmap bitmap;
         // Keep only the latest metadata. Never retain the submitted pixel array.
         private int drawGeneration, drawToken;
@@ -169,7 +213,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         private void acknowledgeDraw() {
             synchronized(lock) {
                 if(presentation==this && drawGeneration==generation && drawSerial==clearSerial
-                        && height>0 && drawToken!=0) {
+                        && height>0 && drawToken>0) {
                     acknowledgedToken=drawToken;
                     retries=0;
                     acknowledgedAt=SystemClock.elapsedRealtime();
@@ -191,20 +235,75 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             image=new ImageView(getContext()) {
                 @Override protected void onDraw(android.graphics.Canvas canvas) {
                     super.onDraw(canvas);
-                    if(getDrawable()!=null) acknowledgeDraw();
+                    if(getDrawable()!=null && photo.getVisibility()!=View.VISIBLE) acknowledgeDraw();
                 }
             };
             image.setBackgroundColor(Color.BLACK); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            setContentView(image);
+            photo = new ImageView(getContext());
+            photo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            photo.setVisibility(View.GONE);
+            FrameLayout layers = new FrameLayout(getContext());
+            layers.addView(image);
+            layers.addView(photo);
+            menu=new DsTitleMenu(getContext(),()->{
+                if(canOpen())DsSaveHandoff.begin(activity,titleEdition);
+            },()->{
+                if(canOpen())activity.startActivity(new android.content.Intent(activity,DsSettingsActivity.class));
+            });
+            layers.addView(menu);
+            setContentView(layers);
+        }
+
+        private void clearPhoto() {
+            hideMenu();
+            showingPhoto = false;
+            photo.animate().cancel();
+            photo.setVisibility(View.GONE);
+            photo.setImageDrawable(null);
+        }
+
+        private void showPhoto(Frame f) {
+            clearPhoto();
+            drawToken = 0;
+            image.setImageDrawable(null);
+            photo.setImageBitmap(Bitmap.createBitmap(f.pixels, f.w, f.h, Bitmap.Config.ARGB_8888));
+            photo.setAlpha(0f);
+            photo.setVisibility(View.VISIBLE);
+            showingPhoto = true;
+            if(canOpen() && getWindow()!=null){
+                menu.show(titleInk);
+                titleInk=null;
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            }
+            photo.animate().alpha(1f).setDuration(350).start();
         }
         boolean draw(Frame f) {
             if(image==null || !isShowing()) return false;
-            if(f.pixels==null) { drawToken=0; image.setImageDrawable(null); return false; }
+            if (f.pixels == null) {
+                clearPhoto();
+                drawToken = 0;
+                image.setImageDrawable(null);
+                return false;
+            }
+            if (f.token < 0) {
+                showPhoto(f);
+                return false;
+            }
             if(bitmap==null || bitmap.getWidth()!=f.w || bitmap.getHeight()!=f.h) {
                 bitmap=Bitmap.createBitmap(f.w,f.h,Bitmap.Config.ARGB_8888);
             }
             bitmap.setPixels(f.pixels,0,f.w,0,0,f.w,f.h);
             if(image.getDrawable()==null || !(image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) || ((android.graphics.drawable.BitmapDrawable)image.getDrawable()).getBitmap()!=bitmap) image.setImageBitmap(bitmap);
+            if (showingPhoto) {
+                hideMenu();
+                showingPhoto = false;
+                photo.animate().cancel();
+                photo.animate().alpha(0f).setDuration(300).withEndAction(() -> {
+                    photo.setVisibility(View.GONE);
+                    photo.setImageDrawable(null);
+                    image.invalidate();
+                }).start();
+            }
             drawGeneration=f.generation;
             drawSerial=f.clearSerial;
             drawToken=f.token;

@@ -156,17 +156,31 @@ final class DsSteamSession {
         }
     }
 
+    private void authenticate() throws Exception {
+        connect(servers(), 7);
+        SteamUser user = client.getHandler(SteamUser.class);
+        view.stage(DsSetupTimer.Stage.REQUEST, "Requesting a Steam Guard QR code…");
+        signIn(user);
+        view.stage(DsSetupTimer.Stage.LICENSE, "Checking your Steam license…");
+        AppOwnershipTicketCallback ticket = await(apps.getAppOwnershipTicket(APP).toFuture());
+        if (!licensed(ticket.getResult(), ticket.getAppID(), ticket.getTicket()))
+            throw new Problem("Steam couldn’t verify ownership. Sign in with an account that owns the original The Binding of Isaac (2011).");
+    }
+
+    byte[] readCloud() throws Exception {
+        try {
+            authenticate();
+            view.stage(DsSetupTimer.Stage.CLOUD, "Reading Steam Cloud…");
+            return DsSteamCloud.download(this, http);
+        } finally {
+            close();
+        }
+    }
+
     void install(File root, Predicate<File> supported) throws Exception {
         try {
-            connect(servers(), 7);
-            SteamUser user = client.getHandler(SteamUser.class);
+            authenticate();
             try (Client cdn = new Client(client)) {
-                view.stage(DsSetupTimer.Stage.REQUEST, "Requesting a Steam Guard QR code…");
-                signIn(user);
-                view.stage(DsSetupTimer.Stage.LICENSE, "Checking your Steam license…");
-                AppOwnershipTicketCallback ticket = await(apps.getAppOwnershipTicket(APP).toFuture());
-                if (!licensed(ticket.getResult(), ticket.getAppID(), ticket.getTicket()))
-                    throw new Problem("Steam couldn’t verify ownership. Sign in with an account that owns the original The Binding of Isaac (2011).");
                 view.stage(DsSetupTimer.Stage.CATALOG, "Finding the Windows edition…");
                 new DsSteamContent(this, cdn).download(root, supported);
             }

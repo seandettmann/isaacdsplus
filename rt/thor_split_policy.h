@@ -25,7 +25,9 @@ public:
     void invalidate() { token_=token_==std::numeric_limits<int>::max()?1:token_+1; }
     int token() const { return token_; }
 };
-inline bool allowSplit(bool eligible,int height,bool preview,bool map,bool acknowledged) {
-    return eligible && height>0 && preview && map && acknowledged;
+// The upper pass must be stable before the first lower draw and across
+// room/epoch changes. Acknowledgements describe lower health only.
+constexpr bool cleanPrimary(bool requested, int height, bool gameFrame, bool stock, bool touch) {
+    return requested && height > 0 && gameFrame && stock && !touch;
 }
 }

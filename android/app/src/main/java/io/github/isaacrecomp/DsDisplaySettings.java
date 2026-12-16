@@ -4,6 +4,7 @@ package io.github.isaacrecomp;
 final class DsDisplaySettings {
     private DsDisplaySettings() {}
     static final int INHERIT=0, MIRROR=1, SPLIT=2;
+    static int defaultMode(boolean thor) { return thor ? SPLIT : INHERIT; }
     static int pack(int mode,int rate) {
         if(mode<0||mode>2||!(rate==0||rate>=5&&rate<=30)) return 0;
         return mode | (rate<<2);

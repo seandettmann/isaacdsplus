@@ -13,7 +13,7 @@ public final class DsSettingsActivity extends Activity {
     static int readMap(Context c){try{int p=c.getSharedPreferences(PREF,MODE_PRIVATE).getInt(MAP_KEY,0);return DsMapSettings.valid(p)?p:0;}catch(RuntimeException e){return 0;}}
     private static final int[] RATES={0,5,10,15,20,25,30};
     static int read(Context c){
-        try {int p=c.getSharedPreferences(PREF,MODE_PRIVATE).getInt(KEY,0);return DsDisplaySettings.valid(p)?p:0;}
+        try {int p=c.getSharedPreferences(PREF,MODE_PRIVATE).getInt(KEY,DsDisplaySettings.defaultMode(DsThorKeys.THOR));return DsDisplaySettings.valid(p)?p:0;}
         catch(RuntimeException e){return 0;}
     }
     private TextView text(String s){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setPadding(0,8,0,8);return t;}
@@ -28,6 +28,6 @@ public final class DsSettingsActivity extends Activity {
         page.addView(text("Map background"));Spinner background=spinner(new String[]{"Black", "Charcoal", "Warm brown"});background.setSelection(DsMapSettings.background(appearance));page.addView(background);
         TextView status=text("");Button save=new Button(this);save.setText("Save for next launch");page.addView(save);page.addView(status);
         save.setOnClickListener(v->{int p=DsDisplaySettings.pack(mode.getSelectedItemPosition(),RATES[rate.getSelectedItemPosition()]);boolean ok=getSharedPreferences(PREF,MODE_PRIVATE).edit().putInt(KEY,p).putInt(MAP_KEY,DsMapSettings.pack(size.getSelectedItemPosition(),background.getSelectedItemPosition())).commit();status.setText(ok?"Saved. Restart the game normally to apply.":"Settings write failed.");});
-        Button reset=new Button(this);reset.setText("Use INI defaults");page.addView(reset);reset.setOnClickListener(v->{boolean ok=getSharedPreferences(PREF,MODE_PRIVATE).edit().remove(KEY).remove(MAP_KEY).commit();if(ok){mode.setSelection(0);rate.setSelection(0);size.setSelection(0);background.setSelection(0);}status.setText(ok?"INI settings restored for next launch.":"Settings write failed.");});
+        Button reset=new Button(this);reset.setText("Use INI defaults");page.addView(reset);reset.setOnClickListener(v->{boolean ok=getSharedPreferences(PREF,MODE_PRIVATE).edit().putInt(KEY,DsDisplaySettings.INHERIT).remove(MAP_KEY).commit();if(ok){mode.setSelection(0);rate.setSelection(0);size.setSelection(0);background.setSelection(0);}status.setText(ok?"INI settings restored for next launch.":"Settings write failed.");});
     }
 }

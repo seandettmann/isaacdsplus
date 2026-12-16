@@ -40,6 +40,7 @@ final class DsSetupTimer {
         SCAN("waiting for Steam Guard", 180),
         LOGIN("signing in to Steam", 45),
         LICENSE("checking game ownership", 45),
+        CLOUD("reading Steam Cloud", 120),
         CATALOG("finding the Windows edition", 60),
         DOWNLOAD("downloading the game", 60),
         VERIFY("checking the game file", 60);

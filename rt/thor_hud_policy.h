@@ -31,6 +31,56 @@ constexpr bool drawNode(Pass pass,bool map,bool directHudChild,bool contextual,b
     return true;
 }
 struct Bounds { double x0,y0,x1,y1; };
+// The original life clip uses 27 x 22.5 cells with 25 x 20 artwork.
+// Keep the LIFE heading separate and scale only occupied container sprites.
+struct HeartGrid {
+    uint32_t parent=0;
+    std::array<uint32_t,12> ids{};
+    struct Cell { double scale,x,y; };
+    static int slot(std::string_view name) {
+        if (name.size()<2 || name.size()>3 || name[0]!='h') return -1;
+        int index=0;
+        for (char c:name.substr(1)) {
+            if (c<'0' || c>'9') return -1;
+            index=index*10+c-'0';
+        }
+        return index;
+    }
+    std::optional<Cell> cell(uint32_t uid) const {
+        if (!uid) return {};
+        int count=0, index=-1;
+        for (auto id:ids) if (id) {
+            if (id==uid) index=count;
+            ++count;
+        }
+        if (index<0) return {};
+        int cols=std::min(count,6);
+        double scale=6./std::max(3,cols);
+        double cx=81.+(index%6-(cols-1)*.5)*27.*scale;
+        double cy=count<=6 ? 21.75 : 10.5+22.5*(index/6);
+        return Cell{scale,cx-12.5*scale,cy-10.*scale};
+    }
+};
+
+// Fit the original strip without its empty map column. Keep a stable minimum
+// span so pickup digits, heart flashes and item animation don't move the row.
+struct LowerHud {
+    double left=244, right=580, bottom=78;
+    void include(Bounds b) {
+        if (!(b.x0<b.x1 && b.y0<b.y1 && b.y1>0 && b.y0<120)) return;
+        // The stage-wide backdrop fills the crop, but must not dictate the zoom.
+        if (b.x0<=8 && b.x1>=632) return;
+        left=std::min(left,std::max(0.,b.x0));
+        right=std::max(right,std::min(640.,b.x1));
+        bottom=std::max(bottom,std::min(120.,b.y1));
+    }
+    struct Fit { double scale, x; int height; };
+    Fit fit(int w,int h) const {
+        // Leave space for map margins even on a short external display.
+        double scale=std::min({1.8*w/640.,w/(right-left+16.),(h-96.)/bottom});
+        return {scale,(w-(left+right)*scale)*.5,int(std::ceil(bottom*scale))};
+    }
+};
 struct Offset { double x,y; };
 inline bool valid(Bounds b) {
     return std::isfinite(b.x0)&&std::isfinite(b.y0)&&std::isfinite(b.x1)&&std::isfinite(b.y1)&&b.x1>b.x0&&b.y1>b.y0;

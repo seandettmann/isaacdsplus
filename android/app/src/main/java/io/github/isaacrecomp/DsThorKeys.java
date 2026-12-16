@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /** Translate both edges once, before SDL, menu navigation and custom bindings. */
 final class DsThorKeys {
-    private static final boolean THOR = (Build.MODEL + " " + Build.DEVICE + " " + Build.PRODUCT)
+    static final boolean THOR = (Build.MODEL + " " + Build.DEVICE + " " + Build.PRODUCT)
             .toLowerCase(Locale.ROOT).contains("thor");
 
     static KeyEvent translate(KeyEvent event) {

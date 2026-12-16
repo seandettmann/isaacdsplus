@@ -24,7 +24,7 @@
  
  static void growR(RectF& r, bool& any, const Mat& m, double x0, double y0, double x1, double y1) {
      double xs[4] = {x0, x1, x0, x1}, ys[4] = {y0, y0, y1, y1};
-@@ -837,11 +847,26 @@
+@@ -837,11 +847,32 @@
  }
  static void compileNode(uint32_t i, const Mat& parent, const CX& pcx, bool maskPass) {
      const SnapNode& n = g_curSnap->nodes[i];
@@ -33,8 +33,8 @@
 +    const isaac_ds::Overlay* contextual=nullptr;
 +    if (g_thorPass!=isaac_ds::Pass::Normal) {
 +        contextual=isaac_ds::contextFor(thor.contextual,n.uid);
-+        bool hudChild=n.parent>=0 && g_curSnap->nodes[n.parent].uid==thor.hudUid;
-+        if (!isaac_ds::drawNode(g_thorPass,n.uid==thor.mapUid,hudChild,contextual!=nullptr,maskPass)) return;
++        bool hudChild=thor.hudUid && n.parent>=0 && g_curSnap->nodes[n.parent].uid==thor.hudUid;
++        if (!isaac_ds::drawNode(g_thorPass,thor.mapUid && n.uid==thor.mapUid,hudChild,contextual!=nullptr,maskPass)) return;
 +    }
 +#endif
      if (!n.visible && !maskPass) return;
@@ -43,7 +43,13 @@
      Mat local = p ? lerpMat(p->m, n.m, g_alpha) : n.m;
      Mat m = parent * local;
 +#ifdef __ANDROID__
-+    if (g_thorPass==isaac_ds::Pass::Primary && contextual && !maskPass) {
++    if (g_thorPass==isaac_ds::Pass::Lower && thor.hearts.parent && n.parent>=0 &&
++            g_curSnap->nodes[n.parent].uid==thor.hearts.parent) {
++        auto cell=thor.hearts.cell(n.uid);
++        if (!cell) return;
++        m=parent*Mat{cell->scale,0,0,cell->scale,cell->x,cell->y};
++    }
++    if (g_thorPass==isaac_ds::Pass::Primary && thor.roomValid && contextual && !maskPass) {
 +        m.tx+=g_stageToWindow.a*contextual->dx+g_stageToWindow.c*contextual->dy;
 +        m.ty+=g_stageToWindow.b*contextual->dx+g_stageToWindow.d*contextual->dy;
 +    }
@@ -51,7 +57,7 @@
      // scaled to nothing (_xscale or _yscale 0): Flash draws nothing; its hairlines were drawn as a 1 px line here
      // (Wrath of the Lamb / Eternal's HUD keeps two empty bars, "black" and "black2", at _xscale 0 - issue #47)
      if (!maskPass && std::fabs(m.a * m.d - m.b * m.c) < 1e-12) return;
-@@ -1709,6 +1734,16 @@
+@@ -1709,6 +1740,16 @@
  static void updateView() {
      double tgt[4] = {0, 0, (double)g_stageW, (double)g_stageH}; bool clip = true;
      static const char* env = getenv("ISAAC_VIEW");   // (testing) "x0 y0 x1 y1 clip"
@@ -68,12 +74,12 @@
      if (env) { int c = 1; sscanf(env, "%lf %lf %lf %lf %d", &tgt[0], &tgt[1], &tgt[2], &tgt[3], &c); clip = c != 0; }
      else if (g_curSnap && g_curSnap->viewSet && g_curSnap->view[2] > g_curSnap->view[0] && g_curSnap->view[3] > g_curSnap->view[1]) {
          for (int i = 0; i < 4; i++) tgt[i] = g_curSnap->view[i];
-@@ -1795,7 +1830,13 @@
+@@ -1795,7 +1836,13 @@
      g_stencilLevel = 0; g_off = Mat();
      g_cmds.clear();
      Uint64 t0 = SDL_GetPerformanceCounter();
 +    #ifdef __ANDROID__
-+    g_thorPass=g_thorSplit && g_curSnap->thor.roomValid && !getenv("ISAAC_VIEW") ? isaac_ds::Pass::Primary : isaac_ds::Pass::Normal;
++    g_thorPass=g_thorSplit ? isaac_ds::Pass::Primary : isaac_ds::Pass::Normal;
 +#endif
      if (!g_curSnap->nodes.empty()) compileNode(0, stage, CX(), false);
 +#ifdef __ANDROID__
@@ -82,7 +88,7 @@
      g_rstats.compileMs += msSince(t0); t0 = SDL_GetPerformanceCounter();
      g_rstats.nodes = (int)g_curSnap->nodes.size(); g_rstats.cmds = (int)g_cmds.size();
      prerasterize();
-@@ -1811,6 +1852,111 @@
+@@ -1811,6 +1858,125 @@
      if (qlog) { static double tot = 0; static int n = 0; tot += g_fillPx; g_fillPx = 0; if (++n % 100 == 0) logf("[fill] %.1f window-areas per frame\n", tot / n / ((double)g_winW * g_winH)); }
  }
  
@@ -129,12 +135,26 @@
 +    });
 +    // Original game HUD, including the pocket slot below the 77.5-unit room boundary.
 +    // Crop out the boss bar and pause/death paper; no invented icons or font.
-+    double hudScale = (double)w / 640.0;
-+    int hudH = std::min(h - 64, (int)std::ceil(120 * hudScale));
++    // Measure visible game geometry before rasterization. The old map area
++    // is empty, but a pocket item or a longer life row can extend the crop.
++    g_cmds.clear(); g_thorPass=isaac_ds::Pass::Lower;
++    compileNode((uint32_t)hi, t.hudParent, t.hudParentCX, false);
++    isaac_ds::LowerHud strip;
++    if (t.hearts.parent) strip.right=624; // reserve six columns even with one heart
++    for (const Cmd& c : g_cmds) {
++        if (c.op!=C_LEAF && c.op!=C_BITMAP) continue;
++        const SnapNode& n=g_curSnap->nodes[c.node];
++        RectF r{}; bool any=false;
++        if (c.op==C_BITMAP) growR(r,any,c.m,0,0,n.bmW,n.bmH);
++        else if (n.hasBounds) growR(r,any,c.m,n.bounds.x0,n.bounds.y0,n.bounds.x1,n.bounds.y1);
++        if (any) strip.include({r.x0,r.y0,r.x1,r.y1});
++    }
++    const auto fit=strip.fit(w,h);
++    int hudH=fit.height;
 +    g_recScissor = true;
 +    glrec([w,h,hudH] { glEnable(GL_SCISSOR_TEST); glScissor(0, h-hudH, w, hudH); });
-+    Mat hud; hud.a = hud.d = hudScale;
-+    g_cmds.clear(); g_thorPass=isaac_ds::Pass::Lower;
++    Mat hud; hud.a=hud.d=fit.scale; hud.tx=fit.x;
++    g_cmds.clear();
 +    compileNode((uint32_t)hi, hud * t.hudParent, t.hudParentCX, false);
 +    g_thorPass=isaac_ds::Pass::Normal;
 +    bool hudCommands = std::any_of(g_cmds.begin(),g_cmds.end(),[](const Cmd& c){return c.op==C_LEAF||c.op==C_BITMAP;});

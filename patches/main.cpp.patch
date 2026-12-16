@@ -1,28 +1,30 @@
 --- a/rt/main.cpp
 +++ b/rt/main.cpp
-@@ -13,6 +13,11 @@
+@@ -13,6 +13,13 @@
  #include "mods.h"
  #ifdef __ANDROID__
  #include <jni.h>
 +#include "thor_split_policy.h"
 +#include "thor_preview_policy.h"
++#include "thor_title.h"
++#include "thor_title_visit.h"
 +#include "ds_frame_timing.h"
 +#include "ds_feedback.h"
 +#include "ds_display_settings.h"
  #include <sys/stat.h>
  #endif
  #ifdef _WIN32
-@@ -119,6 +124,9 @@
+@@ -119,6 +126,9 @@
  #else
      bool touchControls = false;      // (PC: for testing, with a touch screen or mouse-generated touches)
  #endif
 +    int thorMapAppearance = 0;
 +    int thorFps = 15;                 // lower-screen readback cap (5..30 Hz)
-+    bool thorSplit = false;            // experimental: move HUD off primary only after fresh lower-frame acknowledgement
++    bool thorSplit = false;            // experimental: reserve the HUD for the lower display during stock gameplay
      bool performance = false;        // performance diagnostics on from the start (overlay + performance.txt)
      bool joystickAcceleration = true;   // analog sticks / touch: movement speed follows how far the stick is pushed
      int renderHeight = 0;            // (Android) render resolution (height in pixels); 0 = automatic
-@@ -132,6 +140,8 @@
+@@ -132,6 +142,8 @@
  static const char* kLateSettings[][3] = {
      {"gc_after_tick", "; gc_after_tick = 1 frees memory after each game tick has been sent to the screen, so it doesn't delay the\n;   image; 0 = inside the tick, as in 1.3", nullptr},
      {"max_margin", "; max_margin = how far behind the game the image may be shown, in ms (it follows how long the game's ticks take,\n;   to keep motion smooth); a cap keeps the delay constant (late ticks are extrapolated); 0 = automatic (4-30 ms)", nullptr},
@@ -31,7 +33,7 @@
      {"mods", "; mods = the mods that are on: ids of the files in the mods folder, separated by commas (empty: none). The easy\n;   way to change it: open tools/mod_manager.html in a browser", ""},
  };
  static std::string trim(std::string s) { while (!s.empty() && isspace((unsigned char)s.back())) s.pop_back(); size_t i = 0; while (i < s.size() && isspace((unsigned char)s[i])) i++; return s.substr(i); }
-@@ -156,7 +166,7 @@
+@@ -156,7 +168,7 @@
               ";   it is pushed, for small precise moves (top speed unchanged); 0 = always full speed, as on the keyboard\n"
               "joystick_acceleration = 1\n"
               << kLateSettings[0][1] << "\ngc_after_tick = 1\n" << kLateSettings[1][1] << "\nmax_margin = " << c.maxMarginMs << "\n"
@@ -40,7 +42,7 @@
  #if defined(__ANDROID__) || defined(__SWITCH__)
               "; touch_controls = 0 turns off the touch joysticks, HUD taps and pause button (touch then only works in menus)\n"
               "touch_controls = 1\n"
-@@ -189,6 +199,8 @@
+@@ -189,6 +201,8 @@
          else if (k == "joystick_acceleration") c.joystickAcceleration = n;
          else if (k == "render_height") c.renderHeight = n; else if (k == "auto_height") c.autoHeight = n;
          else if (k == "gc_after_tick") c.gcAfterTick = n; else if (k == "max_margin") c.maxMarginMs = std::max(0, std::min(30, n));
@@ -49,7 +51,7 @@
          else if (k == "mods") c.mods = v;
      }
      f.close();
-@@ -256,6 +268,27 @@
+@@ -256,6 +270,27 @@
  static bool fileExists(const std::string& p) { FILE* f = fopen(p.c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
  
  #ifdef __ANDROID__
@@ -77,7 +79,7 @@
  // ---- Android: static helpers of the Java activity (android/app/src/main/java/.../IsaacActivity.java)
  static jclass activityClass(JNIEnv* env) {
      jobject act = (jobject)SDL_AndroidGetActivity();
-@@ -284,6 +317,36 @@
+@@ -284,6 +319,51 @@
      JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
      jmethodID m = env->GetStaticMethodID(c, method, "(I)V");
      if (m) env->CallStaticVoidMethod(c, m, (jint)arg);
@@ -97,7 +99,19 @@
 +    if(env->ExceptionCheck()) { env->ExceptionClear(); ok=false; }
 +    env->DeleteLocalRef(c); return ok;
 +}
-+static void javaThorFrame(int generation, int token, int w, int h, const std::vector<uint32_t>* pixels) {
++static void javaTitleLabels(int generation, const std::string& tag, const std::vector<uint32_t>& pixels) {
++    JNIEnv* env=(JNIEnv*)SDL_AndroidGetJNIEnv();
++    jclass c=activityClass(env);
++    jmethodID method=env->GetStaticMethodID(c,"dsTitleLabels","(II[I)V");
++    jintArray a=method && !pixels.empty() ? env->NewIntArray((jsize)pixels.size()) : nullptr;
++    if (a) env->SetIntArrayRegion(a,0,(jsize)pixels.size(),reinterpret_cast<const jint*>(pixels.data()));
++    if (method && !env->ExceptionCheck())
++        env->CallStaticVoidMethod(c,method,generation,tag.empty()?-1:tag=="og"?0:tag=="wotl"?1:2,a);
++    if (env->ExceptionCheck()) env->ExceptionClear();
++    if (a) env->DeleteLocalRef(a);
++    env->DeleteLocalRef(c);
++}
++static bool javaThorFrame(int generation, int token, int w, int h, const std::vector<uint32_t>* pixels) {
 +    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
 +    jmethodID method = env->GetStaticMethodID(c, "submitThorFrame", "(IIII[I)V");
 +    jintArray a = nullptr;
@@ -108,13 +122,16 @@
 +        if (a && !env->ExceptionCheck())
 +            env->SetIntArrayRegion(a, 0, (jsize)pixels->size(), reinterpret_cast<const jint*>(pixels->data()));
 +    }
-+    if (method && (!pixels || a) && !env->ExceptionCheck()) env->CallStaticVoidMethod(c, method, generation, token, w, h, a);
++    bool submitted = method && (!pixels || a) && !env->ExceptionCheck();
++    if (submitted) env->CallStaticVoidMethod(c, method, generation, token, w, h, a);
++    submitted = submitted && !env->ExceptionCheck();
 +    if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); }
 +    if (a) env->DeleteLocalRef(a);
      env->DeleteLocalRef(c);
++    return submitted;
  }
  static void javaVoid(const char* method, const char* arg = nullptr) {
-@@ -507,9 +570,7 @@
+@@ -507,9 +587,7 @@
          }
      }
  #elif defined(__ANDROID__)
@@ -125,7 +142,7 @@
      SDL_Init(SDL_INIT_VIDEO);
      if (!javaBool("hasStorageAccess")) {
          javaVoid("requestStorageAccess");
-@@ -519,14 +580,19 @@
+@@ -519,14 +597,19 @@
          }
      }
      std::string base = javaString("rootDir");
@@ -148,7 +165,7 @@
      freopen((base + "log.txt").c_str(), "w", stderr);
      setvbuf(stderr, nullptr, _IONBF, 0);
      if (prefOk)
-@@ -564,6 +630,10 @@
+@@ -564,6 +647,10 @@
      fl::g_leanSwf = getenv("ISAAC_NOLEAN") == nullptr; fl::g_leanCacheDir = pref;   // (lean loading: PSP / tests)
  #endif
      loadConfig(base + "isaac.ini", cfg);
@@ -159,7 +176,7 @@
      {   // mods: the "mods" folder next to the program (mods.h), turned on with `mods =` in isaac.ini
  #ifdef _WIN32
          std::string modsDir = base + "mods\\";
-@@ -675,7 +745,7 @@
+@@ -675,7 +762,7 @@
      if (found.empty()) {
  #if defined(__ANDROID__)
          showError("The Binding of Isaac",
@@ -168,7 +185,7 @@
               "device's internal storage:\n\n" + base + "\n\nThe original, Wrath of the Lamb and Eternal Edition all work; if you "
               "have several, give them different names (for example Isaac-Eternal.exe).").c_str());
  #elif defined(__SWITCH__)
-@@ -1099,7 +1169,13 @@
+@@ -1099,7 +1186,13 @@
                  menuUiFill(*snap);
                  snap->time = target; snap->logicMs = (nowSec() - t0) * 1000.0;
                  snap->entities = entityCount(); snap->mouseHidden = g_mouseHidden; snap->gameplay = recompInGameplay(&snap->inGame);
@@ -183,7 +200,7 @@
                  bool lastTick = maxFrames >= 0 && (int)g_player.tick >= maxFrames;
                  snap->quit = g_player.quit || lastTick;
                  snap->pubDelay = nowSec() - target;
-@@ -1841,6 +1917,9 @@
+@@ -1841,6 +1934,9 @@
              { int rq = g_fullscreenRequest.exchange(-1); if (rq >= 0) setFullscreen(rq == 1); }   // menu option or F key
  #endif
          };
@@ -193,13 +210,12 @@
          while (running) {
              double paceMs = 0;
              if (pace) {   // at most one frame queued (less input-to-image latency); input keeps being read meanwhile
-@@ -1974,6 +2053,62 @@
+@@ -1974,6 +2070,79 @@
              if (alpha > 1.35) alpha = 1.35;
              int dw, dh; renderSizeFor(win, cfg.renderHeight, dw, dh);
              double r0 = nowSec();
 +#ifdef __ANDROID__
-+            // Default is mirror. A split requires current gameplay, compatible stock geometry and
-+            // a recent lower UI acknowledgement belonging to this display/run/floor/HUD epoch.
++            // Select the primary pass before the lower mailbox, map or player is ready.
 +            static isaac_ds::PreviewCadence cadence;
 +            static isaac_ds::Notice secretNotice;
 +            static isaac_ds::PreviewStatus lastThorStatus=isaac_ds::PreviewStatus::Detached;
@@ -210,9 +226,11 @@
 +            static std::vector<uint32_t> thorPixels;
 +            int generation=javaInt("thorPreviewGeneration");
 +            int th=javaInt("thorPreviewHeight");
-+            bool eligible=cur && cur->gameplay && cur->thor.roomValid && cur->thor.roomId>=0 && cur->thor.hudUid &&
-+                isaac_ds::mapEligible(cur->thor.mapState) && cur->thor.mapUid && !cur->viewSet && !cur->viewCut &&
-+                !wiz.isOpen() && !genesisOpen() && !getenv("ISAAC_VIEW") && !getenv("ISAAC_MODS") && cfg.mods.empty() && !touchUI && cfg.thorSplit;
++            bool stock=cur && !cur->viewSet && !cur->viewCut && !wiz.isOpen() && !genesisOpen() &&
++                !getenv("ISAAC_VIEW") && !getenv("ISAAC_MODS") && cfg.mods.empty();
++            bool clean=isaac_ds::cleanPrimary(cfg.thorSplit,th,cur && cur->thor.gameFrame,stock,touchUI);
++            bool eligible=clean && cur->gameplay && cur->thor.roomValid && cur->thor.roomId>=0 &&
++                cur->thor.hudUid && isaac_ds::mapEligible(cur->thor.mapState) && cur->thor.mapUid;
 +            bool changed=epoch.update(generation,th,eligible,cur?cur->thor.run:0,cur?cur->thor.floor:0,
 +                cur?cur->thor.hudUid:0,cur?cur->thor.mapUid:0,cur?(int)cur->thor.mapState:0,cur?cur->thor.mapBitmapUid:0,
 +                cur?cur->thor.roomId:-1);
@@ -221,6 +239,22 @@
 +            if (!active) {
 +                if (thorHadFrame && th>0) javaThorFrame(generation,epoch.token(),0,0,nullptr);
 +                thorHadFrame=mapRendered=false;
++            }
++            static isaac_ds::TitleVisit title;
++            if (title.showing && active) javaTitleLabels(generation,"",{});
++            if (cur) title.update(cur->thor.titleMenu, cur->gameplay);
++            if (title.due(generation,th) && javaThorCanAccept(generation)) {
++                isaac_ds::TitleArt art;
++                bool found=art.find(g_movie);
++                if (title.photo == -1) title.photo=javaInt("dsNextTitlePhoto")-1;
++                if (title.photo < 0 || title.photo >= 8) title.sentGeneration=generation;
++                else {
++                    if (found) art.render(title.photo,th,thorPixels);
++                    else thorPixels.assign(640*th,0xffe0dad1u);
++                    javaTitleLabels(generation,gameTag,isaac_ds::TitleArt::labels(g_movie));
++                    // Negative token is decorative only, never a split acknowledgement.
++                    if (javaThorFrame(generation,-1,640,th,&thorPixels)) title.sentGeneration=generation;
++                }
 +            }
 +            bool previewDue=cadence.due(r0,active,changed,cfg.thorFps);
 +            bool previewAccept=previewDue && javaThorCanAccept(generation);
@@ -237,7 +271,7 @@
 +                previewMs+=ms; previewMaxMs=std::max(previewMaxMs,ms); ++previewN;
 +            }
 +            bool ack=eligible && th>0 && javaThorReady(generation,epoch.token());
-+            renderThorSplit(isaac_ds::allowSplit(eligible,th,thorHadFrame,mapRendered,ack));
++            renderThorSplit(clean);
 +            auto status=isaac_ds::previewStatus(th>0,cur&&cur->gameplay,cfg.thorSplit,eligible,thorHadFrame,mapRendered,ack);
 +            if(status!=lastThorStatus) {
 +                // Transition-only; never log user identity, save data, or game content.
@@ -256,7 +290,7 @@
              renderFrame(dw, dh, alpha);
              if (touchUI && !wiz.isOpen()) {
                  TouchStick ts[2]; if (touch.sticks(ts)) renderTouchSticks(ts, 2);
-@@ -1993,6 +2128,11 @@
+@@ -1993,6 +2162,11 @@
                  renderHint("LOADING " + std::to_string((int)(100 * (preloadTotal - left) / preloadTotal)) + "%");
              }
              if (perfOn) renderOverlay(perfLines);
@@ -268,7 +302,7 @@
              renderEndFrame();
              if (!injectShot.empty()) { renderScreenshot(injectShot.c_str()); injectShot.clear(); }
              double r1 = nowSec();
-@@ -2010,6 +2150,15 @@
+@@ -2010,6 +2184,15 @@
              double r2 = nowSec();
              double frameInterval = r2 - lastSwap; lastSwap = r2; renderedFrames++;
  #ifdef __ANDROID__

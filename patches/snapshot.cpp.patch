@@ -10,11 +10,14 @@
  #include <unordered_set>
  #include <algorithm>
  #include <cstring>
-@@ -161,6 +165,108 @@
+@@ -161,6 +165,132 @@
      static size_t lastN = 256; s->nodes.reserve(lastN + lastN / 4);
      if (vm.root) addNode(*s, vm.root, -1);
      lastN = s->nodes.size();
 +#ifdef __ANDROID__
++    const int rootFrame = vm.root && vm.root->kind == OK_CLIP ? static_cast<MovieClip*>(vm.root)->cur : 0;
++    s->thor.titleMenu = rootFrame == 5;
++    s->thor.gameFrame = rootFrame == 2;
 +    // The preview deliberately supports unmodified HUD geometry first. If WideSaac is active,
 +    // do not mirror a rearranged HUD. Never expose unrevealed rooms or modify the VM.
 +    if (vm.root && !modActive("widesaac")) {
@@ -61,7 +64,7 @@
 +            const Mat rm = worldMatrix(vm.root);
 +            double x0,y0,x1,y1;
 +            rm.apply(0,77.5,x0,y0); rm.apply(640,480,x1,y1);
-+            if (vm.root->kind == OK_CLIP && ((MovieClip*)vm.root)->cur == 2 && !genesisOpen() &&
++            if (s->thor.gameFrame && !genesisOpen() &&
 +                std::isfinite(x0) && std::isfinite(y0) && std::isfinite(x1) && std::isfinite(y1) &&
 +                std::fabs(rm.b)<1e-6 && std::fabs(rm.c)<1e-6 && x1>x0 && y1>y0 &&
 +                hud->clipDepth==0 && !masked(hud) && (!map || map->clipDepth==0)) {
@@ -71,6 +74,27 @@
 +            // Keep the real boss and temporary announcement objects above. Capture IDs even
 +            // when invisible so the lower pass cannot display a stale/animated copy.
 +            Value hv((Object*)hud);
++            auto* life=display(prop(hv,"lif"));
++            if (life && life->parent==hud && life->kind==OK_CLIP && !life->clipDepth) {
++                isaac_ds::HeartGrid grid;
++                // Blank timeline frames have no children. Empty containers,
++                // half hearts and soul hearts each have a real shape.
++                for (auto* child:static_cast<MovieClip*>(life)->kids) {
++                    if (child->removed) continue;
++                    int slot=child->name ? isaac_ds::HeartGrid::slot(child->name->s) : -1;
++                    if (slot<0 || child->kind!=OK_CLIP || child->clipDepth) {
++                        grid.parent=0; break; // unknown layout: keep the original
++                    }
++                    grid.parent=life->uid;
++                    if (slot>=12 || !child->visible) continue;
++                    for (auto* art:static_cast<MovieClip*>(child)->kids)
++                        if (!art->removed && art->visible) {
++                            grid.ids[slot]=child->uid;
++                            break;
++                        }
++                }
++                s->thor.hearts=grid;
++            }
 +            DisplayObject* context[] = {display(prop(hv,"bar")),display(prop(hv,"st1")),
 +                display(prop(hv,"paus")),display(prop(root,"st2"))};
 +            for (size_t i=0;i<4;++i) {

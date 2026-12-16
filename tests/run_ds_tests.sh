@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=$(mktemp -d)
 trap 'rm -rf "$bin"' EXIT
-for t in ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
+for t in ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy thor_title_visit ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
     "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Irt "tests/${t}_test.cpp" -o "$bin/$t"
     "$bin/$t"
 done
@@ -39,8 +39,14 @@ java -cp "$bin" io.github.isaacrecomp.DsStorageTest "$bin/simulation"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsRestore,DsFlashSave,DsDownloadCache,DsDownloadRetry}.java tests/{DsRestoreTest,DsDownloadTest}.java
 java -cp "$bin" io.github.isaacrecomp.DsDownloadTest "$bin/cache"
 java -cp "$bin" io.github.isaacrecomp.DsRestoreTest "$bin/import"
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudSave.java" tests/DsCloudSaveTest.java
+java -cp "$bin" io.github.isaacrecomp.DsCloudSaveTest "$bin/cloud"
+javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSave}.java tests/DsPortableSaveTest.java
+java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsFrameBuffer.java" tests/DsFrameBufferTest.java
 java -cp "$bin" io.github.isaacrecomp.DsFrameBufferTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTitlePhotos.java" tests/DsTitlePhotosTest.java
+java -cp "$bin" io.github.isaacrecomp.DsTitlePhotosTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSetupTimer.java" tests/DsSetupTimerTest.java
 java -cp "$bin" io.github.isaacrecomp.DsSetupTimerTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" tests/DsMenuArtTest.java

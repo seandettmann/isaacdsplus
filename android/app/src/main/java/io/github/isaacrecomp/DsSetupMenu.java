@@ -255,6 +255,7 @@ public final class DsSetupMenu extends ViewGroup {
         } else {
             drawBundled(canvas, sheet);
         }
+        if (scene == Scene.CLOUD) line(canvas, "Reading Steam Cloud…", 894, 380, 48, 605, true);
         if (scene == Scene.EDITION) {
             line(canvas, "Choose an edition", 894, Math.round(353 * layout.headerScale),
                     Math.round(42 * layout.headerScale), 570, true);
@@ -291,7 +292,14 @@ public final class DsSetupMenu extends ViewGroup {
         schedule();
     }
 
+    Runnable motionChanged;
+
+    boolean flyMotionEnabled() {
+        return visible && hasWindowFocus() && !paused && motionEnabled();
+    }
+
     private void schedule() {
+        if (motionChanged != null) motionChanged.run();
         removeCallbacks(tick);
         if (visible && scene != Scene.SCAN && hasWindowFocus() && !paused && motionEnabled())
             postDelayed(tick, DsMenuArt.FRAME_MS);

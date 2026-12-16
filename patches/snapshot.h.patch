@@ -10,13 +10,15 @@
  #include <memory>
  #include <string>
  #include <vector>
-@@ -68,6 +71,22 @@
+@@ -68,6 +71,24 @@
      uint32_t bgColor = 0xffffff;
      bool mouseHidden = false, quit = false;
      bool handCursor = false;   // the mouse is over something clickable (menuui.cpp)
 +#ifdef __ANDROID__
 +    struct ThorPreview {
++        bool titleMenu = false, gameFrame = false;
 +        uint32_t hudUid = 0, mapUid = 0, mapBitmapUid = 0;
++        isaac_ds::HeartGrid hearts;
 +        Mat hudParent; // HUD parent -> original 640x480 root coordinates
 +        CX hudParentCX, mapCX; // composed original color/alpha transforms
 +        isaac_ds::ContextOverlays contextual;

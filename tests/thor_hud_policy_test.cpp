@@ -4,7 +4,52 @@
 #include <limits>
 #include <random>
 using namespace isaac_ds;
+static void testHearts(){
+    HeartGrid grid;
+    assert(!grid.cell(0) && !grid.cell(1));
+    assert(HeartGrid::slot("h0")==0 && HeartGrid::slot("h11")==11);
+    assert(HeartGrid::slot("h12")==12 && HeartGrid::slot("hud")==-1);
+    assert(HeartGrid::slot("h")==-1 && HeartGrid::slot("h-1")==-1);
+    for (int count=1;count<=12;++count) {
+        grid.ids[count-1]=count;
+        double expected=count<=3?2.:count==4?1.5:count==5?1.2:1.;
+        for (int i=0;i<count;++i) {
+            auto cell=grid.cell(i+1);
+            assert(cell && cell->scale==expected);
+            double x=cell->x,y=cell->y;
+            assert(x>=0 && x+25*expected<=162 && y>=0 && y+20*expected<=45);
+            if (i%6) assert(grid.cell(i)->x+25*expected<x);
+            if (i>=6) {
+                auto above=grid.cell(i-5);
+                assert(above->x==x && above->y+20<y);
+            }
+        }
+        assert(!grid.cell(13));
+        if(count<=6)assert(std::abs(grid.cell(1)->x+grid.cell(count)->x+25*expected-162)<1e-6);
+    }
+    grid.ids={11,0,13,14};
+    auto before=grid.cell(13);
+    grid.ids[1]=12;
+    assert(before->scale==2 && grid.cell(13)->scale==1.5);
+    grid.ids[1]=0;
+    assert(grid.cell(13)->x==before->x);
+    std::cout<<"PASS: zero to twelve hearts, two rows, sparse slots and stable return\n";
+}
 int main(){
+    testHearts();
+    LowerHud strip;
+    strip.include({0,0,640,77.5});
+    auto thor=strip.fit(640,557);
+    assert(thor.scale==1.8 && thor.height==141);
+    assert(std::abs(412*thor.scale+thor.x-320)<1e-6);
+    strip.include({565,29,636,71}); // extra hearts
+    strip.include({203,74,261,119}); // pocket
+    for(int w : {320,640,960}) for(int h : {240,480,557,558,960}){
+        auto fit=strip.fit(w,h);
+        assert(203*fit.scale+fit.x>=0 && 636*fit.scale+fit.x<=w);
+        assert(fit.height>=119*fit.scale && fit.height<=h-96);
+    }
+    std::cout<<"PASS: lower HUD fit, extra hearts and pocket across 15 viewports\n";
     ContextOverlays c{}; c[0].uid=1; c[1].uid=4;
     assert(contextFor(c,1)==&c[0] && contextFor(c,4)==&c[1]);
     assert(!contextFor(c,0) && !contextFor(c,99));

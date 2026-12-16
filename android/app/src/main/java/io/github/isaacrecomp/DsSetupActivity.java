@@ -40,7 +40,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeoutException;
 
 /** The launcher runs before SDL. Only a user-initiated Steam installation opens the network. */
-public final class DsSetupActivity extends Activity {
+public class DsSetupActivity extends Activity {
+    // Only the non-exported activity may return save bytes to its caller.
+    public static final class Cloud extends DsSetupActivity {}
+    private final boolean cloud = this instanceof Cloud;
     // One active attempt and room for one cancelled library call winding down.
     // Never put Retry behind a blocking network operation.
     private final ExecutorService worker = new ThreadPoolExecutor(0, 2, 15, TimeUnit.SECONDS,
@@ -85,6 +88,7 @@ public final class DsSetupActivity extends Activity {
     }
     private boolean resumed, ready, busy, checkingLocal;
     private DsSetupMenu menu;
+    private DsSetupFly fly;
     private boolean downloading;
 
     private static native boolean supported(String path);
@@ -126,7 +130,8 @@ public final class DsSetupActivity extends Activity {
         getWindow().setBackgroundDrawableResource(android.R.color.black);
         setContentView(R.layout.ds_launcher_setup);
         menu = findViewById(R.id.setup_menu);
-        check(false);
+        if (DsThorKeys.THOR) fly = new DsSetupFly(this, menu);
+        if (cloud) signIn(); else check(false);
     }
 
     private void check(boolean manual) {
@@ -195,6 +200,7 @@ public final class DsSetupActivity extends Activity {
                 home || startup ? "" : error, null, false);
         menu.action(home ? Label.STEAM : Label.RETRY,
                 home ? getString(R.string.setup_steam) : getString(R.string.setup_retry), this::signIn);
+        if (cloud) { menu.action(Label.CANCEL, getString(android.R.string.cancel), this::cancel); return; }
         menu.action(Label.LOCAL, getString(R.string.menu_local), this::useLocal);
     }
 
@@ -266,7 +272,7 @@ public final class DsSetupActivity extends Activity {
                 step = DsSetupTimer.Startup.HTTP;
                 okhttp3.OkHttp.INSTANCE.initialize(getApplicationContext());
                 step = DsSetupTimer.Startup.STORAGE;
-                DsStorage.prepareSteamRoot(this);
+                if (!cloud) DsStorage.prepareSteamRoot(this);
                 if (generation != id) return;
                 step = DsSetupTimer.Startup.CLIENT;
                 DsSteamSession session = new DsSteamSession(new DsSteamSession.View() {
@@ -301,6 +307,15 @@ public final class DsSetupActivity extends Activity {
                     }
                 });
                 step = DsSetupTimer.Startup.INSTALL;
+                if (cloud) {
+                    byte[] serial = session.readCloud();
+                    post(id, () -> {
+                        stopTimer();
+                        setResult(RESULT_OK, new Intent().putExtra("serial", serial));
+                        finish();
+                    });
+                    return;
+                }
                 session.install(DsStorage.steamRoot(this), DsSetupActivity::game);
                 DsStorage.resolveRootDir(this, true);
                 post(id, this::launch);
@@ -311,7 +326,7 @@ public final class DsSetupActivity extends Activity {
             } catch (TimeoutException e) {
                 post(id, () -> failed(DsSetupTimer.Result.TIMEOUT, timer.error()));
             } catch (IOException e) {
-                post(id, () -> failed(DsSetupTimer.Result.STORAGE, "Couldn’t save or verify Isaac.exe. Check available space and retry."));
+                post(id, () -> failed(DsSetupTimer.Result.STORAGE, cloud ? "Couldn’t read or verify the Steam Cloud save." : "Couldn’t save or verify Isaac.exe. Check available space and retry."));
             } catch (Exception | LinkageError | AssertionError e) {
                 // Protocol exceptions may contain tokens, URLs or account names.
                 String details = DsSetupTimer.describe(step, e);
@@ -375,7 +390,7 @@ public final class DsSetupActivity extends Activity {
         ready = false;
         if (job != null) job.cancel(true);
         stopTimer();
-        check(false);
+        if (cloud) finish(); else check(false);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -393,6 +408,7 @@ public final class DsSetupActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        if (fly != null) fly.start();
         if (timer.running()) {
             main.removeCallbacks(timeout);
             updateClock();
@@ -403,6 +419,7 @@ public final class DsSetupActivity extends Activity {
 
     @Override protected void onPause() {
         resumed = false;
+        if (fly != null) fly.stop();
         super.onPause();
     }
 
