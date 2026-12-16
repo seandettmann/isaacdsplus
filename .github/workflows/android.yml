@@ -49,7 +49,9 @@ jobs:
           asset=$(python3 tools/ds_release.py --channel "$CHANNEL" --run "$GITHUB_RUN_NUMBER" --out out)
           echo "DS_ASSET=$asset" >> "$GITHUB_ENV"
           echo "DS_BUILD_METADATA=$GITHUB_WORKSPACE/out/build.json" >> "$GITHUB_ENV"
-          sdkmanager "build-tools;33.0.1"
+          if [[ ! -x "$ANDROID_HOME/build-tools/33.0.1/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;33.0.1"
+          fi
       - name: Build and verify signed package
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
