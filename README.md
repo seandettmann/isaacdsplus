@@ -2,7 +2,7 @@
 
 DS+ is an independent Android project exploring dual-screen play on the AYN Thor. It focuses on the original Flash game, Wrath of the Lamb and Eternal Edition.
 
-**Current status** — Experimental. The signed ARM64 build has passed packaging checks. Live Steam login, automatic installation, gameplay and sustained 60 FPS still need testing on the Thor.
+**Current status** — Experimental. Steam sign-in, automatic download and Wrath of the Lamb gameplay were confirmed on Thor in test.21.
 
 | Display | Intended layout |
 | --- | --- |
@@ -11,7 +11,7 @@ DS+ is an independent Android project exploring dual-screen play on the AYN Thor
 
 ## Install the ARM64 test build
 
-[DS+ 0.0.16 test 7 · Release notes and download](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16-test.7)
+[Browse DS+ releases](https://github.com/seandettmann/isaacdsplus/releases)
 
 DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy of the [original 2011 game](https://store.steampowered.com/app/113200/). Expansion content requires [Wrath of the Lamb](https://store.steampowered.com/app/113204/). Rebirth is a separate game.
 
@@ -23,7 +23,7 @@ Steam setup uses the unofficial JavaSteam client and requires Internet access. D
 
 ### Upgrades and saves
 
-**Update previous public test builds in place.** Back up any existing saves first. Earlier disposable builds have a different certificate. If Android reports a signature conflict, stop and protect your saves before changing the installation.
+**Test.18 and test.21 share the current signer.** Older releases such as test.7 require a separate save backup before reinstalling. Back up any existing saves first. Earlier disposable builds have a different certificate. If Android reports a signature conflict, stop and protect your saves before changing the installation.
 
 - A new Steam installation keeps game data and saves in private app storage. Uninstalling DS+ or clearing storage deletes private data. To export a save, long-press the app icon and choose **Local achievements → Save management**.
 - If you already use shared storage and DS+ cannot see it, choose **Use local files** before signing in. Only shared storage requires a storage grant, including **All files access** on Android 11 or later. An accessible shared `IsaacFlash` folder keeps its save and settings locations. Custom paths in `IsaacFlash/datadir.txt` and external `IsaacFlash` folders still take precedence over `/storage/emulated/0/IsaacFlash/`.
@@ -37,10 +37,10 @@ A fresh install keeps the upper HUD visible and previews it on the lower display
 The package ID is `io.github.isaacrecomp.thorpreview`. Test releases use a dedicated DS+ signing certificate. Its SHA-256 fingerprint is
 
 ```
-f284482db51b5943bb17edd924521957434cc56ceaac23d876721137b913ffe5
+4d60669c4cc16ea15c72d4e10a8e1e48a0941577f7d9485eaaf195eb8fecbc25
 ```
 
-DS+ builds on [IsaacRecomp v1.8.0](https://github.com/whylurking/IsaacRecomp/tree/40fa1534bf1f83e9546dbabfc5245782c8056db8) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. This repository hosts documentation and releases only.
+DS+ builds on [IsaacRecomp v1.8.0](https://github.com/whylurking/IsaacRecomp/tree/40fa1534bf1f83e9546dbabfc5245782c8056db8) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. The [development branch](https://github.com/seandettmann/isaacdsplus/tree/develop) contains DS+ sources and patches. See [project state and build instructions](PROJECT_STATE.md).
 
 ## Rights and takedowns
 

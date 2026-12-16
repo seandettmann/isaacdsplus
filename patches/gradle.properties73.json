@@ -1,0 +1,10 @@
+{
+  "path": "android/gradle.properties",
+  "edits": [
+    [
+      2,
+      3,
+      "android.useAndroidX=true\n# Read the Kotlin 2.2 metadata used by the Steam setup dependencies.\nandroid.experimental.lint.version=8.11.1\n"
+    ]
+  ]
+}

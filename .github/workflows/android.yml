@@ -1,0 +1,101 @@
+name: Signed Android release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Publish a signed release
+        type: choice
+        options: [test, stable]
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: github.repository == 'seandettmann/isaacdsplus' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+  apk:
+    needs: checks
+    runs-on: ubuntu-24.04
+    environment: android-release
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: art
+        run: echo "commit=$(jq -r .art.commit DS_UPSTREAM.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: seandettmann/isaacdsplus-art
+          ref: ${{ steps.art.outputs.commit }}
+          token: ${{ secrets.DS_ART_TOKEN }}
+          path: .work/art
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare verified inputs
+        env:
+          CHANNEL: ${{ inputs.channel || 'test' }}
+        run: |
+          set -euo pipefail
+          python3 tools/assemble.py "$RUNNER_TEMP/build" --art .work/art
+          asset=$(python3 tools/ds_release.py --channel "$CHANNEL" --run "$GITHUB_RUN_NUMBER" --out out)
+          echo "DS_ASSET=$asset" >> "$GITHUB_ENV"
+          echo "DS_BUILD_METADATA=$GITHUB_WORKSPACE/out/build.json" >> "$GITHUB_ENV"
+          sdkmanager "build-tools;33.0.1"
+      - name: Build and verify signed package
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ISAAC_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ISAAC_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ISAAC_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export ISAAC_KEYSTORE="$RUNNER_TEMP/isaac.keystore"
+          trap 'rm -f "$ISAAC_KEYSTORE"' EXIT
+          printf '%s' "${KEYSTORE_B64:?}" | base64 -d > "$ISAAC_KEYSTORE"
+          unset KEYSTORE_B64
+          test -s "$ISAAC_KEYSTORE"
+          cd "$RUNNER_TEMP/build/android"
+          bash gradlew testReleaseUnitTest assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/$DS_ASSET"
+          cd ..
+          apk="$GITHUB_WORKSPACE/out/$DS_ASSET"
+          bt="$ANDROID_HOME/build-tools/33.0.1"
+          "$bt/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cert"
+          python3 tools/ds_signing.py "$RUNNER_TEMP/cert" --expected "$(cat ANDROID_SIGNER_SHA256.txt)"
+          "$bt/zipalign" -c 4 "$apk"
+          "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          python3 tools/ds_apk_check.py "$apk" --lock "$DS_BUILD_METADATA" --badging "$RUNNER_TEMP/badging"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: verified-release
+          path: out/
+          if-no-files-found: error
+          retention-days: 7
+  publish:
+    needs: apk
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          if jq -e .prerelease build.json >/dev/null; then args+=(--prerelease --latest=false); fi
+          gh release create "$(jq -r .tag build.json)" "$(jq -r .asset build.json)" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$(jq -r .title build.json)" \
+            --notes-file notes.md "${args[@]}"

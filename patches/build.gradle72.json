@@ -1,0 +1,10 @@
+{
+  "path": "android/build.gradle",
+  "edits": [
+    [
+      7,
+      7,
+      "        // Kotlin 2.2 metadata in JavaSteam and Ktor needs a newer D8.\n        classpath 'com.android.tools:r8:8.10.24'\n"
+    ]
+  ]
+}

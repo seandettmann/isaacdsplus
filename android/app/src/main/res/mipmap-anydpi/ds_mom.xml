@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="48dp" android:height="48dp" />
+            <corners android:radius="11dp" />
+            <solid android:color="@color/ds_mom_paper" />
+        </shape>
+    </item>
+    <item android:left="3dp" android:top="3dp" android:right="3dp" android:bottom="3dp">
+        <bitmap android:src="@drawable/ds_mom_portrait" android:gravity="fill" android:filter="true" />
+    </item>
+</layer-list>

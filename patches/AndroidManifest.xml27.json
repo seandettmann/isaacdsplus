@@ -1,0 +1,30 @@
+{
+  "path": "android/app/src/main/AndroidManifest.xml",
+  "edits": [
+    [
+      11,
+      13,
+      "    <uses-permission android:name=\"android.permission.INTERNET\" />\n    <!-- API 24-32 lack RECEIVER_NOT_EXPORTED. Restrict the legacy USB callback to our signer. -->\n    <permission android:name=\"${applicationId}.permission.USB_CALLBACK\" android:protectionLevel=\"signature\" />\n    <uses-permission android:name=\"${applicationId}.permission.USB_CALLBACK\" android:maxSdkVersion=\"32\" />\n    <!-- Only existing shared IsaacFlash folders need a storage grant. -->\n"
+    ],
+    [
+      19,
+      21,
+      "        android:icon=\"@mipmap/ds_mom\"\n        android:roundIcon=\"@mipmap/ds_mom\"\n"
+    ],
+    [
+      22,
+      22,
+      "        android:usesCleartextTraffic=\"false\"\n"
+    ],
+    [
+      27,
+      27,
+      "\n        <activity android:name=\"io.github.isaacrecomp.DsSetupActivity\"\n            android:label=\"@string/app_name\"\n            android:alwaysRetainTaskState=\"true\"\n            android:launchMode=\"singleTop\"\n            android:process=\":setup\"\n            android:theme=\"@android:style/Theme.Material.NoActionBar.Fullscreen\"\n            android:screenOrientation=\"sensorLandscape\"\n            android:configChanges=\"layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density|fontScale|touchscreen|colorMode\"\n            android:preferMinimalPostProcessing=\"true\"\n            android:exported=\"true\">\n            <meta-data android:name=\"android.app.shortcuts\" android:resource=\"@xml/ds_shortcuts\" />\n            <intent-filter>\n                <action android:name=\"android.intent.action.MAIN\" />\n                <category android:name=\"android.intent.category.LAUNCHER\" />\n            </intent-filter>\n        </activity>\n"
+    ],
+    [
+      35,
+      41,
+      "            android:exported=\"false\" />\n\n        <activity android:name=\"io.github.isaacrecomp.DsAchievementsActivity\"\n            android:label=\"@string/ds_achievements\" android:exported=\"true\" />\n\n        <activity android:name=\"io.github.isaacrecomp.DsSaveActivity\"\n            android:label=\"@string/ds_saves\" android:exported=\"false\" />\n\n        <activity android:name=\"io.github.isaacrecomp.DsSettingsActivity\" android:exported=\"false\" />\n        <activity android:name=\"io.github.isaacrecomp.DsDiagnosticsActivity\" android:exported=\"false\" />\n"
+    ]
+  ]
+}

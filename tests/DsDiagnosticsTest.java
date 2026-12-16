@@ -1,0 +1,5 @@
+package io.github.isaacrecomp;
+import java.nio.charset.StandardCharsets;
+public class DsDiagnosticsTest {public static void main(String[] args)throws Exception{
+String data="secret token=abc /home/private\nIsaacDS: lower busy-skipped=12\nIsaacDS: lower busy-skipped=12 private\nIsaacDS: display split generation=2 height=1080 room=1 hud=1 map=2 touch=0\nIsaacDS: lower frames=10 mean=2.0ms max=3.0ms target=15.0Hz\nIsaacDS: lower frames=20 mean=5.0ms max=9.0ms target=10.0Hz\nIsaacDS: lower frames=10 mean=9.0ms max=1.0ms target=15.0Hz\nIsaacDS: display split generation=2 height=1080 room=1 hud=1 map=2 touch=0 PRIVATE\n";
+String out=DsDiagnostics.summarize(data.getBytes(StandardCharsets.UTF_8));if(!out.contains("Busy frames skipped: 12")||!out.contains("4.00 ms")||!out.contains("30")||!out.contains("visible")||out.contains("private")||out.contains("PRIVATE")||out.contains("abc"))throw new AssertionError(out);try{DsDiagnostics.summarize(new byte[DsDiagnostics.MAX_LOG+1]);throw new AssertionError();}catch(java.io.IOException expected){}System.out.println("PASS: diagnostic filtering, weighted timing, malformed and oversized inputs");}}

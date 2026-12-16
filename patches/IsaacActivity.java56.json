@@ -1,0 +1,75 @@
+{
+  "path": "android/app/src/main/java/io/github/isaacrecomp/IsaacActivity.java",
+  "edits": [
+    [
+      5,
+      6,
+      ""
+    ],
+    [
+      9,
+      10,
+      ""
+    ],
+    [
+      29,
+      30,
+      "    private static volatile IsaacActivity sSelf;\n\n    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {\n        return super.dispatchKeyEvent(DsThorKeys.translate(event));\n    }\n"
+    ],
+    [
+      32,
+      32,
+      "    private volatile ThorPresentationController thor;\n"
+    ],
+    [
+      35,
+      35,
+      "        DsRestore.started(this);\n"
+    ],
+    [
+      37,
+      37,
+      "        thor = new ThorPresentationController(this);\n"
+    ],
+    [
+      91,
+      92,
+      "        if (a == null) a = new String[0];\n        File steam = DsStorage.steamFile(this);\n        if (!steam.isFile()) return a;\n        String[] args = java.util.Arrays.copyOf(a, a.length + 1);\n        args[a.length] = steam.getAbsolutePath();\n        return args;\n"
+    ],
+    [
+      125,
+      125,
+      "        if (thor != null) thor.start();\n"
+    ],
+    [
+      133,
+      133,
+      "    @Override protected void onPause() {\n        if (thor != null) thor.stop();\n        super.onPause();\n    }\n\n    @Override protected void onDestroy() {\n        if (thor != null) thor.stop();\n        super.onDestroy();\n        if (sSelf == this) sSelf = null;\n        DsRestore.stopped(this);\n    }\n\n    // Called only from the SDL render thread. Zero means no usable presentation.\n    public static int dsStartupDisplaySettings() {\n        IsaacActivity self=sSelf;\n        return self==null?0:DsSettingsActivity.read(self);\n    }\n    public static int dsStartupMapSettings() { IsaacActivity self=sSelf; return self==null?0:DsSettingsActivity.readMap(self); }\n    public static int thorPreviewHeight() {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller=self==null?null:self.thor;\n        return controller!=null ? controller.previewHeight() : 0;\n    }\n    public static int thorPreviewGeneration() {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller=self==null?null:self.thor;\n        return controller!=null ? controller.generation() : 0;\n    }\n    public static boolean thorCanAcceptFrame(int generation) { IsaacActivity self=sSelf; ThorPresentationController controller=self==null?null:self.thor; return controller!=null && controller.canAccept(generation); }\n    public static boolean thorFrameReady(int generation, int token) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller=self==null?null:self.thor;\n        return controller!=null && controller.frameReady(generation, token);\n    }\n    public static int[] acquireThorPixels(int generation, int height) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller = self == null ? null : self.thor;\n        return controller == null ? null : controller.acquire(generation, height);\n    }\n    public static void submitThorFrame(int generation, int token, int w, int h, int[] pixels) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller=self==null?null:self.thor;\n        if(controller!=null) controller.submit(generation, token, w, h, pixels);\n    }\n\n"
+    ],
+    [
+      134,
+      136,
+      "     * Steam installs default to private IsaacFlash. On first discovery, shared storage checks:\n     * 1. the folder written in IsaacFlash/datadir.txt of the internal storage (its first line, a full path), so it\n"
+    ],
+    [
+      137,
+      139,
+      "     * 2. an IsaacFlash folder at the root of another storage (SD card, USB drive), e.g. /storage/1234-5678/IsaacFlash;\n     * 3. the IsaacRecomp folder at the root of the internal storage (/storage/emulated/0/IsaacFlash).\n"
+    ],
+    [
+      142,
+      174,
+      "        try { return DsStorage.resolveRootDir(sSelf, true).getAbsolutePath(); }\n        catch (DsStorage.Unavailable e) { return \"\"; }\n"
+    ],
+    [
+      177,
+      179,
+      "        IsaacActivity self = sSelf;\n        return self != null && (DsStorage.privateStorage(self) || DsStorage.sharedAccess(self));\n"
+    ],
+    [
+      190,
+      192,
+      "            ? \"The Binding of Isaac: DS+ reads the game (Isaac.exe) and keeps its settings and saves in the \\\"IsaacFlash\\\" folder of your internal storage (or of your SD card).\\n\\nAllow \\\"All files access\\\" on the next screen, then come back.\"\n            : \"The Binding of Isaac: DS+ reads the game (Isaac.exe) and keeps its settings and saves in the \\\"IsaacFlash\\\" folder of your internal storage (or of your SD card).\\n\\nAllow access to your files on the next screen.\";\n"
+    ]
+  ]
+}

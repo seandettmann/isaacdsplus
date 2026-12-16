@@ -1,0 +1,286 @@
+--- a/rt/main.cpp
++++ b/rt/main.cpp
+@@ -13,6 +13,11 @@
+ #include "mods.h"
+ #ifdef __ANDROID__
+ #include <jni.h>
++#include "thor_split_policy.h"
++#include "thor_preview_policy.h"
++#include "ds_frame_timing.h"
++#include "ds_feedback.h"
++#include "ds_display_settings.h"
+ #include <sys/stat.h>
+ #endif
+ #ifdef _WIN32
+@@ -119,6 +124,9 @@
+ #else
+     bool touchControls = false;      // (PC: for testing, with a touch screen or mouse-generated touches)
+ #endif
++    int thorMapAppearance = 0;
++    int thorFps = 15;                 // lower-screen readback cap (5..30 Hz)
++    bool thorSplit = false;            // experimental: move HUD off primary only after fresh lower-frame acknowledgement
+     bool performance = false;        // performance diagnostics on from the start (overlay + performance.txt)
+     bool joystickAcceleration = true;   // analog sticks / touch: movement speed follows how far the stick is pushed
+     int renderHeight = 0;            // (Android) render resolution (height in pixels); 0 = automatic
+@@ -132,6 +140,8 @@
+ static const char* kLateSettings[][3] = {
+     {"gc_after_tick", "; gc_after_tick = 1 frees memory after each game tick has been sent to the screen, so it doesn't delay the\n;   image; 0 = inside the tick, as in 1.3", nullptr},
+     {"max_margin", "; max_margin = how far behind the game the image may be shown, in ms (it follows how long the game's ticks take,\n;   to keep motion smooth); a cap keeps the delay constant (late ticks are extrapolated); 0 = automatic (4-30 ms)", nullptr},
++    {"thor_split", "; thor_split = 1 enables experimental controller-only split (Android; touch_controls = 0, mods empty)", "0"},
++    {"thor_fps", "; thor_fps = lower screen update cap (5-30 Hz; automatically reduces under load)", "15"},
+     {"mods", "; mods = the mods that are on: ids of the files in the mods folder, separated by commas (empty: none). The easy\n;   way to change it: open tools/mod_manager.html in a browser", ""},
+ };
+ static std::string trim(std::string s) { while (!s.empty() && isspace((unsigned char)s.back())) s.pop_back(); size_t i = 0; while (i < s.size() && isspace((unsigned char)s[i])) i++; return s.substr(i); }
+@@ -156,7 +166,7 @@
+              ";   it is pushed, for small precise moves (top speed unchanged); 0 = always full speed, as on the keyboard\n"
+              "joystick_acceleration = 1\n"
+              << kLateSettings[0][1] << "\ngc_after_tick = 1\n" << kLateSettings[1][1] << "\nmax_margin = " << c.maxMarginMs << "\n"
+-             << kLateSettings[2][1] << "\nmods =\n"
++             << kLateSettings[2][1] << "\nthor_split = 0\n" << kLateSettings[3][1] << "\nthor_fps = 15\n" << kLateSettings[4][1] << "\nmods =\n"
+ #if defined(__ANDROID__) || defined(__SWITCH__)
+              "; touch_controls = 0 turns off the touch joysticks, HUD taps and pause button (touch then only works in menus)\n"
+              "touch_controls = 1\n"
+@@ -189,6 +199,8 @@
+         else if (k == "joystick_acceleration") c.joystickAcceleration = n;
+         else if (k == "render_height") c.renderHeight = n; else if (k == "auto_height") c.autoHeight = n;
+         else if (k == "gc_after_tick") c.gcAfterTick = n; else if (k == "max_margin") c.maxMarginMs = std::max(0, std::min(30, n));
++        else if (k == "thor_split") c.thorSplit = n == 1;
++        else if (k == "thor_fps") c.thorFps = std::clamp(n,5,30);
+         else if (k == "mods") c.mods = v;
+     }
+     f.close();
+@@ -256,6 +268,27 @@
+ static bool fileExists(const std::string& p) { FILE* f = fopen(p.c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
+ 
+ #ifdef __ANDROID__
++// Setup checks Steam's staged file with the exact same probe as the game.
++// Never execute or dynamically load the Windows binary.
++static const KnownGame* setupGame(JNIEnv* env, jstring path) {
++    const char* raw = env->GetStringUTFChars(path, nullptr);
++    if (!raw) return nullptr;
++    std::string file(raw);
++    env->ReleaseStringUTFChars(path, raw);
++    return knownGameBySwfLen(peekSwfLength(file));
++}
++
++extern "C" JNIEXPORT jboolean JNICALL
++Java_io_github_isaacrecomp_DsSetupActivity_supported(JNIEnv* env, jclass, jstring path) {
++    return setupGame(env, path) != nullptr;
++}
++
++extern "C" JNIEXPORT jstring JNICALL
++Java_io_github_isaacrecomp_DsSetupActivity_editionTag(JNIEnv* env, jclass, jstring path) {
++    const KnownGame* game = setupGame(env, path);
++    return game ? env->NewStringUTF(game->tag) : nullptr;
++}
++
+ // ---- Android: static helpers of the Java activity (android/app/src/main/java/.../IsaacActivity.java)
+ static jclass activityClass(JNIEnv* env) {
+     jobject act = (jobject)SDL_AndroidGetActivity();
+@@ -284,6 +317,36 @@
+     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
+     jmethodID m = env->GetStaticMethodID(c, method, "(I)V");
+     if (m) env->CallStaticVoidMethod(c, m, (jint)arg);
++    env->DeleteLocalRef(c);
++}
++static bool javaThorCanAccept(int generation) {
++    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
++    jmethodID m=env->GetStaticMethodID(c,"thorCanAcceptFrame","(I)Z");
++    bool ok=m && env->CallStaticBooleanMethod(c,m,(jint)generation);
++    if(env->ExceptionCheck()) {env->ExceptionClear(); ok=false;}
++    env->DeleteLocalRef(c); return ok;
++}
++static bool javaThorReady(int generation, int token) {
++    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
++    jmethodID m=env->GetStaticMethodID(c,"thorFrameReady","(II)Z");
++    bool ok=m && env->CallStaticBooleanMethod(c,m,(jint)generation,(jint)token);
++    if(env->ExceptionCheck()) { env->ExceptionClear(); ok=false; }
++    env->DeleteLocalRef(c); return ok;
++}
++static void javaThorFrame(int generation, int token, int w, int h, const std::vector<uint32_t>* pixels) {
++    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
++    jmethodID method = env->GetStaticMethodID(c, "submitThorFrame", "(IIII[I)V");
++    jintArray a = nullptr;
++    if (pixels && method) {
++        jmethodID acquire = env->GetStaticMethodID(c, "acquireThorPixels", "(II)[I");
++        if (acquire && w==640 && h>=240 && h<=960 && pixels->size()==size_t(w*h))
++            a = (jintArray)env->CallStaticObjectMethod(c, acquire, generation, h);
++        if (a && !env->ExceptionCheck())
++            env->SetIntArrayRegion(a, 0, (jsize)pixels->size(), reinterpret_cast<const jint*>(pixels->data()));
++    }
++    if (method && (!pixels || a) && !env->ExceptionCheck()) env->CallStaticVoidMethod(c, method, generation, token, w, h, a);
++    if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); }
++    if (a) env->DeleteLocalRef(a);
+     env->DeleteLocalRef(c);
+ }
+ static void javaVoid(const char* method, const char* arg = nullptr) {
+@@ -507,9 +570,7 @@
+         }
+     }
+ #elif defined(__ANDROID__)
+-    // everything in the IsaacRecomp folder at the root of the internal storage (/storage/emulated/0/IsaacRecomp):
+-    // Isaac.exe, isaac.ini, saves, log.txt, performance.txt. Reading a file we didn't create there needs
+-    // "All files access" (Android 11+) or the storage permission (older versions): the activity asks for it.
++    // Steam installs use app storage. Only the legacy shared folder needs a storage grant.
+     SDL_Init(SDL_INIT_VIDEO);
+     if (!javaBool("hasStorageAccess")) {
+         javaVoid("requestStorageAccess");
+@@ -519,14 +580,19 @@
+         }
+     }
+     std::string base = javaString("rootDir");
+-    if (base.empty()) base = "/storage/emulated/0/IsaacRecomp";
+-    mkdir(base.c_str(), 0777);
++    if (base.empty()) {
++        showError("Save folder unavailable", "Reconnect the original storage and reopen DS+.");
++        return 1;
++    }
+     base += "/";
+     // saves (and the learned preload lists, screenshots, performance.txt) in IsaacRecomp/saves/, as on PC and Switch.
+     // Up to 1.3.1 they were in IsaacRecomp/ itself: copied over the first time.
+     std::string pref = base + "saves/";
+     bool prefOk = mkdir((base + "saves").c_str(), 0777) == 0 || errno == EEXIST;
+-    if (!prefOk) pref = base;
++    if (!prefOk || access(pref.c_str(), R_OK | W_OK | X_OK) != 0) {
++        showError("Save folder unavailable", "Check write access to the saves folder and reopen DS+.");
++        return 1;
++    }
+     freopen((base + "log.txt").c_str(), "w", stderr);
+     setvbuf(stderr, nullptr, _IONBF, 0);
+     if (prefOk)
+@@ -564,6 +630,10 @@
+     fl::g_leanSwf = getenv("ISAAC_NOLEAN") == nullptr; fl::g_leanCacheDir = pref;   // (lean loading: PSP / tests)
+ #endif
+     loadConfig(base + "isaac.ini", cfg);
++#ifdef __ANDROID__
++    ds::applyDisplaySettings(javaInt("dsStartupDisplaySettings"),cfg.thorSplit,cfg.touchControls,cfg.thorFps);
++    cfg.thorMapAppearance=javaInt("dsStartupMapSettings");
++#endif
+     {   // mods: the "mods" folder next to the program (mods.h), turned on with `mods =` in isaac.ini
+ #ifdef _WIN32
+         std::string modsDir = base + "mods\\";
+@@ -675,7 +745,7 @@
+     if (found.empty()) {
+ #if defined(__ANDROID__)
+         showError("The Binding of Isaac",
+-            ("Game data not found.\n\nCopy 'Isaac.exe' from the game's Steam folder into the IsaacRecomp folder of your "
++            ("Game data not found.\n\nCopy 'Isaac.exe' from the game's Steam folder into the IsaacFlash folder of your "
+              "device's internal storage:\n\n" + base + "\n\nThe original, Wrath of the Lamb and Eternal Edition all work; if you "
+              "have several, give them different names (for example Isaac-Eternal.exe).").c_str());
+ #elif defined(__SWITCH__)
+@@ -1099,7 +1169,13 @@
+                 menuUiFill(*snap);
+                 snap->time = target; snap->logicMs = (nowSec() - t0) * 1000.0;
+                 snap->entities = entityCount(); snap->mouseHidden = g_mouseHidden; snap->gameplay = recompInGameplay(&snap->inGame);
+-                if (touchUI || fl::kIsSwitch) snap->touchMask = recompTouchTargets(snap->touchRects);
++                if (touchUI || fl::kIsSwitch) {
++                    snap->touchMask = recompTouchTargets(snap->touchRects);
++#ifdef __ANDROID__
++                    // Start and Android Back pause. Remove both the overlay and its hit box.
++                    snap->touchMask &= ~8;
++#endif
++                }
+                 bool lastTick = maxFrames >= 0 && (int)g_player.tick >= maxFrames;
+                 snap->quit = g_player.quit || lastTick;
+                 snap->pubDelay = nowSec() - target;
+@@ -1841,6 +1917,9 @@
+             { int rq = g_fullscreenRequest.exchange(-1); if (rq >= 0) setFullscreen(rq == 1); }   // menu option or F key
+ #endif
+         };
++#ifdef __ANDROID__
++        isaac_ds::FrameTiming primaryTiming;
++#endif
+         while (running) {
+             double paceMs = 0;
+             if (pace) {   // at most one frame queued (less input-to-image latency); input keeps being read meanwhile
+@@ -1974,6 +2053,62 @@
+             if (alpha > 1.35) alpha = 1.35;
+             int dw, dh; renderSizeFor(win, cfg.renderHeight, dw, dh);
+             double r0 = nowSec();
++#ifdef __ANDROID__
++            // Default is mirror. A split requires current gameplay, compatible stock geometry and
++            // a recent lower UI acknowledgement belonging to this display/run/floor/HUD epoch.
++            static isaac_ds::PreviewCadence cadence;
++            static isaac_ds::Notice secretNotice;
++            static isaac_ds::PreviewStatus lastThorStatus=isaac_ds::PreviewStatus::Detached;
++            static double diagnosticAt=0, previewMs=0, previewMaxMs=0;
++            static unsigned previewN=0, previewBusy=0;
++            static bool thorHadFrame = false, mapRendered = false;
++            static isaac_ds::SplitEpoch epoch;
++            static std::vector<uint32_t> thorPixels;
++            int generation=javaInt("thorPreviewGeneration");
++            int th=javaInt("thorPreviewHeight");
++            bool eligible=cur && cur->gameplay && cur->thor.roomValid && cur->thor.roomId>=0 && cur->thor.hudUid &&
++                isaac_ds::mapEligible(cur->thor.mapState) && cur->thor.mapUid && !cur->viewSet && !cur->viewCut &&
++                !wiz.isOpen() && !genesisOpen() && !getenv("ISAAC_VIEW") && !getenv("ISAAC_MODS") && cfg.mods.empty() && !touchUI && cfg.thorSplit;
++            bool changed=epoch.update(generation,th,eligible,cur?cur->thor.run:0,cur?cur->thor.floor:0,
++                cur?cur->thor.hudUid:0,cur?cur->thor.mapUid:0,cur?(int)cur->thor.mapState:0,cur?cur->thor.mapBitmapUid:0,
++                cur?cur->thor.roomId:-1);
++            if(changed) mapRendered=false;
++            bool active=th>0 && cur && cur->gameplay;
++            if (!active) {
++                if (thorHadFrame && th>0) javaThorFrame(generation,epoch.token(),0,0,nullptr);
++                thorHadFrame=mapRendered=false;
++            }
++            bool previewDue=cadence.due(r0,active,changed,cfg.thorFps);
++            bool previewAccept=previewDue && javaThorCanAccept(generation);
++            if(previewDue && !previewAccept) { ++previewBusy; cadence.busy(r0,period); }
++            if (previewAccept) {
++                secretNotice.add(isaac_ds::feedback.take(), r0);
++                bool ok = renderThorPreview(640, th, thorPixels, mapRendered, secretNotice.text(r0),cfg.thorMapAppearance);
++                if (!ok || !mapRendered) epoch.invalidate();
++                if (ok) javaThorFrame(generation, eligible && mapRendered ? epoch.token() : 0, 640, th, &thorPixels);
++                else if (thorHadFrame) javaThorFrame(generation, epoch.token(), 0, 0, nullptr);
++                thorHadFrame = ok;
++                double finished=nowSec(), ms=(finished-r0)*1000.0;
++                cadence.measured(finished,finished-r0,period,cfg.thorFps);
++                previewMs+=ms; previewMaxMs=std::max(previewMaxMs,ms); ++previewN;
++            }
++            bool ack=eligible && th>0 && javaThorReady(generation,epoch.token());
++            renderThorSplit(isaac_ds::allowSplit(eligible,th,thorHadFrame,mapRendered,ack));
++            auto status=isaac_ds::previewStatus(th>0,cur&&cur->gameplay,cfg.thorSplit,eligible,thorHadFrame,mapRendered,ack);
++            if(status!=lastThorStatus) {
++                // Transition-only; never log user identity, save data, or game content.
++                logf("IsaacDS: display %s generation=%d height=%d room=%d hud=%d map=%d touch=%d\n",
++                    isaac_ds::statusName(status),generation,th,cur&&cur->thor.roomValid,cur&&cur->thor.hudUid!=0,
++                    cur?(int)cur->thor.mapState:0,touchUI);
++                lastThorStatus=status;
++            }
++            if(r0>=diagnosticAt) {
++                if(previewN) logf("IsaacDS: lower frames=%u mean=%.2fms max=%.2fms target=%.1fHz\n",
++                    previewN,previewMs/previewN,previewMaxMs,cadence.rate());
++                if(previewBusy) logf("IsaacDS: lower busy-skipped=%u\n",previewBusy);
++                diagnosticAt=r0+10.0; previewN=previewBusy=0; previewMs=previewMaxMs=0;
++            }
++#endif
+             renderFrame(dw, dh, alpha);
+             if (touchUI && !wiz.isOpen()) {
+                 TouchStick ts[2]; if (touch.sticks(ts)) renderTouchSticks(ts, 2);
+@@ -1993,6 +2128,11 @@
+                 renderHint("LOADING " + std::to_string((int)(100 * (preloadTotal - left) / preloadTotal)) + "%");
+             }
+             if (perfOn) renderOverlay(perfLines);
++#ifdef __ANDROID__
++            const auto saveWarning=isaac_ds::feedback.warning();
++            if(saveWarning!=isaac_ds::SaveWarning::None)
++                renderHint(saveWarning==isaac_ds::SaveWarning::Blocked?"SAVE BLOCKED - EXIT":"SAVE FAILED - CHECK LOG");
++#endif
+             renderEndFrame();
+             if (!injectShot.empty()) { renderScreenshot(injectShot.c_str()); injectShot.clear(); }
+             double r1 = nowSec();
+@@ -2010,6 +2150,15 @@
+             double r2 = nowSec();
+             double frameInterval = r2 - lastSwap; lastSwap = r2; renderedFrames++;
+ #ifdef __ANDROID__
++            // CPU-side completion intervals include pacing and both display passes.
++            // Keep these independent of the adaptive resolution and lower HUD clocks.
++            if (logicPaused || preloading || !cur || !cur->gameplay) {
++                primaryTiming.reset();
++            } else if (primaryTiming.sample(r2 * 1000.0)) {
++                const auto timing = primaryTiming.summary();
++                logf("IsaacDS: primary frames=300 fps=%.2f p95=%.2fms p99=%.2fms max=%.2fms over20=%d\n",
++                     timing.fps, timing.p95, timing.p99, timing.maxMs, timing.over20);
++            }
+             // automatic resolution (render_height = 0): if gameplay stays below ~53 fps for 10 s while the frame time
+             // goes to drawing / waiting for the GPU (not to a late game tick), render at a lower resolution. Remembered
+             // in isaac.ini (auto_height) so the next launch starts there. Only ever goes down.

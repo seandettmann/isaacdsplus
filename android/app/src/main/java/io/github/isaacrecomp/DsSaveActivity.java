@@ -1,0 +1,240 @@
+package io.github.isaacrecomp;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Bundle;
+import android.provider.OpenableColumns;
+import android.provider.DocumentsContract;
+import android.view.View;
+import android.widget.*;
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.InputStream;
+import java.text.DateFormat;
+import java.util.Date;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+/** Offline save management. No account or Steam Cloud operations. */
+public final class DsSaveActivity extends Activity {
+    private static final int CREATE=701, OPEN=702;
+    private int pendingEdition = -1;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private LinearLayout rows;
+    private TextView status;
+    private Spinner edition;
+    private Button refresh;
+    private int generation;
+    private Future<?> pendingLoad;
+    private boolean closed,busy;
+    private byte[] pendingBytes;
+    private DsSaveInventory.Entry pendingEntry;
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(Color.BLACK);page.setPadding(dp(16),dp(12),dp(16),dp(12));
+        page.addView(text("SAVE MANAGEMENT",22));
+        page.addView(text(getString(R.string.ds_build_identity),12));
+        page.addView(text("Choose the target edition. Close the game before importing or restoring.",14));
+        edition=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,DsProgress.TITLES);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);edition.setAdapter(a);
+        page.addView(edition);edition.setSelection(state==null?2:state.getInt("edition",2));
+        refresh=new Button(this);refresh.setText("Refresh saves");page.addView(refresh);
+        status=text("",14);page.addView(status);
+        ScrollView scroll=new ScrollView(this);rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);
+        page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(page);
+        refresh.setOnClickListener(v->load());
+        edition.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){if(!busy)load();}
+            public void onNothingSelected(AdapterView<?> p){}
+        });
+        load();
+    }
+    @Override protected void onSaveInstanceState(Bundle b){b.putInt("edition",edition.getSelectedItemPosition());super.onSaveInstanceState(b);}
+    @Override protected void onDestroy(){closed=true;generation++;if(pendingLoad!=null)pendingLoad.cancel(false);pendingBytes=null;pendingEntry=null;worker.shutdown();super.onDestroy();}
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private TextView text(String s,int sp){TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(0xffeeeeee);t.setPadding(0,dp(4),0,dp(4));return t;}
+    private void controls(boolean enabled){edition.setEnabled(enabled);refresh.setEnabled(enabled);for(int i=0;i<rows.getChildCount();i++)if(rows.getChildAt(i) instanceof Button)rows.getChildAt(i).setEnabled(enabled);}
+    private void load(){
+        if(busy||closed)return;
+        final int selected=edition.getSelectedItemPosition(), token=++generation;
+        if(selected<0)return;
+        rows.removeAllViews();status.setText("Reading active save and backups…");
+        if(pendingLoad!=null)pendingLoad.cancel(false);
+        pendingLoad=worker.submit(()->{
+            DsSaveInventory.Entry[] entries=null;
+            boolean hasUndo=false;
+            try{
+                File root=DsStorage.resolveRootDir(this,false);
+                entries=DsSaveInventory.inspect(root,selected);
+                hasUndo=DsRestore.undo(root,selected).isFile();
+            }catch(Exception ignored){}
+            final boolean undo=hasUndo;
+            final DsSaveInventory.Entry[] result=entries;
+            runOnUiThread(()->{if(closed||generation!=token)return;
+                if(result==null){status.setText("Storage unavailable. Check game storage permissions.");return;}
+                status.setText(DsRestore.playing() ? "Game running. Close it, then refresh to restore." : "Imports replace this edition only. Steam achievements stay unchanged.");
+                if(!DsRestore.playing()) {
+                    action("Import Flash so.sol or DS+ save",()->choose(selected));
+                    if(undo)action("Review previous save",()->preview(selected,null,null));
+                }
+                for(DsSaveInventory.Entry e:result)show(e);
+            });
+        });
+    }
+    private void show(DsSaveInventory.Entry e){
+        String title=e.slot==0?"Active save":"Backup "+e.slot;
+        String info;
+        switch(e.status){
+            case PARSEABLE:info="Parseable • "+e.bytes+" bytes • "+e.namedFlags+" named unlock flags\nSHA-256: "+e.sha256.substring(0,12)+"…"+(e.modified>0?"\nModified: "+DateFormat.getDateTimeInstance().format(new Date(e.modified)):"");break;
+            case MISSING:info="Not found (or storage not accessible)";break;
+            case INVALID:info="Unreadable or unsupported save structure";break;
+            default:info="Unavailable (read error or size limit)";
+        }
+        rows.addView(text(title,18));rows.addView(text(info,14));
+        if(e.status==DsSaveInventory.Status.PARSEABLE){Button export=new Button(this);export.setText("Export recovery copy");rows.addView(export);export.setOnClickListener(v->prepare(e));}
+        if(e.slot>0 && e.status==DsSaveInventory.Status.PARSEABLE && !DsRestore.playing())
+            action("Review backup "+e.slot,()->preview(e.edition,null,e));
+        View line=new View(this);line.setBackgroundColor(0xff333333);rows.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
+    }
+    private void action(String label,Runnable run){
+        Button button=new Button(this);
+        button.setText(label);
+        rows.addView(button);
+        button.setOnClickListener(v->{if(!busy && !closed)run.run();});
+    }
+    private void choose(int selected){
+        busy=true;
+        generation++;
+        controls(false);
+        pendingEdition=selected;
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{startActivityForResult(pick,OPEN);}
+        catch(Exception e){pendingEdition=-1;finishAction("No document picker available.");}
+    }
+    private void preview(int selected,Uri source,DsSaveInventory.Entry backup){
+        busy=true;
+        generation++;
+        controls(false);
+        status.setText("Checking save and comparing progress…");
+        worker.submit(()->{
+            try{
+                File root=DsStorage.resolveRootDir(this,false);
+                byte[] bytes;
+                String label;
+                if(source!=null){
+                    if(!"content".equals(source.getScheme()) || !DocumentsContract.isDocumentUri(this,source))
+                        throw new IOException();
+                    String name=null;
+                    try(Cursor c=getContentResolver().query(source,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                        if(c!=null && c.moveToFirst())name=c.getString(0);
+                    }
+                    try(InputStream in=getContentResolver().openInputStream(source)){
+                        bytes=DsRestore.fromDocument(name,DsRestore.document(in),selected);
+                    }
+                    label="so.sol".equalsIgnoreCase(name) ?
+                            "Flash so.sol. Check the edition carefully. Flash saves can be ambiguous." : "DS+ document";
+                }else if(backup!=null){
+                    bytes=DsSaveInventory.snapshot(root,backup);
+                    label="Backup "+backup.slot;
+                }else{
+                    bytes=DsProgress.read(DsRestore.undo(root,selected),DsProgress.MAX_SAVE);
+                    label="Previous save";
+                }
+                DsRestore plan=new DsRestore(root,selected,bytes);
+                final String title=label;
+                runOnUiThread(()->{if(!closed)confirm(title,plan);});
+            }catch(Exception e){
+                runOnUiThread(()->{if(!closed)finishAction("Cannot import. Check the edition, original filename and save format. Close the game and check storage.");});
+            }
+        });
+    }
+    private void confirm(String source,DsRestore plan){
+        if(plan.previous.sha256.equals(plan.fingerprint)){finishAction("This save is already active.");return;}
+        boolean exists=plan.previous.status==DsSaveInventory.Status.PARSEABLE;
+        String change=exists ? "Current save "+plan.previous.sha256.substring(0,12)+"… will become the previous save, replacing any older undo copy." :
+                "This will create the first active save for this edition.";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle((exists?"Replace ":"Import into ")+DsProgress.TITLES[plan.edition]+"?")
+                .setMessage(source+"\nNew save "+plan.fingerprint.substring(0,12)+"…\n\nNamed unlocks gained "+plan.gained+
+                        " • lost "+plan.lost+"\nOther progress and settings may change too. No merging.\n\n"+change+
+                        "\n\nNo Steam achievements will be sent.")
+                .setNegativeButton("Cancel",(d,w)->finishAction("No changes made."))
+                .setOnCancelListener(d->finishAction("No changes made."))
+                .setPositiveButton(exists?"Replace save":"Import save",(d,w)->apply(plan)).show();
+    }
+    private void apply(DsRestore plan){
+        status.setText("Saving and checking the selected copy…");
+        worker.submit(()->{
+            try{
+                plan.commit(DsStorage.resolveRootDir(this,true));
+                runOnUiThread(()->{if(!closed){
+                    Toast.makeText(this,"Save installed. Open the game to check progress.",Toast.LENGTH_LONG).show();
+                    busy=false;controls(true);load();
+                }});
+            }catch(Exception e){
+                runOnUiThread(()->{if(!closed)finishAction("Could not install the save. Close the game, check storage and refresh.");});
+            }
+        });
+    }
+    private void prepare(DsSaveInventory.Entry e){
+        if(busy||closed)return;busy=true;generation++;controls(false);status.setText("Checking selected save has not changed…");
+        worker.submit(()->{
+            byte[] data=null;try{data=DsSaveInventory.snapshot(DsStorage.resolveRootDir(this,false),e);}catch(Exception ignored){}
+            final byte[] bytes=data;
+            runOnUiThread(()->{if(closed)return;
+                if(bytes==null){finishAction("Save changed or cannot be read. Refresh before exporting.");return;}
+                pendingBytes=bytes;pendingEntry=e;
+                Intent pick=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream");
+                pick.putExtra(Intent.EXTRA_TITLE,DsSaveInventory.exportName(e));
+                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                try{startActivityForResult(pick,CREATE);}catch(Exception ex){finishAction("No document picker available.");}
+            });
+        });
+    }
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==OPEN){
+            int selected=pendingEdition;
+            pendingEdition=-1;
+            if(selected<0||result!=RESULT_OK||data==null||data.getData()==null){finishAction("Import cancelled or expired.");return;}
+            preview(selected,data.getData(),null);
+            return;
+        }
+        if(code!=CREATE)return;
+        if(result!=RESULT_OK||data==null||data.getData()==null){finishAction("Export cancelled.");return;}
+        final byte[] bytes=pendingBytes;final DsSaveInventory.Entry entry=pendingEntry;final Uri target=data.getData();
+        pendingBytes=null;pendingEntry=null;
+        // Activity/process recreation loses the in-memory selection. Never guess.
+        if(bytes==null||entry==null){finishAction("Export selection expired. Choose the save again.");return;}
+        status.setText("Writing recovery copy…");
+        worker.submit(()->{
+            String message;
+            try{
+                if(!"content".equals(target.getScheme())||!DocumentsContract.isDocumentUri(this,target))throw new IOException("Unsupported destination");
+                String name=null;
+                try(Cursor c=getContentResolver().query(target,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                    if(c!=null&&c.moveToFirst())name=c.getString(0);
+                }
+                // A normal CREATE_DOCUMENT picker creates a new document. Refuse any
+                // filename that might be recognized by the game as an active save.
+                if(!DsSaveInventory.isRecoveryName(name))throw new IOException("Destination must end in .recovery");
+                try(OutputStream out=getContentResolver().openOutputStream(target,"w")){
+                    if(out==null)throw new IOException("Cannot open destination");out.write(bytes);out.flush();
+                }
+                try(InputStream in=getContentResolver().openInputStream(target)){
+                    message=DsSaveInventory.matches(in,entry)?"Recovery copy exported and verified • SHA-256 "+entry.sha256.substring(0,12)+"…":
+                        "Export written, but verification failed. Do not use this recovery copy.";
+                }catch(Exception ex){message="Export written, but could not be verified. Check the copy before recovery.";}
+            }catch(Exception e){message="Export failed or refused. An empty or partial destination may remain. Live saves were not intentionally changed.";}
+            final String m=message;runOnUiThread(()->{if(!closed)finishAction(m);});
+        });
+    }
+    private void finishAction(String s){pendingBytes=null;pendingEntry=null;busy=false;controls(true);status.setText(s);}
+}

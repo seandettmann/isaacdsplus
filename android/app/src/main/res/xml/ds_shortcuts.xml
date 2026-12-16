@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="local_achievements" android:enabled="true"
+        android:shortcutShortLabel="@string/ds_achievements" android:icon="@drawable/ds_launcher">
+        <intent android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.isaacrecomp.thorpreview"
+            android:targetClass="io.github.isaacrecomp.DsAchievementsActivity" />
+    </shortcut>
+</shortcuts>

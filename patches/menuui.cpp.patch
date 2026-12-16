@@ -1,0 +1,11 @@
+--- a/rt/menuui.cpp
++++ b/rt/menuui.cpp
+@@ -360,7 +360,7 @@
+         }
+     }
+     // only the topmost layer: the options sheet over the main menu, the pause sheet over the room...
+-    int best = -1 << 30;
++    int best = -(1 << 30);
+     for (auto& c : all) best = std::max(best, topLevel(c.d)->depth);
+     for (auto& c : all) {
+         if (topLevel(c.d)->depth != best) continue;

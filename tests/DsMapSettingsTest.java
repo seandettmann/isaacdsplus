@@ -1,0 +1,2 @@
+package io.github.isaacrecomp;
+public class DsMapSettingsTest {public static void main(String[] args){for(int p=-100;p<100;p++){boolean v=p>=0&&p<=10&&(p&3)!=3;if(DsMapSettings.valid(p)!=v||DsMapSettings.size(p)!=(v?p&3:0)||DsMapSettings.background(p)!=(v?p>>2:0))throw new AssertionError(p);}for(int s=0;s<3;s++)for(int b=0;b<3;b++)if(DsMapSettings.pack(s,b)!=(s|(b<<2)))throw new AssertionError();System.out.println("PASS: Java map appearance wire");}}

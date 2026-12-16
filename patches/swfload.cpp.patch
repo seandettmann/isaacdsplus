@@ -1,0 +1,20 @@
+--- a/rt/swfload.cpp
++++ b/rt/swfload.cpp
+@@ -783,7 +783,7 @@
+     if (fread(h.data(), 1, h.size(), f) == h.size() && h.size() >= 8) {
+         if ((h[0] == 'C' || h[0] == 'F') && h[1] == 'W' && h[2] == 'S') res = rd32(h.data() + 4);
+         else if (h[0] == 'M' && h[1] == 'Z') {
+-            size_t start = peImageEnd(h.data(), (size_t)total);
++            size_t start = peImageEnd(h.data(), h.size());
+             if (start < (size_t)total) {   // the Zinc SWF sits near the start of the appended data
+                 std::vector<uint8_t> o(std::min<long>(total - (long)start, 1 << 20));
+                 fseek(f, (long)start, SEEK_SET);
+@@ -819,7 +819,7 @@
+     size_t swfOff = 0; uint8_t ka = 0, kb = 0; bool xr = false;
+     if ((h[0] == 'C' || h[0] == 'F') && h[1] == 'W' && h[2] == 'S') swfOff = 0;
+     else if (h[0] == 'M' && h[1] == 'Z') {
+-        size_t start = peImageEnd(h.data(), (size_t)total);
++        size_t start = peImageEnd(h.data(), h.size());
+         if (start >= (size_t)total) { fclose(f); err = exe + " does not contain the game."; return false; }
+         std::vector<uint8_t> o(std::min<long>(total - (long)start, 1 << 20));
+         fseek(f, (long)start, SEEK_SET);

@@ -1,0 +1,35 @@
+--- a/rt/snapshot.h
++++ b/rt/snapshot.h
+@@ -5,6 +5,9 @@
+ #pragma once
+ #include "display.h"
+ #include "raster.h"
++#ifdef __ANDROID__
++#include "thor_hud_policy.h"
++#endif
+ #include <memory>
+ #include <string>
+ #include <vector>
+@@ -68,6 +71,22 @@
+     uint32_t bgColor = 0xffffff;
+     bool mouseHidden = false, quit = false;
+     bool handCursor = false;   // the mouse is over something clickable (menuui.cpp)
++#ifdef __ANDROID__
++    struct ThorPreview {
++        uint32_t hudUid = 0, mapUid = 0, mapBitmapUid = 0;
++        Mat hudParent; // HUD parent -> original 640x480 root coordinates
++        CX hudParentCX, mapCX; // composed original color/alpha transforms
++        isaac_ds::ContextOverlays contextual;
++        double mapUnitsToPixels = 1;
++        double bounds[4] = {}; // stable map coordinates, including room margins
++        int floor = 0;
++        int roomId = -1; // _root.lev, distinct from the stage bounds below
++        isaac_ds::MapState mapState = isaac_ds::MapState::Unavailable;
++        bool roomValid = false;
++        float room[4] = {}; // stage coordinates, original room bounds
++        uint32_t run = 0;
++    } thor;
++#endif
+     bool inGame = false;          // a game is in progress (even if paused)
+     bool gameplay = false;        // actively playing (not in menus or paused): decides the button mapping on Switch
+     double logicMs = 0;           // how long this tick took (diagnostics)

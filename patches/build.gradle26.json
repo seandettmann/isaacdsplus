@@ -1,0 +1,25 @@
+{
+  "path": "android/app/build.gradle",
+  "edits": [
+    [
+      1,
+      1,
+      "\n// One source of truth for downstream and upstream identity.\ndef dsIdentity = new groovy.json.JsonSlurper().parse(rootProject.file('../DS_UPSTREAM.json'))\n\n// The release workflow passes the same build metadata to the APK validator.\ndef dsBuildFile = System.getenv('DS_BUILD_METADATA')\ndef dsBuild = dsBuildFile ? new groovy.json.JsonSlurper().parse(file(dsBuildFile)) : dsIdentity\n"
+    ],
+    [
+      7,
+      8,
+      "        applicationId 'io.github.isaacrecomp.thorpreview'\n"
+    ],
+    [
+      10,
+      12,
+      "        versionCode dsBuild.android_version_code as int\n        versionName dsBuild.ds_version as String\n        resValue 'string', 'ds_build_identity', \"IsaacDS+ ${dsBuild.ds_version} · IsaacRecomp ${dsIdentity.upstream.release} (${dsIdentity.upstream.commit.take(12)})\"\n"
+    ],
+    [
+      51,
+      51,
+      "\n// Keep upstream artwork intact for rebases, outside the packaged resource tree.\ndef dsResources = layout.buildDirectory.dir('generated/ds-resources')\ndef dsNotices = layout.buildDirectory.dir('generated/ds-assets')\ndef ndkRoot = androidComponents.sdkComponents.sdkDirectory.map { it.dir(\"ndk/${android.ndkVersion}\") }\n// Optional local 2048px setup sheet. Never write it into tracked source.\ndef setupSheet = providers.environmentVariable('DS_SETUP_INK').orNull\ndef filterDsResources = tasks.register('filterDsResources', Sync) {\n    from('src/main/res') {\n        if (setupSheet) exclude 'drawable-nodpi/ds_setup_ink.png'\n        exclude 'mipmap*/ic_launcher.png', 'drawable/ds_launcher_badge.xml'\n    }\n    if (setupSheet) {\n        def artwork = file(setupSheet)\n        if (!artwork.isFile()) throw new GradleException('DS_SETUP_INK must point to a setup PNG')\n        from(artwork) {\n            into 'drawable-nodpi'\n            rename { 'ds_setup_ink.png' }\n        }\n    }\n    into dsResources\n}\ndef copyDsNotices = tasks.register('copyDsNotices', Sync) {\n    into dsNotices\n    into('licenses') {\n        from(rootProject.file('../LICENSE')) { rename { 'IsaacRecomp.txt' } }\n        from(rootProject.file('../THIRD-PARTY-LICENSES.txt'))\n        from(rootProject.file('STEAM-LICENSES.txt'))\n        from(rootProject.file('../third_party/plutovg/LICENSE')) { rename { 'PlutoVG.txt' } }\n        from(rootProject.file('../third_party/plutovg/source/FTL.TXT'))\n        from('src/main/java/org/libsdl/app/LICENSE-SDL.txt')\n        from(ndkRoot) { include 'NOTICE', 'NOTICE.toolchain' }\n    }\n}\nandroid.sourceSets.main.res.setSrcDirs([dsResources])\nandroid.sourceSets.main.assets.srcDir(dsNotices)\ntasks.named('preBuild').configure { dependsOn filterDsResources, copyDsNotices }\n\n// JavaSteam uses java.time, Java futures and optional codecs on Android.\nandroid {\n    compileOptions {\n        coreLibraryDesugaringEnabled true\n        sourceCompatibility JavaVersion.VERSION_11\n        targetCompatibility JavaVersion.VERSION_11\n    }\n    defaultConfig { ndk { abiFilters 'arm64-v8a' } }\n    packagingOptions {\n        resources.excludes += ['META-INF/versions/**/OSGI-INF/MANIFEST.MF']\n        resources.merges += ['META-INF/LICENSE*', 'META-INF/NOTICE*']\n    }\n}\n\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n    implementation 'in.dragonbra:javasteam:1.8.0'\n    implementation 'com.squareup.okhttp3:okhttp:5.3.2'\n    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2'\n    implementation 'com.google.protobuf:protobuf-java:4.31.1'\n    implementation 'org.bouncycastle:bcprov-jdk18on:1.83'\n    implementation 'org.tukaani:xz:1.10'\n    implementation 'com.github.luben:zstd-jni:1.5.7-6@aar'\n    implementation 'com.google.zxing:core:3.5.4'\n    testImplementation 'junit:junit:4.13.2'\n}\n"
+    ]
+  ]
+}

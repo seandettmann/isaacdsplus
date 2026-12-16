@@ -1,0 +1,11 @@
+/.work/
+/out/
+**/__pycache__/
+*.apk
+*.p12
+*.keystore
+*.jks
+*.png
+.env
+.gradle/
+local.properties

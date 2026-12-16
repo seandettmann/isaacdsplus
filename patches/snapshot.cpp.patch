@@ -1,0 +1,121 @@
+--- a/rt/snapshot.cpp
++++ b/rt/snapshot.cpp
+@@ -1,5 +1,9 @@
+ // Building the display list snapshot (logic thread, at the end of each tick).
+ #include "snapshot.h"
++#ifdef __ANDROID__
++#include "mods.h"
++#include "thor_split_policy.h"
++#endif
+ #include <unordered_set>
+ #include <algorithm>
+ #include <cstring>
+@@ -161,6 +165,108 @@
+     static size_t lastN = 256; s->nodes.reserve(lastN + lastN / 4);
+     if (vm.root) addNode(*s, vm.root, -1);
+     lastN = s->nodes.size();
++#ifdef __ANDROID__
++    // The preview deliberately supports unmodified HUD geometry first. If WideSaac is active,
++    // do not mirror a rearranged HUD. Never expose unrevealed rooms or modify the VM.
++    if (vm.root && !modActive("widesaac")) {
++        auto prop = [](const Value& o, const char* k) { return o.isObj() ? getMemK(o, intern(k)) : VUNDEF; };
++        auto display = [](const Value& v) -> DisplayObject* {
++            return v.isObj() && v.o->isDisplay() ? static_cast<DisplayObject*>(v.o) : nullptr;
++        };
++        auto composedCX = [](DisplayObject* d) {
++            CX cx; for (auto* p=d; p; p=p->parent) cx=p->cx*cx; return cx;
++        };
++        auto shown = [&](DisplayObject* d) {
++            if (!d) return false;
++            for (auto* p=d; p; p=p->parent) if (!p->visible || p->removed) return false;
++            CX cx=composedCX(d); return cx.am>0 || cx.aa>0;
++        };
++        auto masked = [](DisplayObject* d) {
++            if (!d || !d->parent || d->parent->kind!=OK_CLIP) return true;
++            for(auto* k:static_cast<MovieClip*>(d->parent)->kids)
++                if(k!=d && !k->removed && k->clipDepth && k->depth<d->depth && k->clipDepth>=d->depth) return true;
++            return false;
++        };
++        Value root((Object*)vm.root), a = prop(root, "a");
++        auto* hud = display(prop(root, "hud"));
++        auto* map = display(prop(root, "mapa"));
++        // The generated game creates _root.mapa as an empty MovieClip, then
++        // attachBitmap(_root.map, 1). Resolve the actual child by BitmapData
++        // identity, never assume the map container is a bitmap or grab an
++        // unrelated texture. Its child matrix is identity in the stock game.
++        DisplayObject* mapBitmap=nullptr;
++        Value mapData=prop(root,"map");
++        if (map && map->kind==OK_CLIP && mapData.isObj() && mapData.o->kind==OK_BITMAPDATA) {
++            for (auto* d:static_cast<MovieClip*>(map)->kids) {
++                if (d->kind==OK_BITMAP && static_cast<BitmapObj*>(d)->bd==mapData.o && !d->removed) {
++                    if (mapBitmap) { mapBitmap=nullptr; break; } // ambiguous
++                    mapBitmap=d;
++                }
++            }
++        }
++        Mat inv;
++        if (shown(hud) && hud->kind==OK_CLIP && hud->parent==vm.root && worldMatrix(vm.root).invert(inv)) {
++            s->thor.hudUid = hud->uid;
++            s->thor.hudParent = inv * worldMatrix(hud->parent);
++            s->thor.hudParentCX = composedCX(hud->parent);
++            const Mat rm = worldMatrix(vm.root);
++            double x0,y0,x1,y1;
++            rm.apply(0,77.5,x0,y0); rm.apply(640,480,x1,y1);
++            if (vm.root->kind == OK_CLIP && ((MovieClip*)vm.root)->cur == 2 && !genesisOpen() &&
++                std::isfinite(x0) && std::isfinite(y0) && std::isfinite(x1) && std::isfinite(y1) &&
++                std::fabs(rm.b)<1e-6 && std::fabs(rm.c)<1e-6 && x1>x0 && y1>y0 &&
++                hud->clipDepth==0 && !masked(hud) && (!map || map->clipDepth==0)) {
++                s->thor.roomValid = true;
++                s->thor.room[0]=x0; s->thor.room[1]=y0; s->thor.room[2]=x1; s->thor.room[3]=y1;
++            }
++            // Keep the real boss and temporary announcement objects above. Capture IDs even
++            // when invisible so the lower pass cannot display a stale/animated copy.
++            Value hv((Object*)hud);
++            DisplayObject* context[] = {display(prop(hv,"bar")),display(prop(hv,"st1")),
++                display(prop(hv,"paus")),display(prop(root,"st2"))};
++            for (size_t i=0;i<4;++i) {
++                auto* d=context[i];
++                if (!d) continue;
++                if (d->parent!=(i==3?vm.root:hud) || d->clipDepth) { s->thor.roomValid=false; continue; }
++                auto& o=s->thor.contextual[i]; o.uid=d->uid;
++                if (!shown(d)) continue;
++                RectF b=stageBounds(d);
++                if (!b.valid()) continue; // a clip with no artwork has nothing to place
++                auto offset=isaac_ds::fitOverlay({b.x0,b.y0,b.x1,b.y1},{x0,y0,x1,y1});
++                if (!offset || ((offset->x!=0 || offset->y!=0) && masked(d))) { s->thor.roomValid=false; continue; }
++                o.dx=offset->x; o.dy=offset->y;
++            }
++            s->thor.run = modsRunSerial();
++        }
++        const Value lev = prop(root, "lev");
++        if (lev.isNum()) s->thor.roomId = isaac_ds::checkedRoomId(toNum(lev));
++        double floor = toNum(prop(root, "chaps"));
++        if (std::isfinite(floor) && floor >= 0 && floor < 1000) s->thor.floor = (int)floor;
++        double x0 = toNum(prop(a, "minx")), y0 = toNum(prop(a, "miny"));
++        double x1 = toNum(prop(a, "maxxx")), y1 = toNum(prop(a, "maxy"));
++        double k = toNum(prop(root, "_xscale")) / 100.0;
++        // A present but explicitly hidden map is not a failed texture. Never draw it or
++        // inspect hidden rooms. Unknown/missing data remains ineligible for split mode.
++        if (map && !map->removed && map->parent==vm.root && map->kind==OK_CLIP && !map->clipDepth && !masked(map)) {
++            s->thor.mapUid=map->uid;
++            if (!shown(map)) s->thor.mapState=isaac_ds::MapState::Hidden;
++            else if (mapBitmap && !mapBitmap->clipDepth && !masked(mapBitmap) && mapBitmap->m==Mat()) {
++                s->thor.mapBitmapUid=mapBitmap->uid;
++                s->thor.mapCX=composedCX(mapBitmap);
++                if (!shown(mapBitmap)) s->thor.mapState=isaac_ds::MapState::Hidden;
++            }
++        }
++        if (s->thor.mapBitmapUid && shown(mapBitmap) && std::isfinite(k) && k > 0 && k < 10 &&
++                std::isfinite(x0) && std::isfinite(y0) && std::isfinite(x1) && std::isfinite(y1) &&
++                x1 >= x0 && y1 >= y0 && x1 - x0 <= 300 && y1 - y0 <= 150) {
++            s->thor.mapUid = map->uid;
++            s->thor.mapUnitsToPixels = k;
++            s->thor.bounds[0] = x0 - 16; s->thor.bounds[1] = y0 - 9;
++            s->thor.bounds[2] = x1 + 16; s->thor.bounds[3] = y1 + 9;
++            s->thor.mapState = isaac_ds::MapState::Visible;
++        }
++    }
++#endif
+     // bitmaps no longer on screen (e.g. the previous room's layers) return their texture to the
+     // renderer right away, so it can be reused in the next room without creating new textures; if they
+     // are shown again, they are sent in full once more

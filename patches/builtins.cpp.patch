@@ -1,0 +1,210 @@
+--- a/rt/builtins.cpp
++++ b/rt/builtins.cpp
+@@ -2,6 +2,12 @@
+ #include "display.h"
+ #include "platform.h"
+ #include "snapshot.h"
++#ifdef __ANDROID__
++#include "ds_achievement_observer.h"
++#include "ds_save_backup.h"
++#include "ds_feedback.h"
++#include "mods.h"
++#endif
+ #include <algorithm>
+ #include <cstdio>
+ #include <functional>
+@@ -716,9 +722,16 @@
+ }
+ // 0 = no such file (or empty), 1 = read into `out`, -1 = there is a file but it is not a whole save
+ static int readSaveFile(const std::string& path, Value& out) {
++#ifdef __ANDROID__
++    std::string s;
++    auto status=isaac_ds::readSaveBytes(path,s);
++    if(status!=isaac_ds::SaveRead::Valid) return status==isaac_ds::SaveRead::Missing?0:
++        (status==isaac_ds::SaveRead::Error||status==isaac_ds::SaveRead::TooLarge)?-2:-1;
++#else
+     FILE* f = platformFopen(path, "rb"); if (!f) return 0;
+     std::string s; char buf[16384]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) s.append(buf, n);
+     fclose(f);
++#endif
+     if (s.empty()) return 0;
+     if (s.compare(0, 8, "ISAACSO1") != 0) return -1;
+     size_t i = 8; bool bad = false; Value d = deser(s, i, 0, bad);
+@@ -728,19 +741,131 @@
+ static Object* g_so = nullptr;
+ bool g_saveLocked = false;
+ void (*g_soSaveHook)(const Value& data, bool before) = nullptr;   // (GenesisConsole: nothing is written to the save while it is on)
++#ifdef __ANDROID__
++// Logic-thread-only local research ledger. Never sends events to Steam.
++static isaac_ds::CandidateObserver g_dsObserver;
++static std::string g_dsEdition, g_dsLedgerPath;
++static bool g_dsLedgerWritable=false, g_dsStockSession=false;
++static bool g_dsSaveBlocked=false;
++static std::optional<std::string> g_dsQuarantined;
++static bool dsStock() {
++    if(!g_gameExact || !g_game || !isaac_ds::slotsFor(g_game->tag) || genesisActive() || seedRunApart()) return false;
++    for(const auto& mod:modsAll()) if(mod.enabled) return false;
++    return true;
++}
++static std::optional<isaac_ds::SecretSnapshot> dsFlags(const Value& data) {
++    if(!data.isObj()) return {};
++    size_t slots=isaac_ds::slotsFor(g_dsEdition);
++    if(!slots) return {};
++    Value lock=getProp(data.o,intern("lock"));
++    if(!lock.isObj()||lock.o->kind!=OK_ARRAY) return {};
++    const auto& el=static_cast<Array*>(lock.o)->el;
++    isaac_ds::SecretSnapshot flags;
++    for(size_t i=0;i<std::min(slots,el.size());++i) {
++        const auto& v=el[i];
++        if(v.isNullish()) continue;
++        if(v.t==T_BOOL) {flags.observe(i,v.b);continue;}
++        if(v.t==T_NUM && (v.n==0||v.n==1)) {flags.observe(i,v.n==1);continue;}
++        return {}; // malformed/ambiguous array, not achievement evidence
++    }
++    return flags;
++}
++static void dsBegin(const Value& data) {
++    g_dsEdition=g_game?g_game->tag:"";
++    g_dsLedgerPath=g_savePath.empty()?"":g_savePath+".ds-candidates";
++    g_dsStockSession=dsStock();
++    g_dsLedgerWritable=!g_dsLedgerPath.empty()&&isaac_ds::slotsFor(g_dsEdition)!=0;
++    isaac_ds::SecretFlags previous;
++    if(g_dsLedgerWritable&&platformFileExists(g_dsLedgerPath)) {
++        FILE* f=platformFopen(g_dsLedgerPath,"rb");
++        if(!f) g_dsLedgerWritable=false;
++        else {
++            char bytes[256]; size_t n=fread(bytes,1,sizeof bytes,f);
++            bool ok=!ferror(f)&&feof(f); fclose(f);
++            auto parsed=ok?isaac_ds::decodeCandidates(g_dsEdition,std::string_view(bytes,n)):std::nullopt;
++            if(parsed) previous=*parsed; else g_dsLedgerWritable=false;
++        }
++        if(!g_dsLedgerWritable) logf("IsaacDS: candidate ledger unreadable; leaving it untouched\n");
++    }
++    // Existing, recovered or imported game save is a baseline, never a batch of new unlocks.
++    g_dsObserver.begin(dsFlags(data),previous);
++}
++static void dsCommitted(std::optional<isaac_ds::SecretSnapshot> flags) {
++    g_dsStockSession=g_dsStockSession&&dsStock();
++    if(!g_dsLedgerWritable) return;
++    auto added=g_dsObserver.committed(flags,g_dsStockSession);
++    if(added.any()) logf("IsaacDS: %u new local secret-transition candidates (not Steam verified)\n",(unsigned)added.count());
++    if(!g_dsObserver.dirty()) return;
++    const auto encoded=isaac_ds::encodeCandidates(g_dsEdition,g_dsObserver.candidates());
++    if(encoded.empty()) return;
++    std::string tmp=g_dsLedgerPath+".tmp";
++    FILE* f=platformFopen(tmp,"wb");
++    bool ok=false;
++    if(f) {ok=fwrite(encoded.data(),1,encoded.size(),f)==encoded.size();if(fclose(f)!=0)ok=false;}
++    if(ok&&platformReplaceFile(tmp,g_dsLedgerPath)) {
++        isaac_ds::feedback.publish((unsigned)g_dsObserver.pending().count());
++        g_dsObserver.persisted();
++    }
++    else logf("IsaacDS: candidate ledger write failed; will retry after another save\n");
++}
++#endif
+ static Value so_flush(Act&, Value t, int, Value*) {
+     if (!t.isObj()) return VFALSE;
+-    if (g_saveLocked) return VTRUE;
++    if (g_saveLocked) {
++#ifdef __ANDROID__
++        g_dsStockSession=false; g_dsObserver.invalidate();
++#endif
++        return VTRUE;
++    }
+     Value data = getProp(t.o, intern("data"));
+     if (g_soSaveHook) g_soSaveHook(data, true);    // (mods: take out what must not be saved)
++#ifdef __ANDROID__
++    auto dsSavedFlags=dsFlags(data);
++#endif
+     std::string o = "ISAACSO1"; ser(o, data, 0);
+     if (g_soSaveHook) g_soSaveHook(data, false);   // (... and put it back)
+-    if (g_savePath.empty()) return VFALSE;
++    if (g_savePath.empty()) {
++#ifdef __ANDROID__
++        isaac_ds::feedback.failed();
++#endif
++        return VFALSE;
++    }
++#ifdef __ANDROID__
++    if(g_dsSaveBlocked) { isaac_ds::feedback.failed(true); logf("IsaacDS: saving disabled for this session; inspect and recover save offline\n"); return VFALSE; }
++    // Keep the last committed primary before replacing it (including an imported
++    // save on the first run). Backup failures do not prevent normal gameplay saves.
++    if(!isaac_ds::validSaveWire(o)) { isaac_ds::feedback.failed(); logf("IsaacDS: refusing structurally invalid save output\n"); return VFALSE; }
++    std::string oldBytes;
++    auto oldStatus=isaac_ds::readSaveBytes(g_savePath,oldBytes);
++    if(oldStatus==isaac_ds::SaveRead::Valid && isaac_ds::retainSave(g_savePath,oldBytes)==isaac_ds::BackupResult::Failed)
++        logf("IsaacDS: previous-save backup failed\n");
++    // Do not turn a storage read failure into a destructive overwrite.
++    if(oldStatus==isaac_ds::SaveRead::Error||oldStatus==isaac_ds::SaveRead::TooLarge||
++       (oldStatus==isaac_ds::SaveRead::Invalid&&(!g_dsQuarantined||*g_dsQuarantined!=oldBytes))) {
++        g_dsSaveBlocked=true; isaac_ds::feedback.failed(true);
++        logf("IsaacDS: primary save unreadable or unquarantined; refusing overwrite\n"); return VFALSE;
++    }
++#endif
+     std::string tmp = g_savePath + ".tmp";
+-    FILE* f = platformFopen(tmp, "wb"); if (!f) { logf("save: can't write %s\n", tmp.c_str()); return VFALSE; }
++    FILE* f = platformFopen(tmp, "wb"); if (!f) {
++#ifdef __ANDROID__
++        isaac_ds::feedback.failed();
++#endif
++        logf("save: can't write %s\n", tmp.c_str()); return VFALSE; }
+     bool ok = fwrite(o.data(), 1, o.size(), f) == o.size();
+     if (fclose(f) != 0) ok = false;
+-    if (!ok || !platformReplaceFile(tmp, g_savePath)) { logf("save: can't write %s\n", g_savePath.c_str()); return VFALSE; }
++    if (!ok || !platformReplaceFile(tmp, g_savePath)) {
++#ifdef __ANDROID__
++        isaac_ds::feedback.failed();
++#endif
++        logf("save: can't write %s\n", g_savePath.c_str()); return VFALSE; }
++#ifdef __ANDROID__
++    isaac_ds::feedback.committed();
++    g_dsQuarantined.reset();
++    if(isaac_ds::retainSave(g_savePath,o)==isaac_ds::BackupResult::Failed)
++        logf("IsaacDS: committed-save backup failed\n");
++    dsCommitted(dsSavedFlags);
++#endif
+     return VTRUE;
+ }
+ void sharedObjectFlushAll() { if (g_so) { Act a{vm.globalScope, VUNDEF, vm.root, nullptr}; so_flush(a, Value(g_so), 0, nullptr); } }
+@@ -758,15 +883,41 @@
+         if (r == 1) data = d;
+         else {
+             Value t; int rt = readSaveFile(g_savePath + ".tmp", t);
++#ifdef __ANDROID__
++            // A temporary file can recover an interrupted commit. Preserve it
++            // before a new flush can truncate it; never revive rotating backups
++            // automatically, and never overwrite an unrelated .corrupt copy.
++            g_dsSaveBlocked=(r<0 || rt<0);
++            if(rt==1 && r!=-2) {
++                std::string recovered, damaged, existing;
++                bool ready=isaac_ds::readSaveBytes(g_savePath+".tmp",recovered)==isaac_ds::SaveRead::Valid &&
++                    isaac_ds::retainSave(g_savePath,recovered)!=isaac_ds::BackupResult::Failed;
++                if(ready&&r==-1) {
++                    auto status=isaac_ds::readSaveBytes(g_savePath,damaged);
++                    auto quarantine=isaac_ds::readSaveBytes(g_savePath+".corrupt",existing);
++                    ready=status==isaac_ds::SaveRead::Invalid&&
++                        ((quarantine==isaac_ds::SaveRead::Missing&&isaac_ds::writeBackup(g_savePath+".corrupt",damaged))||
++                         (quarantine==isaac_ds::SaveRead::Invalid&&existing==damaged));
++                    if(ready)g_dsQuarantined=std::move(damaged);
++                }
++                if(ready){data=t;g_dsSaveBlocked=false;logf("IsaacDS: recovered temporary save; backup retained\n");}
++                else g_dsSaveBlocked=true;
++            }
++            if(g_dsSaveBlocked) { isaac_ds::feedback.failed(true); logf("IsaacDS: save recovery needed; this session cannot write progress. Exit and inspect saves offline.\n"); }
++#else
+             if (r < 0) {
+                 bool kept = platformCopyFile(g_savePath, g_savePath + ".corrupt");
+                 logf("save: %s is damaged%s\n", g_savePath.c_str(), kept ? " (a copy was kept as .corrupt)" : "");
+             }
+             if (rt == 1) { data = t; logf("save: recovered from %s.tmp\n", g_savePath.c_str()); }
+             else if (r < 0) logf("save: starting with an empty save\n");
++#endif
+         }
+     }
+     setProp(so, intern("data"), data);
++#ifdef __ANDROID__
++    dsBegin(data);
++#endif
+     g_so = so; return Value(so);
+ }
+ 

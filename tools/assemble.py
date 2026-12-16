@@ -1,0 +1,70 @@
+"""Reconstruct a disposable build tree from verified upstream and DS+ inputs."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tarfile
+import tempfile
+
+root = Path(__file__).resolve().parents[1]
+lock = json.loads((root/'DS_UPSTREAM.json').read_text())
+up = lock['upstream']
+
+
+def digest(folder):
+    h = hashlib.sha256()
+    for f in sorted(folder.rglob('*')):
+        if f.is_file():
+            h.update(f.relative_to(folder).as_posix().encode() + b'\0' + hashlib.sha256(f.read_bytes()).digest())
+    return h.hexdigest()
+
+
+def assemble(out, archive, art):
+    out.mkdir(parents=True)
+    with tarfile.open(archive) as tar:
+        for entry in tar:
+            if not (entry.isfile() or entry.isdir()):
+                raise ValueError('Unexpected link or special file')
+            entry.name = entry.name.partition('/')[2]
+            if entry.name:
+                tar.extract(entry, out, filter='data')
+    if digest(out) != up['tree_sha256']:
+        raise ValueError('Upstream contents differ from verified source')
+    for patch in sorted((root/'patches').glob('*.patch')):
+        subprocess.run(['git','apply','--whitespace=nowarn',str(patch)], cwd=out, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(out.parent)), check=True)
+    for patch in sorted((root/'patches').glob('*.json')):
+        spec = json.loads(patch.read_text())
+        target = out/spec['path']
+        lines = target.read_text().splitlines(True)
+        for start, end, replacement in reversed(spec['edits']):
+            lines[start:end] = [replacement]
+        target.write_text(''.join(lines))
+    for name in ('rt', 'android', 'tools', 'tests'):
+        shutil.copytree(root/name, out/name, dirs_exist_ok=True)
+    for name in ('DS_UPSTREAM.json','ANDROID_SIGNER_SHA256.txt','THIRD-PARTY-LICENSES.txt','CHANGELOG.md'):
+        shutil.copyfile(root/name, out/name)
+    if art:
+        for name, density in [('ds_setup_ink.png','nodpi'), ('ds_mom_portrait.png','xxxhdpi')]:
+            data = (art/name).read_bytes()
+            if hashlib.sha256(data).hexdigest() != lock['art']['files'][name]:
+                raise ValueError('Resource checksum mismatch for ' + name)
+            folder = out/'android/app/src/main/res'/('drawable-' + density)
+            folder.mkdir(exist_ok=True)
+            (folder/name).write_bytes(data)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--archive', type=Path)
+    parser.add_argument('--art', type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = args.archive or Path(tmp)/'upstream.tar.gz'
+        if not args.archive:
+            url = 'https://codeload.github.com/whylurking/IsaacRecomp/tar.gz/' + up['commit']
+            subprocess.run(['curl','-fsSL','--retry','3',url,'-o',str(archive)], check=True)
+        assemble(args.output.resolve(), archive, args.art)

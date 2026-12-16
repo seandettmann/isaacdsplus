@@ -1,0 +1,10 @@
+{
+  "path": "android/app/src/main/res/values/strings.xml",
+  "edits": [
+    [
+      2,
+      3,
+      "    <string name=\"app_name\">The Binding of Isaac: DS+</string>\n    <string name=\"ds_achievements\">Local achievements</string>\n    <string name=\"ds_saves\">Save management</string>\n    <string name=\"setup_steam\">Sign in with Steam</string>\n    <string name=\"setup_local\">Use existing IsaacFlash folder</string>\n    <string name=\"setup_retry\">Retry Steam sign-in</string>\n    <string name=\"menu_local\">Use local files</string>\n    <string name=\"menu_pause\">The Binding of Isaac DS+, pause title animation</string>\n    <string name=\"menu_play\">The Binding of Isaac DS+, resume title animation</string>\n    <string name=\"setup_scan\">Open Steam on your phone, choose Steam Guard, and scan this code. Approve only your own sign-in for Isaac DS+ on Android.</string>\n    <string name=\"setup_diagnostics\">View setup details</string>\n"
+    ]
+  ]
+}

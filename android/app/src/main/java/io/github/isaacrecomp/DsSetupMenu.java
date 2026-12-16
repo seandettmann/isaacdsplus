@@ -1,0 +1,316 @@
+package io.github.isaacrecomp;
+
+import android.animation.ValueAnimator;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.os.Build;
+import android.provider.Settings;
+import android.util.AttributeSet;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.TextView;
+import io.github.isaacrecomp.DsMenuArt.Label;
+import io.github.isaacrecomp.DsMenuArt.Scene;
+
+/** Native focus and accessibility targets over the monochrome setup drawings. */
+public final class DsSetupMenu extends ViewGroup {
+    private final Button[] buttons = new Button[4];
+    private final Label[] labels = new Label[4];
+    private final View title;
+    private final TextView detail;
+    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint sharp = new Paint();
+    private final Rect source = new Rect(), dest = new Rect();
+    private final DsMenuArt layout = new DsMenuArt();
+    private Bitmap ink, qr;
+    private Scene scene = Scene.CHECK;
+    private boolean paused, visible;
+    private int frame, confirmKey, selected, rows, seconds = -1, percent = -1;
+    private final Runnable tick = this::advance;
+
+    public DsSetupMenu(Context context, AttributeSet attrs) {
+        super(context, attrs);
+        setWillNotDraw(false);
+        setBackgroundColor(Color.BLACK);
+        setLayoutDirection(LAYOUT_DIRECTION_LTR);
+        sharp.setFilterBitmap(false);
+        fallback.setTypeface(android.graphics.Typeface.create("casual", android.graphics.Typeface.BOLD));
+        fallback.setColor(Color.WHITE);
+        title = new View(context);
+        title.setContentDescription(context.getString(R.string.menu_pause));
+        title.setOnClickListener(v -> {
+            paused = !paused;
+            title.setContentDescription(getContext().getString(paused ? R.string.menu_play : R.string.menu_pause));
+            schedule();
+        });
+        title.setFocusable(false);
+        addView(title);
+        detail = new TextView(context);
+        detail.setGravity(Gravity.CENTER);
+        detail.setTextColor(Color.WHITE);
+        detail.setIncludeFontPadding(false);
+        detail.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        addView(detail);
+        for (int i = 0; i < buttons.length; i++) {
+            final int index = i;
+            Button button = new Button(context, null, android.R.attr.borderlessButtonStyle);
+            button.setBackground(null);
+            button.setStateListAnimator(null);
+            if (Build.VERSION.SDK_INT >= 26) button.setDefaultFocusHighlightEnabled(false);
+            button.setOnFocusChangeListener((v, focused) -> { if (focused) select(index); });
+            button.setOnHoverListener((v, event) -> {
+                if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) select(index);
+                return false;
+            });
+            buttons[i] = button;
+            addView(button);
+        }
+    }
+
+    void show(Scene next, String description, String message, Bitmap code) {
+        if (scene != next) {
+            frame = 0;
+            seconds = -1;
+        }
+        scene = next;
+        qr = code;
+        percent = -1;
+        confirmKey = selected = rows = 0;
+        for (Button button : buttons) {
+            button.setOnClickListener(null);
+            button.setVisibility(GONE);
+        }
+        detail.setText(message);
+        detail.setMinimumHeight(1);
+        detail.setContentDescription(message.isEmpty() ? description : description + ". " + message);
+        setVisibility(VISIBLE);
+        schedule();
+        requestLayout();
+        invalidate();
+    }
+
+    void action(Label label, String text, Runnable action) {
+        int index = rows++;
+        labels[index] = label;
+        Button button = buttons[index];
+        button.setContentDescription(text);
+        button.setOnClickListener(v -> { if (isShown()) action.run(); });
+        button.setVisibility(VISIBLE);
+        if (index == 0) button.requestFocus();
+    }
+
+    void progress(int value) {
+        percent = value;
+        detail.setContentDescription("Downloading game files, " + value + "%");
+        invalidate();
+    }
+
+    void countdown(int remaining) {
+        if (seconds == remaining) return;
+        seconds = remaining;
+        invalidate();
+    }
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            for (int i = 0; i < rows; i++) {
+                buttons[i].getHitRect(dest);
+                if (dest.contains((int) event.getX(), (int) event.getY())) select(i);
+            }
+        }
+        return false;
+    }
+
+    private void select(int index) {
+        if (selected != index) confirmKey = 0;
+        selected = index;
+        invalidate();
+    }
+
+    boolean canCancel() { return rows > 0 && labels[rows - 1] == Label.CANCEL; }
+
+    boolean handleKey(KeyEvent event) {
+        if (rows == 0) return false;
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                int delta = key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1;
+                select(Math.max(0, Math.min(rows - 1, selected + delta)));
+                buttons[selected].requestFocus();
+            }
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_BUTTON_A || key == KeyEvent.KEYCODE_DPAD_CENTER
+                || key == KeyEvent.KEYCODE_ENTER) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                confirmKey = key;
+            } else if (event.getAction() == KeyEvent.ACTION_UP && confirmKey == key) {
+                confirmKey = 0;
+                if (!event.isCanceled()) buttons[selected].performClick();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private int px(int units) { return Math.round(units * layout.scale); }
+    private int headerY(int units) { return Math.round(layout.top + units * layout.scale * layout.headerScale); }
+    private static int exact(int value) { return MeasureSpec.makeMeasureSpec(value, MeasureSpec.EXACTLY); }
+
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
+        setMeasuredDimension(w, h);
+        layout.resize(w, h, getResources().getDisplayMetrics().density, scene, rows);
+        title.measure(exact(px(660)), exact(px(260)));
+        int available = rows == 0 ? px(260) : layout.firstCenter - layout.rowHeight / 2 - headerY(388);
+        int size = Math.max(1, px(28));
+        do {
+            detail.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+            detail.measure(exact(px(646)), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            size--;
+        } while (detail.getMeasuredHeight() > available && size > px(14));
+        for (int i = 0; i < rows; i++) buttons[i].measure(exact(px(668)), exact(layout.rowHeight));
+    }
+
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        int left = Math.round(layout.left + 565 * layout.scale);
+        title.layout(left, headerY(62), left + title.getMeasuredWidth(), headerY(322));
+        int top = headerY(388);
+        detail.layout(left, top, left + detail.getMeasuredWidth(), top + detail.getMeasuredHeight());
+        top = layout.firstCenter - layout.rowHeight / 2;
+        for (int i = 0; i < rows; i++, top += layout.rowHeight)
+            buttons[i].layout(left, top, left + buttons[i].getMeasuredWidth(), top + layout.rowHeight);
+    }
+
+    private int center(int row) {
+        return Math.round((layout.firstCenter + row * layout.rowHeight - layout.top) / layout.scale);
+    }
+
+    // The checked-in DS+ drawing is also usable without the optional local sheet.
+    private final Paint fallback = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private void line(Canvas canvas, String text, int x, int y, int size, int width, boolean center) {
+        fallback.setTextSize(size);
+        fallback.setTextScaleX(1);
+        fallback.setTextScaleX(Math.min(1, width / Math.max(1, fallback.measureText(text))));
+        fallback.setTextAlign(center ? Paint.Align.CENTER : Paint.Align.LEFT);
+        canvas.drawText(text, x, y + size * .32f, fallback);
+    }
+
+    private void drawBundled(Canvas canvas, DsMenuArt.Sheet sheet) {
+        int strip = 684 + frame * 228;
+        sheet.draw(600, 0, 624, 96, 675, 78, 432, 66);
+        sheet.draw(0, strip, 768, 228, 608, 143, 480, 143);
+        sheet.draw(768, strip, 180, 120, 1090, 180, 113, 75);
+        if (scene != Scene.SCAN) sheet.draw(0, 0, 600, 684, 105, 125, 410, 468);
+        if (scene.heading != null) line(canvas, scene.heading.text, 894,
+                Math.round(scene.headingY() * layout.headerScale), Math.round(48 * layout.headerScale), 605, true);
+        if (scene == Scene.SCAN) {
+            line(canvas, "Approve on your phone", 894, 443, 36, 580, true);
+            if (seconds >= 0) line(canvas, "Code expires in " + seconds + "s", 894, 497, 34, 580, true);
+        } else if (scene == Scene.CONNECT && seconds >= 0) {
+            line(canvas, seconds + " seconds left", 894, 465, 38, 560, true);
+        } else if (scene == Scene.DOWNLOAD && percent >= 0) {
+            line(canvas, percent + "%", 1120, 478, 40, 140, true);
+        }
+        for (int i = 0; i < rows; i++) {
+            int y = center(i);
+            if (i == selected) sheet.draw(948, strip, 72, 84, 608, y - 28, 48, 56);
+            if (scene == Scene.HOME)
+                sheet.draw(600, 96 + 144 * i, 828, 144, 661, y - 48, 552, 96);
+            else if (scene != Scene.EDITION) line(canvas, labels[i].text, 690, y, 48, 540, false);
+        }
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        if (layout.scale <= 0) return;
+        if (ink == null) ink = BitmapFactory.decodeResource(getResources(), R.drawable.ds_setup_ink);
+        canvas.save();
+        canvas.translate(layout.left, layout.top);
+        canvas.scale(layout.scale, layout.scale);
+        DsMenuArt.Sheet sheet = (sx, sy, sw, sh, x, y, w, h) -> {
+            source.set(sx, sy, sx + sw, sy + sh);
+            // Compress only the heading area, never the character, QR or action rows.
+            if (layout.headerScale < 1 && x >= 565 && y + h <= 415 && w >= 100) {
+                y = Math.round(y * layout.headerScale);
+                h = Math.round(h * layout.headerScale);
+            }
+            dest.set(x, y, x + w, y + h);
+            canvas.drawBitmap(ink, source, dest, paint);
+        };
+        if (ink.getWidth() == 2048) {
+            DsMenuArt.draw(sheet, scene, frame, rows == 0 ? -1 : center(selected), seconds, percent);
+            if (scene != Scene.EDITION) {
+                for (int i = 0; i < rows; i++) DsMenuArt.label(sheet, labels[i], 654, center(i));
+            }
+        } else {
+            drawBundled(canvas, sheet);
+        }
+        if (scene == Scene.EDITION) {
+            line(canvas, "Choose an edition", 894, Math.round(353 * layout.headerScale),
+                    Math.round(42 * layout.headerScale), 570, true);
+            for (int i = 0; i < rows; i++)
+                line(canvas, buttons[i].getContentDescription().toString(), 686, center(i), 43, 548, false);
+        }
+        if (qr != null) {
+            dest.set(76, 126, 544, 594);
+            canvas.drawBitmap(qr, null, dest, sharp);
+        }
+        if (scene == Scene.DOWNLOAD && percent >= 0) {
+            paint.setColor(Color.WHITE);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(5);
+            canvas.drawRoundRect(636, 460, 1020, 496, 6, 6, paint);
+            canvas.save();
+            canvas.clipRect(640, 464, 640 + 376 * percent / 100, 492);
+            for (int x = 624; x < 1016; x += 11) canvas.drawLine(x, 492, x + 16, 464, paint);
+            canvas.restore();
+        }
+        canvas.restore();
+    }
+
+    private boolean motionEnabled() {
+        if (Build.VERSION.SDK_INT >= 26) return ValueAnimator.areAnimatorsEnabled();
+        return Settings.Global.getFloat(getContext().getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0;
+    }
+
+    private void advance() {
+        if (!motionEnabled()) return;
+        frame ^= 1;
+        invalidate();
+        schedule();
+    }
+
+    private void schedule() {
+        removeCallbacks(tick);
+        if (visible && scene != Scene.SCAN && hasWindowFocus() && !paused && motionEnabled())
+            postDelayed(tick, DsMenuArt.FRAME_MS);
+    }
+
+    @Override public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        visible = isVisible;
+        schedule();
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) confirmKey = 0;
+        schedule();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(tick);
+        super.onDetachedFromWindow();
+    }
+}

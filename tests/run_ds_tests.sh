@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+bin=$(mktemp -d)
+trap 'rm -rf "$bin"' EXIT
+for t in ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
+    "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Irt "tests/${t}_test.cpp" -o "$bin/$t"
+    "$bin/$t"
+done
+"${PYTHON:-python3}" tests/ds_signing_test.py
+"${PYTHON:-python3}" tests/ds_release_test.py
+"${PYTHON:-python3}" tests/ds_apk_check_test.py
+"${CXX:-c++}" -std=c++17 -Irt -fsyntax-only rt/snapshot.cpp
+"${CXX:-c++}" -std=c++17 -D__ANDROID__ -Irt -fsyntax-only rt/snapshot.cpp
+printf 'PASS: snapshot.cpp syntax (host and Android conditional paths)\n'
+"${CXX:-c++}" -std=c++17 -D__ANDROID__ -Irt -fsyntax-only rt/builtins.cpp
+printf "PASS: builtins.cpp Android save-observer syntax\n"
+java_src=android/app/src/main/java/io/github/isaacrecomp
+javac --release 17 -d "$bin" "$java_src/DsProgress.java" "$java_src/DsCatalog.java" "$java_src/DsMetadata.java" tests/DsProgressTest.java tests/DsMetadataTest.java
+java -cp "$bin" io.github.isaacrecomp.DsProgressTest
+
+java -cp "$bin" io.github.isaacrecomp.DsMetadataTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSaveInventory.java" tests/DsSaveInventoryTest.java
+java -cp "$bin" io.github.isaacrecomp.DsSaveInventoryTest
+
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsDisplaySettings.java" "$java_src/DsDiagnostics.java" tests/DsDisplaySettingsTest.java tests/DsDiagnosticsTest.java
+java -cp "$bin" io.github.isaacrecomp.DsDisplaySettingsTest
+java -cp "$bin" io.github.isaacrecomp.DsDiagnosticsTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMapSettings.java" tests/DsMapSettingsTest.java
+java -cp "$bin" io.github.isaacrecomp.DsMapSettingsTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTokenEnvelope.java" tests/DsTokenEnvelopeTest.java
+java -cp "$bin" io.github.isaacrecomp.DsTokenEnvelopeTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsArtworkSpec.java" tests/DsArtworkSpecTest.java
+java -cp "$bin" io.github.isaacrecomp.DsArtworkSpecTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsGameInstall.java" tests/DsGameInstallTest.java
+java -cp "$bin" io.github.isaacrecomp.DsGameInstallTest
+javac --release 17 -cp "$bin" -d "$bin" $(find tests/storage -name '*.java') "$java_src/DsStorage.java" tests/DsStorageTest.java
+java -cp "$bin" io.github.isaacrecomp.DsStorageTest "$bin/simulation"
+javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsRestore,DsFlashSave,DsDownloadCache,DsDownloadRetry}.java tests/{DsRestoreTest,DsDownloadTest}.java
+java -cp "$bin" io.github.isaacrecomp.DsDownloadTest "$bin/cache"
+java -cp "$bin" io.github.isaacrecomp.DsRestoreTest "$bin/import"
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsFrameBuffer.java" tests/DsFrameBufferTest.java
+java -cp "$bin" io.github.isaacrecomp.DsFrameBufferTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSetupTimer.java" tests/DsSetupTimerTest.java
+java -cp "$bin" io.github.isaacrecomp.DsSetupTimerTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" tests/DsMenuArtTest.java
+java -Djava.awt.headless=true -cp "$bin" io.github.isaacrecomp.DsMenuArtTest $(find android/app/src/main/res -name ds_setup_ink.png)

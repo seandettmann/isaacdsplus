@@ -1,0 +1,215 @@
+package io.github.isaacrecomp;
+
+import android.app.Presentation;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.hardware.display.DisplayManager;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.DisplayMetrics;
+import android.util.Log;
+import android.view.Display;
+import android.view.Window;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.ImageView;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Non-interactive secondary display preview. SDL keeps sole ownership of the game and controller. */
+final class ThorPresentationController implements DisplayManager.DisplayListener {
+    private static final String TAG = "IsaacFlashThor";
+    private final IsaacActivity activity;
+    private final DisplayManager manager;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private Preview presentation;
+    private boolean started;
+    private volatile int height;
+    private static final AtomicInteger NEXT_GENERATION = new AtomicInteger();
+    private volatile int generation = NEXT_GENERATION.incrementAndGet();
+    private int acknowledgedToken;
+    private long clearSerial; // invalidates an in-flight draw when a clear frame arrives
+    private long acknowledgedAt;
+    // Acknowledgement means the view drew the bitmap, not a compositor/scanout fence.
+    private final Object lock = new Object();
+    private Frame pending;
+    private final DsFrameBuffer buffers = new DsFrameBuffer();
+    private int retries;
+    private final Runnable reconnect = this::refresh;
+    private void retryDisplay() {
+        ui.removeCallbacks(reconnect);
+        if (started && retries < 3) ui.postDelayed(reconnect, 250L << retries++);
+    }
+    int[] acquire(int expectedGeneration, int h) {
+        synchronized(lock) {
+            if (height != h || generation != expectedGeneration || posted || drawing) return null;
+            return buffers.take(h);
+        }
+    }
+    private boolean posted, drawing;
+    boolean canAccept(int expectedGeneration){synchronized(lock){return height>0 && expectedGeneration==generation && !posted && !drawing;}}
+
+    private static final class Frame {
+        final int generation, token, w, h;
+        final long clearSerial;
+        final int[] pixels;
+        Frame(int generation, int token, int w, int h, int[] pixels, long clearSerial) {
+            this.clearSerial=clearSerial; this.generation=generation; this.token=token; this.w=w; this.h=h; this.pixels=pixels;
+        }
+    }
+    ThorPresentationController(IsaacActivity activity) {
+        this.activity=activity;
+        manager=(DisplayManager)activity.getSystemService(Context.DISPLAY_SERVICE);
+    }
+    int previewHeight() { return height; }
+    int generation() { return generation; }
+    boolean frameReady(int expectedGeneration, int token) {
+        synchronized(lock) {
+            long age=SystemClock.elapsedRealtime()-acknowledgedAt;
+            return height>0 && expectedGeneration==generation && token!=0 && acknowledgedToken==token && age>=0 && age<=350;
+        }
+    }
+    private void invalidateFrames() {
+        synchronized(lock) { height=0; generation=NEXT_GENERATION.incrementAndGet(); pending=null; buffers.clear(); clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
+    }
+    void start() {
+        if (started || manager == null) return;
+        started=true; retries=0;
+        manager.registerDisplayListener(this, ui);
+        refresh();
+    }
+    void stop() {
+        if (started && manager != null) manager.unregisterDisplayListener(this);
+        started=false; ui.removeCallbacks(reconnect);
+        close();
+    }
+    private void close() {
+        invalidateFrames();
+        Preview old=presentation;
+        presentation=null;
+        if(old!=null) {
+            old.setOnDismissListener(null);
+            old.dismiss();
+        }
+    }
+    @Override public void onDisplayAdded(int id) { refresh(); }
+    @Override public void onDisplayRemoved(int id) { refresh(); }
+    @Override public void onDisplayChanged(int id) { refresh(); }
+    @SuppressWarnings("deprecation")
+    private void refresh() {
+        if(!started) return;
+        ui.removeCallbacks(reconnect);
+        int primary=activity.getWindowManager().getDefaultDisplay().getDisplayId();
+        for(Display d:manager.getDisplays()) {
+            DisplayMetrics m=new DisplayMetrics(); d.getRealMetrics(m);
+            Log.i(TAG,"display id="+d.getDisplayId()+" name="+d.getName()+" flags="+d.getFlags()+" size="+m.widthPixels+"x"+m.heightPixels+" state="+d.getState());
+        }
+        Display target=null;
+        for(Display d:manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
+            if(!d.isValid() || d.getDisplayId()==primary || d.getState()!=Display.STATE_ON) continue;
+            // Do not guess between multiple external displays.
+            if(target!=null) { Log.w(TAG,"Multiple eligible displays; preview disabled"); close(); return; }
+            target=d;
+        }
+        if(target==null) { Log.i(TAG,"No eligible secondary presentation display"); close(); return; }
+        DisplayMetrics metrics=new DisplayMetrics(); target.getRealMetrics(metrics);
+        if(metrics.widthPixels<=0 || metrics.heightPixels<=0) { close(); return; }
+        int h=Math.round(640f*metrics.heightPixels/metrics.widthPixels);
+        if(h<240 || h>960) { Log.w(TAG,"Unsupported preview aspect ratio"); close(); return; }
+        if(presentation!=null && presentation.getDisplay().getDisplayId()==target.getDisplayId() && height==h && presentation.isShowing()) return;
+        close();
+        try {
+            Preview next=new Preview(activity,target);
+            next.setOnDismissListener(dialog -> {
+                if(presentation==next) { presentation=null; invalidateFrames(); retryDisplay(); }
+            });
+            next.show();
+            presentation=next;
+            height=h;
+            Log.i(TAG,"Preview attached to display "+target.getDisplayId()+" at 640x"+h);
+        } catch(RuntimeException e) { Log.w(TAG,"Presentation unavailable",e); close(); retryDisplay(); }
+    }
+    // Bounded latest-frame mailbox: never queue an unbounded stream of bitmap updates.
+    void submit(int frameGeneration,int token,int w,int h,int[] pixels) {
+        if(height==0) return;
+        if(pixels!=null && (w!=640 || h!=height || pixels.length!=w*h)) return;
+        synchronized(lock) {
+            if(height==0 || frameGeneration!=generation || (pixels!=null && h!=height)) return;
+            if(pixels==null) { clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
+            pending=new Frame(frameGeneration,token,w,h,pixels,clearSerial);
+            if(posted) return;
+            posted=true;
+        }
+        ui.post(this::drain);
+    }
+    private void drain() {
+        Frame f;
+        synchronized(lock) { f=pending; pending=null; posted=false; drawing=true; }
+        try {
+            if(presentation==null || f==null || f.generation!=generation || (f.pixels!=null && f.h!=height)) return;
+            if(!presentation.draw(f)) {
+                synchronized(lock) { acknowledgedToken=0; acknowledgedAt=0; }
+            }
+        } catch(RuntimeException e) { Log.w(TAG,"Preview draw failed",e); close(); retryDisplay(); }
+        finally {
+            synchronized(lock) {
+                if (f!=null && f.pixels!=null && f.generation==generation) buffers.release(f.pixels);
+                drawing=false;
+            }
+        }
+    }
+    private final class Preview extends Presentation {
+        private ImageView image;
+        private Bitmap bitmap;
+        // Keep only the latest metadata. Never retain the submitted pixel array.
+        private int drawGeneration, drawToken;
+        private long drawSerial;
+        private void acknowledgeDraw() {
+            synchronized(lock) {
+                if(presentation==this && drawGeneration==generation && drawSerial==clearSerial
+                        && height>0 && drawToken!=0) {
+                    acknowledgedToken=drawToken;
+                    retries=0;
+                    acknowledgedAt=SystemClock.elapsedRealtime();
+                }
+                drawToken=0; // Unrelated redraws must not renew a stale frame.
+            }
+        }
+        Preview(Context context,Display display) { super(context,display,android.R.style.Theme_Material_NoActionBar_Fullscreen); }
+        @Override protected void onCreate(Bundle saved) {
+            super.onCreate(saved);
+            Window window=getWindow();
+            if(window!=null) {
+                window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY |
+                        View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                        View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN |
+                        View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+            }
+            image=new ImageView(getContext()) {
+                @Override protected void onDraw(android.graphics.Canvas canvas) {
+                    super.onDraw(canvas);
+                    if(getDrawable()!=null) acknowledgeDraw();
+                }
+            };
+            image.setBackgroundColor(Color.BLACK); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            setContentView(image);
+        }
+        boolean draw(Frame f) {
+            if(image==null || !isShowing()) return false;
+            if(f.pixels==null) { drawToken=0; image.setImageDrawable(null); return false; }
+            if(bitmap==null || bitmap.getWidth()!=f.w || bitmap.getHeight()!=f.h) {
+                bitmap=Bitmap.createBitmap(f.w,f.h,Bitmap.Config.ARGB_8888);
+            }
+            bitmap.setPixels(f.pixels,0,f.w,0,0,f.w,f.h);
+            if(image.getDrawable()==null || !(image.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) || ((android.graphics.drawable.BitmapDrawable)image.getDrawable()).getBitmap()!=bitmap) image.setImageBitmap(bitmap);
+            drawGeneration=f.generation;
+            drawSerial=f.clearSerial;
+            drawToken=f.token;
+            image.invalidate();
+            return true;
+        }
+    }
+}

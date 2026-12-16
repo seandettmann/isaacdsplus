@@ -1,0 +1,40 @@
+{
+  "path": "android/app/src/main/java/org/libsdl/app/HIDDeviceManager.java",
+  "edits": [
+    [
+      0,
+      0,
+      "// DS+ modification to SDL 2.30.9: scope USB broadcasts and verify permission replies.\n"
+    ],
+    [
+      67,
+      69,
+      "            Object extra = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE);\n            if (!(extra instanceof UsbDevice)) {\n                return;\n            }\n            UsbDevice usbDevice = (UsbDevice) extra;\n            if (UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(action)) {\n"
+    ],
+    [
+      70,
+      72,
+      "            } else if (UsbManager.ACTION_USB_DEVICE_DETACHED.equals(action)) {\n"
+    ],
+    [
+      73,
+      75,
+      "            } else if (ACTION_USB_PERMISSION.equals(action)) {\n"
+    ],
+    [
+      195,
+      196,
+      "        // The permission callback is app-specific, so this is not a system-only filter.\n        if (Build.VERSION.SDK_INT >= 33) {\n            mContext.registerReceiver(mUsbBroadcast, filter, Context.RECEIVER_NOT_EXPORTED);\n        } else {\n            // Before API 33, require a signature permission for non-system senders.\n            mContext.registerReceiver(mUsbBroadcast, filter,\n                    mContext.getPackageName() + \".permission.USB_CALLBACK\", null);\n        }\n"
+    ],
+    [
+      328,
+      330,
+      "                try {\n                    if (permission_granted && mUsbManager.hasPermission(device.getDevice())) {\n                        opened = device.open();\n                    }\n                } catch (SecurityException e) {\n                    Log.w(TAG, \"USB permission lost before opening device\");\n"
+    ],
+    [
+      586,
+      600,
+      "                // UsbManager fills in the device and grant result. Limit delivery to this app.\n                int flags = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;\n                Intent intent = new Intent(ACTION_USB_PERMISSION).setPackage(mContext.getPackageName());\n                mUsbManager.requestPermission(usbDevice, PendingIntent.getBroadcast(mContext, 0, intent, flags));\n"
+    ]
+  ]
+}

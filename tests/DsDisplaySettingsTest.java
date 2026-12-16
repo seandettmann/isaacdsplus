@@ -1,0 +1,2 @@
+package io.github.isaacrecomp;
+public class DsDisplaySettingsTest {public static void main(String[] args){for(int p=-100;p<1000;p++){int m=p&3,r=p>=0?p/4:0;boolean valid=p>=0&&m<3&&(r==0||r>=5&&r<=30);if(DsDisplaySettings.valid(p)!=valid||DsDisplaySettings.mode(p)!=(valid?m:0)||DsDisplaySettings.rate(p)!=(valid?r:0))throw new AssertionError(p);}System.out.println("PASS: Java startup settings wire agrees with native bounds");}}
