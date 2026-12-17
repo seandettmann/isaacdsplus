@@ -13,7 +13,7 @@ import java.security.KeyStore;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 
-/** Unwired storage adapter for a future authorized Steam client. No passwords or API keys. */
+/** Setup-process storage for one opt-in Steam account. No passwords or API keys. */
 final class DsSteamTokenVault {
     private static final String ALIAS="dsplus.steam.refresh.v1";
     private final AtomicFile file;
@@ -27,7 +27,21 @@ final class DsSteamTokenVault {
             .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setRandomizedEncryptionRequired(true).build());return g.generateKey();
     }
-    // Single session; callers must establish identity through the provider first.
+    // The setup process is the only credential owner. A non-null ID requires
+    // a verified match after login, even if storage metadata has changed.
+    DsSteamSession.Account session(String expected) {
+        return new DsSteamSession.Account(){
+            public String expectedId(){return expected;}
+            public DsSteamLogin load() throws Exception {
+                return DsSteamLogin.decode(DsSteamTokenVault.this.load(expected));
+            }
+            public void remember(String id,DsSteamLogin login)throws Exception {
+                byte[] bytes=login.encode();
+                try{save(id,bytes);}
+                finally{java.util.Arrays.fill(bytes,(byte)0);}
+            }
+        };
+    }
     synchronized void save(String account,byte[] token) throws Exception {
         byte[] data=DsTokenEnvelope.seal(key(true),account,token);FileOutputStream out=null;
         try{out=file.startWrite();out.write(data);file.finishWrite(out);out=null;}finally{if(out!=null)file.failWrite(out);}
@@ -38,5 +52,5 @@ final class DsSteamTokenVault {
             return DsTokenEnvelope.open(key(false),account,out.toByteArray());
         }
     }
-    synchronized void clear() throws Exception {store().deleteEntry(ALIAS);file.delete();}
+    synchronized void clear() throws Exception {try{store().deleteEntry(ALIAS);}finally{file.delete();}}
 }

@@ -2,17 +2,23 @@
 
 Work on develop. Promote reviewed changes to main only when a signed prerelease is requested. Every push to main triggers a prerelease. Stable releases require a finalized version in DS_UPSTREAM.json, matching changelog heading and a manual stable run on main. GitHub Releases is the distribution record. The legacy release.json describes test.7 only.
 
-Thor test.21 confirmed Steam sign-in, download and Wrath gameplay. Pending device checks include edition availability, built-in A/B and X/Y correction, and the hidden touch pause button. Check Start and Back, external controllers, offline relaunch and edition-specific saves. Keep the package and signer pinned. The first new release run starts at test.22, code 214.
+Published test.24 (cf99eb4, code 216) passed signing, packaging and 39 host checks. Thor confirmed Steam login, Eternal installation and play. Cloud discovery failed before download. Preserve package and signer.
 
 ## Current work
 
-Local work against develop b8fb22e. Thor setup uses a 10 fps fly. Eight title photos shuffle and crossfade to the HUD over 300 ms. Thor defaults to controller-only split unless configured. A connected controller hides the upper HUD from the first gameplay frame. Disconnect restores it.
+Opt-in Steam downloads use Keystore-backed login, account/edition/storage baselines and a seven-second launch fallback. No uploads. Cloud discovery accepts %GameInstall%serial.txt. Live filename remains unconfirmed. Last check reports stage, counts and HTTP status without remote paths.
 
-Cocoon launch remains automatic. Lower title gear opens Save Management or Display & Map. Labels use the loaded SWF’s Upheaval outlines with a platform fallback. A private :restart activity waits for game process death before starting saves. Back relaunches the original edition.
+B1 lower title menu uses SWF Upheaval and chest artwork. Steam Guard and checks use a private :setup service. Import/export use Android documents. Browsing, backups and cancellation keep SDL running. Only Replace and reload stages a private copy, waits for process death, rechecks storage and both hashes, saves undo and relaunches the original edition.
 
-Manual imports support Android documents and app 113200 Steam Cloud via QR, ownership and SHA-1 verification. Review before replacing. No sync, Cloud uploads or Steam achievement writes. Export recovery, native, Flash so.sol or Steam serial.txt copies. Keep recovery for exact local state. Steam layouts are Original 200 digits/16 fields, Wrath 200/18, Eternal 400/18. Wrath cannot represent unlock indices 95–98. Validate with bash tools/check-cloud.sh og|wotl|eternal serial.txt [recovery].
+Focused host tests, native art rendering and simulated touch, controller, offline, cancellation and replacement passed. Android compilation, real Steam and Thor verification remain pending.
 
-Host tests passed for all three editions, sparse native slots, incompatible conversions, real Eternal offline round trips, isolated byte-exact undo and upstream Flash readback. Rendered Eternal menu labels. Simulated gear and handoff passed. Lower HUD A centers the original row at up to 1.8× with adaptive bounds. Hearts use two rows of six at most. One to three use 2×, four 1.5×, five 1.2×. Eternal shape bounds passed. Gradle download blocked. Android compilation, lint, live Cloud, PC loading and Thor verification pending. On Android 13 check Cocoon entry, lower touch, save shutdown, import, undo, Back, controller disconnect, map and boss health.
+Thor setup uses a 10 fps fly. The intro picks one of eight photos, reveals the gear at title and crossfades to the HUD over 300 ms. Thor defaults to controller-only split unless configured. A connected controller hides the upper HUD from the first gameplay frame. Disconnect restores it.
+
+Cocoon launches automatically. Android defaults and reset use X/B/Y/A shooting (up/down/left/right), L1 bomb, L2 item, R1 card, Start pause. Saved rebinds take precedence. Host tests passed.
+
+Manual imports support Android documents and app 113200 Steam Cloud via QR, ownership and SHA-1 verification. Review before replacing. No Cloud uploads or Steam achievement writes. Export recovery, native, Flash so.sol or Steam serial.txt copies. Keep recovery for exact local state. Steam layouts are Original 200 digits/16 fields, Wrath 200/18, Eternal 400/18. Wrath cannot represent unlock indices 95–98. Validate with bash tools/check-cloud.sh og|wotl|eternal serial.txt [recovery].
+
+Upper room framing is independent of overlay bounds. Host crop tests passed. Verify pausing during a boss and pickups on Thor. HUD A scales to 1.8× with six hearts per row, two rows maximum.
 
 ## Build inputs
 

@@ -13,7 +13,7 @@ namespace isaac_ds {
 // Character numbers can shift between editions. Identify the photo sequence
 // by consecutive SWF bounds in twips. Never guess an unrelated character.
 struct TitleArt {
-    // Four transparent strips for the lower touch overlay. Use the loaded
+    // Four settings strips, a 10-column glyph sheet and B1 background for the lower touch overlay. Use the loaded
     // game's own outlines and advances, without packaging a font.
     static std::vector<uint32_t> labels(const fl::Movie& movie) {
         const fl::FontDef* font=nullptr;
@@ -42,17 +42,32 @@ struct TitleArt {
                 x+=size*font->advances[i];
             }
         }
-        std::vector<uint32_t> pixels(640*384);
-        auto* surface=plutovg_surface_create_for_data(reinterpret_cast<unsigned char*>(pixels.data()),640,384,640*4);
+        // 64px cells, ASCII 32..95. Missing punctuation falls back on Android.
+        for (int code=32;code<=95;++code) {
+            auto it=font->codeToIdx.find(code);
+            if (it==font->codeToIdx.end() || size_t(it->second)>=font->advances.size()) continue;
+            float width=font->advances[it->second];
+            if (!(width>0)) continue;
+            float size=std::min(72.f,60.f/width);
+            float x=(code-32)%10*64+(64-size*width)/2;
+            float y=384+(code-32)/10*64+32+size*.23f;
+            text.glyphs.push_back({it->second,x,y,size,0xff342e2eu,font->id});
+        }
+        std::vector<uint32_t> pixels(640*(832+558));
+        auto* surface=plutovg_surface_create_for_data(reinterpret_cast<unsigned char*>(pixels.data()),640,832,640*4);
         auto* canvas=plutovg_canvas_create(surface);
         fl::paintText(canvas,&text,fl::Mat{},nullptr);
         plutovg_canvas_destroy(canvas);
         plutovg_surface_destroy(surface);
+        TitleArt art;
+        art.find(movie);
+        art.saveBackground(pixels.data()+640*832);
         return pixels;
     }
 
     using Shape = const fl::ShapeDef*;
     Shape wall = nullptr, paper = nullptr, pin = nullptr;
+    Shape chest=nullptr, fly=nullptr;
     Shape photos[8]{};
 
     static bool matches(Shape s, int l, int t, int r, int b) {
@@ -70,6 +85,8 @@ struct TitleArt {
             if (!s) continue;
             if (matches(s,0,0,13697,10371)) wall=s;
             if (matches(s,0,0,6805,8138)) paper=s;
+            if (matches(s,0,0,6914,4789)) chest=s;
+            if (matches(s,0,0,344,299)) fly=s;
             if (matches(s,0,0,544,480)) pin=s;
             if (i+8>movie.chars.size() || !matches(s,-2328,-2453,2387,2579) ||
                 !matches(shape(i+1),-2776,-2678,2827,2829)) continue;
@@ -79,6 +96,33 @@ struct TitleArt {
             if (valid) for (int j=0;j<8;++j) photos[j]=shape(i+j);
         }
         return photos[0]!=nullptr;
+    }
+
+    void saveBackground(uint32_t* pixels) const {
+        std::fill(pixels,pixels+640*558,0xffe0dad1u);
+        auto* surface=plutovg_surface_create_for_data(reinterpret_cast<unsigned char*>(pixels),640,558,640*4);
+        auto* canvas=plutovg_canvas_create(surface);
+        if (wall) fl::paintShape(canvas,wall,fl::Mat{20./15,0,0,-20./15,-1633./15,10046./15},nullptr);
+        auto draw=[&](Shape shape,double x,double y,double width,double angle){
+            if (!shape) return;
+            auto b=shape->bounds;
+            double k=width/(b.x1-b.x0), c=k*std::cos(angle), d=k*std::sin(angle);
+            fl::Mat m{c,d,-d,c,x,y};
+            fl::paintShape(canvas,shape,m*fl::Mat{1,0,0,1,-(b.x0+b.x1)/2,-(b.y0+b.y1)/2},nullptr);
+        };
+        draw(paper,435,260,389,.035);
+        draw(pin,435,47,25,0);
+        if (chest) {
+            // Recolor a private copy. Never modify gameplay fill styles.
+            fl::shapeEnsure(const_cast<fl::ShapeDef*>(chest));
+            auto outline=*chest;
+            for (auto& layer: outline.layers) for (auto& fill: layer.fills)
+                fill.argb=(fill.argb&0xffffffu) ? 0xffe0dad1u : 0xff342e2eu;
+            draw(&outline,132,276,183,-.07);
+        }
+        draw(fly,199,188,31,.24);
+        plutovg_canvas_destroy(canvas);
+        plutovg_surface_destroy(surface);
     }
 
     void render(int index, int height, std::vector<uint32_t>& pixels) const {

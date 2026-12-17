@@ -56,6 +56,17 @@ final class DsSteamSession {
     }
 
     final View view;
+    interface Account {
+        String expectedId();
+        DsSteamLogin load() throws Exception;
+        void remember(String id,DsSteamLogin login) throws Exception;
+    }
+    // Null keeps the original ephemeral QR flow. A remembered login must
+    // never silently fall through to a QR prompt during offline startup.
+    Account account;
+    DsCloudReport report=new DsCloudReport();
+    String verifiedId;
+    boolean rememberFailed;
     // Only the installer worker changes these, before requesting any QR code.
     SteamClient client;
     private final IConnectionFactory transport;
@@ -159,12 +170,31 @@ final class DsSteamSession {
     private void authenticate() throws Exception {
         connect(servers(), 7);
         SteamUser user = client.getHandler(SteamUser.class);
-        view.stage(DsSetupTimer.Stage.REQUEST, "Requesting a Steam Guard QR code…");
-        signIn(user);
+        report.step=DsCloudReport.Step.LOGIN;
+        String expected=account==null?null:account.expectedId();
+        DsSteamLogin login;
+        if(expected!=null){
+            view.stage(DsSetupTimer.Stage.LOGIN,"Checking Steam account…");
+            login=account.load();
+        }else{
+            view.stage(DsSetupTimer.Stage.REQUEST, "Requesting a Steam Guard QR code…");
+            login=signIn();
+        }
+        logOn(user,login);
+        String id=Long.toString(user.getSteamID().convertToUInt64());
+        if(!id.matches("[0-9]{17}") || (expected!=null && !expected.equals(id)))
+            throw new Problem("Steam account changed. Sign in again.");
+        report.step=DsCloudReport.Step.LICENSE;
         view.stage(DsSetupTimer.Stage.LICENSE, "Checking your Steam license…");
         AppOwnershipTicketCallback ticket = await(apps.getAppOwnershipTicket(APP).toFuture());
         if (!licensed(ticket.getResult(), ticket.getAppID(), ticket.getTicket()))
             throw new Problem("Steam couldn’t verify ownership. Sign in with an account that owns the original The Binding of Isaac (2011).");
+        checkActive();
+        verifiedId=id;
+        if(account!=null && expected==null){
+            try{account.remember(id,login);}
+            catch(Exception unavailable){rememberFailed=true;}
+        }
     }
 
     byte[] readCloud() throws Exception {
@@ -178,11 +208,25 @@ final class DsSteamSession {
     }
 
     void install(File root, Predicate<File> supported) throws Exception {
+        install(root,supported,false);
+    }
+
+    byte[] install(File root, Predicate<File> supported, boolean pull) throws Exception {
         try {
             authenticate();
             try (Client cdn = new Client(client)) {
                 view.stage(DsSetupTimer.Stage.CATALOG, "Finding the Windows edition…");
                 new DsSteamContent(this, cdn).download(root, supported);
+            }
+            if(!pull)return null;
+            checkActive();
+            view.stage(DsSetupTimer.Stage.CLOUD,"Checking Steam progress…");
+            try{return DsSteamCloud.download(this,http);}
+            catch(InterruptedException cancelled){throw cancelled;}
+            catch(Exception unavailable){
+                // A failed optional pull must never turn a complete installation into a retry.
+                checkActive();
+                return null;
             }
         } finally {
             close();
@@ -203,10 +247,11 @@ final class DsSteamSession {
         return result == EResult.OK && appId == APP && ticket != null && ticket.length > 0;
     }
 
-    private void signIn(SteamUser user) throws Exception {
+    private DsSteamLogin signIn() throws Exception {
         checkActive();
         AuthSessionDetails request = new AuthSessionDetails();
         request.deviceFriendlyName = DEVICE;
+        request.persistentSession=account!=null;
         QrAuthSession qr = await(client.getAuthentication().beginAuthSessionViaQR(request, scope));
         long expires = System.nanoTime() + TimeUnit.MINUTES.toNanos(3);
         long interval = Math.max(2000, (long)Math.ceil(qr.getPollingInterval() * 1000.0));
@@ -227,17 +272,20 @@ final class DsSteamSession {
             AuthPollResult result = await(qr.pollAuthSessionStatus(scope));
             if (result == null) continue;
             view.stage(DsSetupTimer.Stage.LOGIN, "Signing in to Steam…");
-            LogOnDetails login = new LogOnDetails();
-            login.setMachineName(DEVICE);
-            login.setLoginID(new SecureRandom().nextInt());
-            login.setUsername(result.getAccountName());
-            login.setAccessToken(result.getRefreshToken()); // SteamUser expects the client refresh token here.
-            checkActive();
-            user.logOn(login);
-            if (callback(LoggedOnCallback.class, 30).getResult() != EResult.OK || user.getSteamID() == null)
-                throw new Problem("Steam declined this sign-in. Try a new QR code.");
-            return;
+            return new DsSteamLogin(result.getAccountName(),result.getRefreshToken());
         }
+    }
+
+    private void logOn(SteamUser user,DsSteamLogin credentials) throws Exception {
+        LogOnDetails login=new LogOnDetails();
+        login.setMachineName(DEVICE);
+        login.setLoginID(new SecureRandom().nextInt());
+        login.setUsername(credentials.username);
+        login.setAccessToken(credentials.refresh);
+        checkActive();
+        user.logOn(login);
+        if(callback(LoggedOnCallback.class,30).getResult()!=EResult.OK || user.getSteamID()==null)
+            throw new Problem("Steam declined this session. Sign in again with Steam Guard.");
     }
 
     private void checkConnection(CallbackMsg msg) throws Problem {

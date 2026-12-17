@@ -14,6 +14,7 @@ final class DsRestore {
     private final File root, target;
     private final byte[] incoming;
     private final long previewEpoch;
+    private final boolean displayOnly;
     final DsSaveInventory.Entry previous;
     final int edition, gained, lost;
     final String fingerprint;
@@ -53,7 +54,16 @@ final class DsRestore {
     }
 
     DsRestore(File root, int edition, byte[] bytes) throws IOException {
-        synchronized (DsRestore.class) { check(game == null); previewEpoch = epoch; }
+        this(root,edition,bytes,false);
+    }
+
+    static DsRestore preview(File root,int edition,byte[] bytes) throws IOException {
+        return new DsRestore(root,edition,bytes,true);
+    }
+
+    private DsRestore(File root,int edition,byte[] bytes,boolean displayOnly) throws IOException {
+        this.displayOnly=displayOnly;
+        synchronized (DsRestore.class) { check(displayOnly || game == null); previewEpoch = epoch; }
         this.root = root;
         this.edition = edition;
         File dir = new File(root,"saves");
@@ -92,6 +102,32 @@ final class DsRestore {
         } finally { if (!complete) temp.delete(); }
     }
 
+    // Only a confirmed selection crosses process death. Keep large saves out of Binder.
+    File prepare(File cache) throws IOException {
+        check(displayOnly && !fingerprint.equals(previous.sha256));
+        recheck();
+        return stage(cache,incoming);
+    }
+
+    String location() throws IOException {
+        return DsSaveInventory.hash((edition+"\n"+root.getCanonicalPath())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    static DsRestore resume(File cache,String name,File root,int edition,String location,
+                            String before,String after) throws IOException {
+        check(name!=null && name.matches("[.]ds-import-[0-9]+[.]part"));
+        File file=new File(cache,name);
+        safe(file);
+        byte[] bytes;
+        try { bytes=DsProgress.read(file,DsProgress.MAX_SAVE); }
+        finally { check(file.delete()); }
+        DsRestore plan=new DsRestore(root,edition,bytes);
+        check(plan.location().equals(location) && plan.previous.sha256.equals(before)
+                && plan.fingerprint.equals(after));
+        return plan;
+    }
+
     private void recheck() throws IOException {
         safe(target);
         check(!new File(target + ".tmp").exists());
@@ -101,7 +137,7 @@ final class DsRestore {
     }
 
     void commit(File currentRoot) throws IOException {
-        check(currentRoot.equals(root) && !fingerprint.equals(previous.sha256));
+        check(!displayOnly && currentRoot.equals(root) && !fingerprint.equals(previous.sha256));
         File dir = target.getParentFile();
         recheck();
         File replacement = stage(dir,incoming);

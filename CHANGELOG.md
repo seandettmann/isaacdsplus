@@ -1,10 +1,10 @@
 ## 0.0.16-dev
 
-- On Thor, tap the gear on the lower title screen for Save Management or Display & Map. Opening saves closes the running game. Back reopens the original edition.
-- Export a DS+ recovery copy before importing. Review local replacements and use the matching edition. DS+ accepts recovery, IsaacRecomp, Flash so.sol and Steam serial.txt files. Steam Cloud import is read-only. Steam-format exports are local files.
-- Setup shows a fly and the lower title screen rotates through eight photos. A run fades into a larger HUD and map. Hearts scale with visible containers, up to two rows of six.
-- Thor defaults to controller-only split from the first gameplay frame. Saved display choices still apply. Boss health stays on the upper display.
-- Install over test.21 to preserve app data. Check the title gear, save recovery and split layout on hardware.
+- Install over test.24 to keep app data. Export a DS+ recovery copy before testing imports.
+- On Thor, open the lower title-screen gear and choose Save Management. Check Steam Cloud, import, export and browse backups without closing the game. Only Replace and reload restarts the game. Review the edition and progress first.
+- Steam Cloud downloads are read-only. Opt in to remember your login and check automatically. Last check shows diagnostics if discovery or download fails. Live Cloud compatibility still needs testing.
+- The lower photo stack appears during the intro and stays through the title screen. Boss bars, pickup banners and the pause menu no longer control the upper room crop.
+- Controller defaults use L1 for bombs, L2 for the active item, R1 for cards or pills, and Start for pause. Shoot with the right stick or X/B/Y/A for up/down/left/right. Custom layouts are preserved. Choose Reset to Defaults in controller settings to adopt the new layout.
 
 ### Earlier test builds
 

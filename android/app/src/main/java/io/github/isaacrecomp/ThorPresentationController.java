@@ -47,11 +47,34 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             if(frameGeneration!=generation)return;
             titleInk=pixels;
             titleEdition=edition;
-            if(edition<0 && presentation!=null)presentation.hideMenu();
+            if(presentation!=null){
+                if(edition<0)presentation.hideMenu();
+                else presentation.showMenu();
+            }
         });
     }
     boolean menuKey(android.view.KeyEvent event){
+        if(saves!=null)return saves.panel.key(event);
         return titleActive && presentation!=null && presentation.menu!=null && presentation.menu.key(event);
+    }
+    private DsSaveMenu saves;
+    boolean picking(){return saves!=null && saves.picking();}
+    boolean documentResult(int request,int result,android.content.Intent data){
+        return saves!=null && saves.result(request,result,data);
+    }
+    boolean menuMotion(android.view.MotionEvent event){
+        if(saves==null || !event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))return false;
+        saves.panel.motion(event);
+        return true;
+    }
+    private void closeSaves(){
+        if(saves==null)return;
+        saves.panel.setVisibility(View.GONE);
+        saves.panel.clear();
+        if(presentation!=null && presentation.getWindow()!=null)
+            presentation.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        saves.close();
+        saves=null;
     }
     private final DisplayManager manager;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -118,6 +141,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         close();
     }
     private void close() {
+        closeSaves();
         titleActive=false;titleInk=null;
         invalidateFrames();
         Preview old=presentation;
@@ -156,7 +180,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         try {
             Preview next=new Preview(activity,target);
             next.setOnDismissListener(dialog -> {
-                if(presentation==next) { presentation=null; invalidateFrames(); retryDisplay(); }
+                if(presentation==next) { closeSaves(); presentation=null; invalidateFrames(); retryDisplay(); }
             });
             next.show();
             presentation=next;
@@ -196,7 +220,9 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     private final class Preview extends Presentation {
         private ImageView image, photo;
         private DsTitleMenu menu;
+        private DsSavePanel savePanel;
         private void hideMenu(){
+            if(presentation==this)closeSaves();
             if(menu!=null && menu.getVisibility()==View.VISIBLE){
                 menu.hide();
                 if(getWindow()!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
@@ -246,11 +272,20 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             layers.addView(image);
             layers.addView(photo);
             menu=new DsTitleMenu(getContext(),()->{
-                if(canOpen())DsSaveHandoff.begin(activity,titleEdition);
+                if(!canOpen() || saves!=null)return;
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                savePanel.setVisibility(View.VISIBLE);
+                saves=new DsSaveMenu(activity,savePanel,titleEdition,()->{
+                    closeSaves();
+                    menu.settings();
+                });
             },()->{
                 if(canOpen())activity.startActivity(new android.content.Intent(activity,DsSettingsActivity.class));
             });
             layers.addView(menu);
+            savePanel=new DsSavePanel(getContext());
+            savePanel.setVisibility(View.GONE);
+            layers.addView(savePanel);
             setContentView(layers);
         }
 
@@ -270,12 +305,16 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             photo.setAlpha(0f);
             photo.setVisibility(View.VISIBLE);
             showingPhoto = true;
+            showMenu();
+            photo.animate().alpha(1f).setDuration(350).start();
+        }
+        private void showMenu(){
             if(canOpen() && getWindow()!=null){
+                savePanel.art(titleInk);
                 menu.show(titleInk);
                 titleInk=null;
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
             }
-            photo.animate().alpha(1f).setDuration(350).start();
         }
         boolean draw(Frame f) {
             if(image==null || !isShowing()) return false;

@@ -31,10 +31,43 @@ public final class DsSaveActivity extends Activity {
     private Button refresh;
     private int generation;
     private Future<?> pendingLoad;
-    private boolean closed,busy;
+    private volatile boolean closed;
+    private boolean busy,automatic,resumed,ready;
+    private String pendingScope;
     private DsPortableSave pendingExport;
     @Override public void onCreate(Bundle state) {
+        automatic=getIntent().getBooleanExtra("automatic",false);
+        boolean restoring=getIntent().hasExtra("ticket");
+        if(automatic || restoring)setTheme(android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
         super.onCreate(state);
+        if(restoring){
+            if(state!=null){finish();return;}
+            Bundle b=getIntent().getExtras();
+            worker.submit(()->{
+                String outcome;
+                try{
+                    DsRestore plan=DsRestore.resume(getCacheDir(),b.getString("ticket"),
+                            DsStorage.resolveRootDir(this,false),b.getInt("edition"),
+                            b.getString("location"),b.getString("before"),b.getString("after"));
+                    install(plan,b.getString("scope"));
+                    outcome="Save restored";
+                }catch(Exception changed){outcome="Restore stopped. Check storage and review the save again.";}
+                String message=outcome;
+                runOnUiThread(()->{
+                    if(closed)return;
+                    Toast.makeText(this,message,Toast.LENGTH_LONG).show();
+                    ready=true;
+                    if(resumed)finish();
+                });
+            });
+            return;
+        }
+        if(automatic){
+            busy=true;
+            if(state!=null){ready=true;return;}
+            receiveCloud(getIntent(),getIntent().getIntExtra("edition",-1));
+            return;
+        }
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(16),dp(12),dp(16),dp(12));
         page.addView(text("SAVE MANAGEMENT",22));
@@ -56,7 +89,23 @@ public final class DsSaveActivity extends Activity {
         });
         load();
     }
-    @Override protected void onSaveInstanceState(Bundle b){b.putInt("edition",edition.getSelectedItemPosition());super.onSaveInstanceState(b);}
+    @Override protected void onSaveInstanceState(Bundle b){
+        if(edition!=null)b.putInt("edition",edition.getSelectedItemPosition());
+        super.onSaveInstanceState(b);
+    }
+    @Override protected void onResume(){super.onResume();resumed=true;if(ready){if(getIntent().hasExtra("ticket"))finish();else play();}}
+    @Override protected void onPause(){resumed=false;super.onPause();}
+    private void play(){
+        if(closed || isFinishing())return;
+        ready=true;
+        if(!resumed)return;
+        ready=false;
+        startActivity(new Intent(this,IsaacActivity.class));
+        finish();
+    }
+    @Override public void onBackPressed(){
+        if(!automatic && !getIntent().hasExtra("ticket"))super.onBackPressed();
+    }
     @Override public void finish(){
         if(getIntent().getBooleanExtra("returnToGame",false) && !isFinishing()){
             getIntent().removeExtra("returnToGame");
@@ -91,7 +140,7 @@ public final class DsSaveActivity extends Activity {
                 status.setText(DsRestore.playing() ? "Game running. Close it, then refresh to restore." : "Imports replace this edition only. Steam achievements stay unchanged.");
                 if(!DsRestore.playing()) {
                     action("Import file (.recovery, .sol or serial.txt)",()->choose(selected));
-                    action("Import from Steam Cloud",()->cloud(selected));
+                    action("Steam Cloud",()->cloud(selected));
                     if(undo)action("Review previous save",()->preview(selected,null,null));
                 }
                 for(DsSaveInventory.Entry e:result)show(e);
@@ -125,7 +174,7 @@ public final class DsSaveActivity extends Activity {
         generation++;
         controls(false);
         pendingEdition=selected;
-        try { startActivityForResult(new Intent(this,DsSetupActivity.Cloud.class),CLOUD); }
+        try { startActivityForResult(new Intent(this,DsSetupActivity.Cloud.class).putExtra("edition",selected),CLOUD); }
         catch(RuntimeException e){pendingEdition=-1;finishAction("Cannot start Steam Cloud import.");}
     }
     private void choose(int selected){
@@ -177,6 +226,66 @@ public final class DsSaveActivity extends Activity {
             }
         });
     }
+    private android.content.SharedPreferences baselines(){
+        return getSharedPreferences("steam-pull-baselines",MODE_PRIVATE);
+    }
+    private void receiveCloud(Intent data,int selected){
+        byte[] serial=data.getByteArrayExtra("serial");
+        String scope=data.getStringExtra("scope");
+        String storage=data.getStringExtra("storage");
+        data.removeExtra("serial");
+        if(selected<0 || selected>=DsProgress.TAGS.length || data.getIntExtra("edition",-1)!=selected ||
+                serial==null || scope==null || !scope.matches("[a-f0-9]{64}")){
+            finishAction("Steam check expired. No changes made.");return;
+        }
+        worker.submit(()->{
+            try{
+                File root=DsStorage.resolveRootDir(this,false);
+                if(!DsCloudPull.storageKey(root,selected).equals(storage))throw new IOException("Storage changed");
+                String baseline=baselines().getString(scope,null);
+                DsCloudPull pull=new DsCloudPull(root,selected,serial,baseline);
+                DsRestore plan=pull.plan;
+                if(closed)return;
+                if(pull.decision==DsCloudPull.Decision.CURRENT){
+                    baselines().edit().putString(scope,plan.fingerprint).remove("keep-"+scope).commit();
+                    runOnUiThread(()->{if(automatic)play();else if(!closed)finishAction("This save is already active.");});
+                    return;
+                }
+                if(automatic){
+                    if(pull.decision==DsCloudPull.Decision.KEEP_LOCAL ||
+                            plan.fingerprint.equals(baselines().getString("keep-"+scope,null))){
+                        runOnUiThread(this::play);return;
+                    }
+                    if(pull.decision==DsCloudPull.Decision.INSTALL){
+                        install(plan,scope);
+                        runOnUiThread(this::play);return;
+                    }
+                }
+                runOnUiThread(()->{
+                    if(closed || isFinishing())return;
+                    pendingScope=scope;
+                    if(automatic){
+                        new android.app.AlertDialog.Builder(this).setTitle("Steam and local saves differ")
+                            .setMessage(DsProgress.TITLES[selected]+" • Your local save is still active.")
+                            .setNegativeButton("Keep local",(dialog,w)->{
+                                baselines().edit().putString("keep-"+scope,plan.fingerprint).apply();
+                                play();
+                            }).setPositiveButton("Review Steam save",(dialog,w)->reviewCloud(plan))
+                            .setOnCancelListener(dialog->play()).show();
+                    }else reviewCloud(plan);
+                });
+            }catch(Exception e){
+                runOnUiThread(()->{if(!closed)finishAction("Cannot apply Steam progress. Check the edition and storage in Save Management.");});
+            }
+        });
+    }
+    private void reviewCloud(DsRestore plan){
+        confirm("Steam Cloud • serial.txt. Verify the edition. Only progress in this file transfers. Steam stays unchanged.",plan);
+    }
+    private void install(DsRestore plan,String scope)throws IOException{
+        plan.commit(DsStorage.resolveRootDir(this,true));
+        if(scope!=null)baselines().edit().putString(scope,plan.fingerprint).remove("keep-"+scope).apply();
+    }
     private void confirm(String source,DsRestore plan){
         if(plan.previous.sha256.equals(plan.fingerprint)){finishAction("This save is already active.");return;}
         boolean exists=plan.previous.status==DsSaveInventory.Status.PARSEABLE;
@@ -192,11 +301,14 @@ public final class DsSaveActivity extends Activity {
                 .setPositiveButton(exists?"Replace save":"Import save",(d,w)->apply(plan)).show();
     }
     private void apply(DsRestore plan){
-        status.setText("Saving and checking the selected copy…");
+        final String scope=pendingScope;
+        pendingScope=null;
+        if(!automatic)status.setText("Saving and checking the selected copy…");
         worker.submit(()->{
             try{
-                plan.commit(DsStorage.resolveRootDir(this,true));
+                install(plan,scope);
                 runOnUiThread(()->{if(!closed){
+                    if(automatic){play();return;}
                     Toast.makeText(this,"Save installed. Open the game to check progress.",Toast.LENGTH_LONG).show();
                     busy=false;controls(true);load();
                 }});
@@ -237,18 +349,11 @@ public final class DsSaveActivity extends Activity {
         if(code==CLOUD){
             int selected=pendingEdition;
             pendingEdition=-1;
-            byte[] serial=result==RESULT_OK && data!=null ? data.getByteArrayExtra("serial") : null;
-            if(selected<0 || serial==null){finishAction("Steam Cloud import cancelled or expired.");return;}
+            if(selected<0 || result!=RESULT_OK || data==null){
+                finishAction("No changes made.");return;
+            }
             status.setText("Checking Steam Cloud progress…");
-            worker.submit(()->{
-                try{
-                    byte[] bytes=DsCloudSave.verifiedImport(serial,selected);
-                    DsRestore plan=new DsRestore(DsStorage.resolveRootDir(this,false),selected,bytes);
-                    runOnUiThread(()->{if(!closed)confirm("Steam Cloud • serial.txt. Verify the edition. Only progress stored in this file can transfer. Steam stays unchanged.",plan);});
-                }catch(Exception e){
-                    runOnUiThread(()->{if(!closed)finishAction("Cannot import this Cloud save. Check the edition, save format and local storage. No changes made.");});
-                }
-            });
+            receiveCloud(data,selected);
             return;
         }
         if(code==OPEN){
@@ -289,5 +394,13 @@ public final class DsSaveActivity extends Activity {
             final String m=message;runOnUiThread(()->{if(!closed)finishAction(m);});
         });
     }
-    private void finishAction(String s){pendingExport=null;busy=false;controls(true);status.setText(s);}
+    private void finishAction(String s){
+        pendingScope=null;
+        if(automatic){
+            Toast.makeText(this,s,Toast.LENGTH_LONG).show();
+            play();
+            return;
+        }
+        pendingExport=null;busy=false;controls(true);status.setText(s);
+    }
 }

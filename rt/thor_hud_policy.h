@@ -86,11 +86,12 @@ inline bool valid(Bounds b) {
     return std::isfinite(b.x0)&&std::isfinite(b.y0)&&std::isfinite(b.x1)&&std::isfinite(b.y1)&&b.x1>b.x0&&b.y1>b.y0;
 }
 // Preserve the stock position when it fits inside the cropped room. Move only
-// as far as required if it would be cut off. Oversized/invalid art falls back.
+// as far as required on each axis. A stage-wide banner can still move down,
+// while a full-stage pause backdrop retains its original transform.
 inline std::optional<Offset> fitOverlay(Bounds b,Bounds room) {
     if(!valid(b)||!valid(room)) return std::nullopt;
     double loX=room.x0-b.x0,hiX=room.x1-b.x1,loY=room.y0-b.y0,hiY=room.y1-b.y1;
-    if(loX>hiX||loY>hiY) return std::nullopt;
-    return Offset{std::clamp(0.0,loX,hiX),std::clamp(0.0,loY,hiY)};
+    return Offset{loX<=hiX ? std::clamp(0.0,loX,hiX) : 0.,
+                  loY<=hiY ? std::clamp(0.0,loY,hiY) : 0.};
 }
 }

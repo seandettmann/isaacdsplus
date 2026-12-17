@@ -68,7 +68,17 @@ int main(){
     Bounds room{0,77.5,640,480};
     auto boss=fitOverlay({120,430,520,459},room); assert(boss && boss->x==0 && boss->y==0);
     auto banner=fitOverlay({100,20,540,65},room); assert(banner&&banner->x==0&&banner->y==57.5);
-    assert(!fitOverlay({0,0,640,480},room));
+    // A pause backdrop spans the old HUD strip. It must not cancel the
+    // independent boss or pickup offsets when they share a frame.
+    auto pause=fitOverlay({0,0,640,480},room);
+    assert(pause && pause->x==0 && pause->y==0);
+    auto wide=fitOverlay({-12,10,652,63},room);
+    assert(wide && wide->x==0 && wide->y==67.5);
+    auto tall=fitOverlay({-5,-10,630,490},room);
+    assert(tall && tall->x==5 && tall->y==0);
+    auto topBar=fitOverlay({250,14,390,41},room);
+    assert(topBar && topBar->x==0 && topBar->y==63.5);
+    assert(!fitOverlay({0,0,0,0},room));
     assert(!fitOverlay({0,0,std::numeric_limits<double>::infinity(),10},room));
     std::mt19937 rng(42); std::uniform_real_distribution<double> pos(-1000,1000),size(1,400);
     for(int i=0;i<1000;++i){double x=pos(rng),y=pos(rng),w=size(rng),h=size(rng); Bounds b{x,y,x+w,y+h};auto r=fitOverlay(b,room);assert(r); assert(b.x0+r->x>=room.x0-1e-8&&b.y0+r->y>=room.y0-1e-8&&b.x1+r->x<=room.x1+1e-8&&b.y1+r->y<=room.y1+1e-8);}

@@ -19,7 +19,15 @@ DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy
 2. Open DS+. If it finds a compatible game, it starts offline. Otherwise, choose **Sign in with Steam**. On a separate phone, open Steam Guard in Steam Mobile, scan the QR code and review the request. Approve only a sign-in you started for **Isaac DS+ on Android**.
 3. DS+ checks ownership, downloads and verifies `Isaac.exe` and starts the game. After setup you can play offline.
 
-Steam setup uses the unofficial JavaSteam client and requires Internet access. DS+ keeps session tokens in memory during setup. It never asks for your Steam password. On Thor, tap **⚙ → Save Management** on the lower title screen. This closes the running game. Back reopens the original edition. You can also use the launcher shortcut **Local achievements → Save management**. Select the matching edition, export a recovery copy, then choose **Import file** or **Import from Steam Cloud**. For Cloud import, use Steam Guard. Review the local replacement before confirming. Only supported serial.txt progress transfers. Steam does not identify the edition reliably. There are no Cloud uploads or Steam achievement writes. Keep QR codes, game files, saves, account details and raw logs out of public issues.
+Steam setup uses the unofficial JavaSteam client. Approve the QR code with Steam Guard. DS+ never asks for your password. **Remember me on this device** is optional. It encrypts the session credentials using Android Keystore. **Download Steam progress automatically** also enables remembering the account.
+
+### Steam Cloud
+
+On Thor, open **⚙ → Save Management** at the title screen. Check the displayed edition and export a recovery copy. Choose **Steam Cloud** to sign in, check now, change automatic downloads or sign out. Back returns without restarting. Only **Replace and reload** closes the game, rechecks the selected files and reopens the same edition. The launcher shortcut **Local achievements → Save management** also works.
+
+Automatic downloads use the installation session and check again on later launches of a Steam-installed game. Launch checks allow up to seven seconds before continuing offline. A compatible save can fill an empty slot or update an unchanged previous import. If both copies changed, choose **Keep local** or **Review Steam save**. Replacements preserve one previous copy. You can also use **Import Save → Choose file** for a downloaded serial.txt.
+
+Steam transfers only supported progress. DS+ never uploads progress or writes Steam achievements. Keep QR codes, game files, saves, account details and raw logs out of public issues.
 
 ### Upgrades and saves
 

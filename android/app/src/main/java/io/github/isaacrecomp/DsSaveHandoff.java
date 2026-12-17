@@ -16,10 +16,9 @@ public final class DsSaveHandoff extends Activity {
     private IBinder game;
     private boolean resumed, launched;
 
-    static void begin(IsaacActivity activity,int edition){
-        Bundle args=new Bundle();
+    static void begin(IsaacActivity activity,Bundle args){
         args.putBinder("game",LIFE);
-        args.putInt("edition",edition);
+
         activity.startActivity(new Intent(activity,DsSaveHandoff.class).putExtras(args));
         activity.finish();
     }
@@ -37,8 +36,10 @@ public final class DsSaveHandoff extends Activity {
     private void open(){
         if(!resumed || launched || isFinishing() || game==null || game.isBinderAlive())return;
         launched=true;
+        Bundle selection=new Bundle(getIntent().getExtras());
+        selection.remove("game");
         startActivity(new Intent(this,DsSaveActivity.class)
-                .putExtra("edition",getIntent().getIntExtra("edition",2))
+                .putExtras(selection)
                 .putExtra("returnToGame",true));
         finish();
     }

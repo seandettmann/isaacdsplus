@@ -83,7 +83,15 @@ public class DsCloudSaveTest {
     }
     public static void main(String[] args) throws Exception {
         check(DsDisplaySettings.defaultMode(true)==2 && DsDisplaySettings.defaultMode(false)==0);
-        check(DsCloudSave.path("%GameInstall%","serial.txt").equals("%GameInstall%/serial.txt"));
+        for(String key:new String[]{"serial.txt","./serial.txt","%GameInstall%serial.txt",
+                "%GameInstall%/serial.txt","%GameInstall%/./serial.txt","%GameInstall%\\SERIAL.TXT"}){
+            check(key.equals(DsCloudSave.path("",key)));
+            int split=key.length()-10;
+            check(key.equals(DsCloudSave.path(key.substring(0,split),key.substring(split))));
+        }
+        for(String bad:new String[]{"%GameInstall%/../serial.txt","/serial.txt","%GameInstall%//serial.txt",
+                "other/serial.txt","serial.txt.bak","https://example.com/serial.txt"})
+            check(DsCloudSave.path("",bad)==null);
         check(DsCloudSave.path("","../serial.txt")==null && DsCloudSave.path("","so.sol")==null);
         File root=new File(args[0]);
         check(new File(root,"saves").mkdirs());

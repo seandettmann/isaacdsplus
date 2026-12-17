@@ -7,6 +7,8 @@ for t in ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_
     "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Irt "tests/${t}_test.cpp" -o "$bin/$t"
     "$bin/$t"
 done
+"${CXX:-c++}" -std=c++17 -D__ANDROID__ -Itests/controller -Irt rt/controls.cpp tests/controller/defaults.cpp -o "$bin/controller"
+"$bin/controller"
 "${PYTHON:-python3}" tests/ds_signing_test.py
 "${PYTHON:-python3}" tests/ds_release_test.py
 "${PYTHON:-python3}" tests/ds_apk_check_test.py
@@ -30,6 +32,8 @@ javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMapSettings.java" tests/DsM
 java -cp "$bin" io.github.isaacrecomp.DsMapSettingsTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTokenEnvelope.java" tests/DsTokenEnvelopeTest.java
 java -cp "$bin" io.github.isaacrecomp.DsTokenEnvelopeTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSteamLogin.java" tests/DsSteamLoginTest.java
+java -cp "$bin" io.github.isaacrecomp.DsSteamLoginTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsArtworkSpec.java" tests/DsArtworkSpecTest.java
 java -cp "$bin" io.github.isaacrecomp.DsArtworkSpecTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsGameInstall.java" tests/DsGameInstallTest.java
@@ -41,12 +45,18 @@ java -cp "$bin" io.github.isaacrecomp.DsDownloadTest "$bin/cache"
 java -cp "$bin" io.github.isaacrecomp.DsRestoreTest "$bin/import"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudSave.java" tests/DsCloudSaveTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCloudSaveTest "$bin/cloud"
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudReport.java" tests/DsCloudReportTest.java
+java -cp "$bin" io.github.isaacrecomp.DsCloudReportTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" tests/DsCloudPullTest.java
+java -cp "$bin" io.github.isaacrecomp.DsCloudPullTest "$bin/pulls"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSave}.java tests/DsPortableSaveTest.java
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsFrameBuffer.java" tests/DsFrameBufferTest.java
 java -cp "$bin" io.github.isaacrecomp.DsFrameBufferTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTitlePhotos.java" tests/DsTitlePhotosTest.java
 java -cp "$bin" io.github.isaacrecomp.DsTitlePhotosTest
+javac --release 17 -d "$bin" "$java_src/DsSaveNavigation.java" tests/DsSaveNavigationTest.java
+java -cp "$bin" io.github.isaacrecomp.DsSaveNavigationTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSetupTimer.java" tests/DsSetupTimerTest.java
 java -cp "$bin" io.github.isaacrecomp.DsSetupTimerTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" tests/DsMenuArtTest.java

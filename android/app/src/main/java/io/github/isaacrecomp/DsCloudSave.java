@@ -17,12 +17,14 @@ final class DsCloudSave {
     }
 
     static String path(String prefix, String filename) {
-        String name = prefix.isEmpty() ? filename : prefix + (prefix.endsWith("/") ? "" : "/") + filename;
-        switch (name) {
-            case "serial.txt": case "./serial.txt":
-            case "%GameInstall%/serial.txt": case "%GameInstall%/./serial.txt": return name;
-            default: return null;
-        }
+        if(prefix==null || filename==null) return null;
+        // Validate a normalized copy only. Steam needs the exact remote key.
+        String key=prefix+filename;
+        String name=key.replace('\\','/');
+        for(String allowed:new String[]{"serial.txt","./serial.txt","%GameInstall%serial.txt",
+                "%GameInstall%/serial.txt","%GameInstall%./serial.txt","%GameInstall%/./serial.txt"})
+            if(allowed.equalsIgnoreCase(name)) return key;
+        return null;
     }
 
     private static byte[] read(InputStream in, int size) throws IOException {
@@ -118,6 +120,23 @@ final class DsCloudSave {
         for(int i=1;i<=3;i++) source[i]=source[i].equals("true") || source[i].equals("1") ? "true" : "0";
         check(Arrays.equals(source,result));
         return save;
+    }
+
+    // A rollback of counters, completion arrays or settings needs review.
+    static boolean nonDecreasing(byte[] local,byte[] incoming,int edition) throws IOException {
+        String[] a=fields(verifiedExport(local,edition)), b=fields(verifiedExport(incoming,edition));
+        for(int i=1;i<a.length;i++){
+            if(a[i].equals(b[i]))continue;
+            if(i<4)return false;
+            String[] before=a[i].split("'",-1), after=b[i].split("'",-1);
+            if(before.length>after.length)return false;
+            for(int j=0;j<before.length;j++){
+                if(before[j].equals(after[j]))continue;
+                if(!before[j].matches("[0-9]{1,15}") || !after[j].matches("[0-9]{1,15}") ||
+                        Long.parseLong(before[j])>Long.parseLong(after[j]))return false;
+            }
+        }
+        return true;
     }
 
     static byte[] verifiedExport(byte[] save, int edition) throws IOException {

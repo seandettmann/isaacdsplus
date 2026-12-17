@@ -58,7 +58,7 @@ final class DsTitleMenu extends FrameLayout {
         panel.removeAllViews();
         for(int i=0;i<LABELS.length;i++){
             View row;
-            if(pixels!=null && pixels.length==640*384){
+            if(pixels!=null && pixels.length>=640*384){
                 ImageView image=new ImageView(getContext());
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 image.setImageBitmap(Bitmap.createBitmap(pixels,i*640*96,640,640,96,Bitmap.Config.ARGB_8888));
@@ -77,6 +77,7 @@ final class DsTitleMenu extends FrameLayout {
         toggle(false);
         setVisibility(VISIBLE);
     }
+    void settings(){toggle(true);}
     void hide(){toggle(false);setVisibility(GONE);panel.removeAllViews();}
     private void toggle(boolean value){
         open=value;

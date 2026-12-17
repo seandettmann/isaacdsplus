@@ -10,7 +10,7 @@
  #include <unordered_set>
  #include <algorithm>
  #include <cstring>
-@@ -161,6 +165,132 @@
+@@ -161,6 +165,133 @@
      static size_t lastN = 256; s->nodes.reserve(lastN + lastN / 4);
      if (vm.root) addNode(*s, vm.root, -1);
      lastN = s->nodes.size();
@@ -56,21 +56,23 @@
 +                }
 +            }
 +        }
-+        Mat inv;
-+        if (shown(hud) && hud->kind==OK_CLIP && hud->parent==vm.root && worldMatrix(vm.root).invert(inv)) {
-+            s->thor.hudUid = hud->uid;
-+            s->thor.hudParent = inv * worldMatrix(hud->parent);
-+            s->thor.hudParentCX = composedCX(hud->parent);
-+            const Mat rm = worldMatrix(vm.root);
++        // The camera belongs to the game frame. HUD visibility, masks and
++        // transient overlay bounds must never reveal the reserved HUD strip.
++        const Mat rm = worldMatrix(vm.root);
++        if (s->thor.gameFrame && !genesisOpen()) {
 +            double x0,y0,x1,y1;
 +            rm.apply(0,77.5,x0,y0); rm.apply(640,480,x1,y1);
-+            if (s->thor.gameFrame && !genesisOpen() &&
-+                std::isfinite(x0) && std::isfinite(y0) && std::isfinite(x1) && std::isfinite(y1) &&
-+                std::fabs(rm.b)<1e-6 && std::fabs(rm.c)<1e-6 && x1>x0 && y1>y0 &&
-+                hud->clipDepth==0 && !masked(hud) && (!map || map->clipDepth==0)) {
++            if (std::isfinite(x0) && std::isfinite(y0) && std::isfinite(x1) && std::isfinite(y1) &&
++                std::fabs(rm.b)<1e-6 && std::fabs(rm.c)<1e-6 && x1>x0 && y1>y0) {
 +                s->thor.roomValid = true;
 +                s->thor.room[0]=x0; s->thor.room[1]=y0; s->thor.room[2]=x1; s->thor.room[3]=y1;
 +            }
++        }
++        Mat inv;
++        if (shown(hud) && hud->kind==OK_CLIP && hud->parent==vm.root && rm.invert(inv)) {
++            s->thor.hudUid = hud->uid;
++            s->thor.hudParent = inv * worldMatrix(hud->parent);
++            s->thor.hudParentCX = composedCX(hud->parent);
 +            // Keep the real boss and temporary announcement objects above. Capture IDs even
 +            // when invisible so the lower pass cannot display a stale/animated copy.
 +            Value hv((Object*)hud);
@@ -100,14 +102,13 @@
 +            for (size_t i=0;i<4;++i) {
 +                auto* d=context[i];
 +                if (!d) continue;
-+                if (d->parent!=(i==3?vm.root:hud) || d->clipDepth) { s->thor.roomValid=false; continue; }
++                if (d->parent!=(i==3?vm.root:hud) || d->clipDepth) continue;
 +                auto& o=s->thor.contextual[i]; o.uid=d->uid;
-+                if (!shown(d)) continue;
++                if (!s->thor.roomValid || !shown(d) || masked(d)) continue;
 +                RectF b=stageBounds(d);
-+                if (!b.valid()) continue; // a clip with no artwork has nothing to place
-+                auto offset=isaac_ds::fitOverlay({b.x0,b.y0,b.x1,b.y1},{x0,y0,x1,y1});
-+                if (!offset || ((offset->x!=0 || offset->y!=0) && masked(d))) { s->thor.roomValid=false; continue; }
-+                o.dx=offset->x; o.dy=offset->y;
++                const auto& room=s->thor.room;
++                auto offset=isaac_ds::fitOverlay({b.x0,b.y0,b.x1,b.y1},{room[0],room[1],room[2],room[3]});
++                if (offset) { o.dx=offset->x; o.dy=offset->y; }
 +            }
 +            s->thor.run = modsRunSerial();
 +        }

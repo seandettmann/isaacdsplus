@@ -185,6 +185,27 @@
               "device's internal storage:\n\n" + base + "\n\nThe original, Wrath of the Lamb and Eternal Edition all work; if you "
               "have several, give them different names (for example Isaac-Eternal.exe).").c_str());
  #elif defined(__SWITCH__)
+@@ -1007,9 +1094,9 @@
+         auto navOff = [&]() { if (navActive) { pushIn({5, NAV_OFF, 0, false, 0, 0}); navActive = false; } };
+         struct Ctx { bool play, inGame, frog, lefty; };
+         auto ctxNow = [&]() { const Snapshot* cs = renderCurrent(); return Ctx{cs && cs->gameplay, cs && cs->inGame, cs && cs->frog, cs && cs->lefty}; };
+-        // gameplay: the key a controller input sends (the original mapping unless the controller was rebound)
++        // DS+ shares the Controls table for default and rebound gameplay inputs.
+         auto padGameCode = [&](int input, int original) {
+-            if (!g_bind.padCustom) return original;
++            if (!kIsAndroid && !g_bind.padCustom) return original;
+             int a = padActionOf(input); if (a < 0) return 0;
+             Ctx c = ctxNow(); return gameCode(a, c.frog, c.lefty);
+         };
+@@ -1017,7 +1104,7 @@
+         auto dirCode = [&](bool shoot, int k) {
+             static const int wasd[4] = {'A', 'W', 'D', 'S'}, arrows[4] = {37, 38, 39, 40};
+             static const int act[4] = {A_MOVE_LEFT, A_MOVE_UP, A_MOVE_RIGHT, A_MOVE_DOWN};
+-            if (!g_bind.padCustom) return shoot ? arrows[k] : wasd[k];
++            if (!kIsAndroid && !g_bind.padCustom) return shoot ? arrows[k] : wasd[k];
+             Ctx c = ctxNow(); return gameCode(act[k] + (shoot ? A_SHOOT_UP - A_MOVE_UP : 0), c.frog, c.lefty);
+         };
+         std::string iniPath = base + "isaac.ini";
 @@ -1099,7 +1186,13 @@
                  menuUiFill(*snap);
                  snap->time = target; snap->logicMs = (nowSec() - t0) * 1000.0;
@@ -200,6 +221,17 @@
                  bool lastTick = maxFrames >= 0 && (int)g_player.tick >= maxFrames;
                  snap->quit = g_player.quit || lastTick;
                  snap->pubDelay = nowSec() - target;
+@@ -1705,8 +1798,8 @@
+                             {SDL_CONTROLLER_BUTTON_A, {40, 32, 32}}, {SDL_CONTROLLER_BUTTON_B, {39, 27, 27}},
+                             {SDL_CONTROLLER_BUTTON_X, {37, 37, 37}}, {SDL_CONTROLLER_BUTTON_Y, {38, 38, 38}},
+                             {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, {'E', 0, 0}}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, {32, 0, 0}},
+-                            {SDL_CONTROLLER_BUTTON_LEFTSTICK, {'P', 'P', 0}}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, {'Q', 0, 0}},
+-                            {SDL_CONTROLLER_BUTTON_START, {'P', 'P', 13}}, {SDL_CONTROLLER_BUTTON_BACK, {'P', 'P', 27}},
++                            {SDL_CONTROLLER_BUTTON_LEFTSTICK, {'P', kIsAndroid ? 0 : 'P', 0}}, {SDL_CONTROLLER_BUTTON_RIGHTSTICK, {'Q', 0, 0}},
++                            {SDL_CONTROLLER_BUTTON_START, {'P', 'P', 13}}, {SDL_CONTROLLER_BUTTON_BACK, {'P', kIsAndroid ? 0 : 'P', 27}},
+                             {SDL_CONTROLLER_BUTTON_DPAD_UP, {'W', 38, 38}}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, {'S', 40, 40}},
+                             {SDL_CONTROLLER_BUTTON_DPAD_LEFT, {'A', 37, 37}}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, {'D', 39, 39}},
+                         };
 @@ -1841,6 +1934,9 @@
              { int rq = g_fullscreenRequest.exchange(-1); if (rq >= 0) setFullscreen(rq == 1); }   // menu option or F key
  #endif
@@ -210,7 +242,7 @@
          while (running) {
              double paceMs = 0;
              if (pace) {   // at most one frame queued (less input-to-image latency); input keeps being read meanwhile
-@@ -1974,6 +2070,79 @@
+@@ -1974,6 +2070,84 @@
              if (alpha > 1.35) alpha = 1.35;
              int dw, dh; renderSizeFor(win, cfg.renderHeight, dw, dh);
              double r0 = nowSec();
@@ -251,10 +283,15 @@
 +                else {
 +                    if (found) art.render(title.photo,th,thorPixels);
 +                    else thorPixels.assign(640*th,0xffe0dad1u);
-+                    javaTitleLabels(generation,gameTag,isaac_ds::TitleArt::labels(g_movie));
 +                    // Negative token is decorative only, never a split acknowledgement.
 +                    if (javaThorFrame(generation,-1,640,th,&thorPixels)) title.sentGeneration=generation;
 +                }
++            }
++            // The intro already owns the photo. Activate only the touch layer
++            // on arrival at the menu, without drawing or fading the photo again.
++            if (title.menuDue(generation,th)) {
++                javaTitleLabels(generation,gameTag,isaac_ds::TitleArt::labels(g_movie));
++                title.menuGeneration=generation;
 +            }
 +            bool previewDue=cadence.due(r0,active,changed,cfg.thorFps);
 +            bool previewAccept=previewDue && javaThorCanAccept(generation);
@@ -290,7 +327,7 @@
              renderFrame(dw, dh, alpha);
              if (touchUI && !wiz.isOpen()) {
                  TouchStick ts[2]; if (touch.sticks(ts)) renderTouchSticks(ts, 2);
-@@ -1993,6 +2162,11 @@
+@@ -1993,6 +2167,11 @@
                  renderHint("LOADING " + std::to_string((int)(100 * (preloadTotal - left) / preloadTotal)) + "%");
              }
              if (perfOn) renderOverlay(perfLines);
@@ -302,7 +339,7 @@
              renderEndFrame();
              if (!injectShot.empty()) { renderScreenshot(injectShot.c_str()); injectShot.clear(); }
              double r1 = nowSec();
-@@ -2010,6 +2184,15 @@
+@@ -2010,6 +2189,15 @@
              double r2 = nowSec();
              double frameInterval = r2 - lastSwap; lastSwap = r2; renderedFrames++;
  #ifdef __ANDROID__

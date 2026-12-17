@@ -1,0 +1,26 @@
+--- a/rt/controls.cpp
++++ b/rt/controls.cpp
+@@ -26,6 +26,15 @@
+     auto set = [&](int a, int i0, int i1 = -1, int i2 = -1) { pad[a][0] = i0; pad[a][1] = i1; pad[a][2] = i2; };
+     set(A_MOVE_UP, SDL_CONTROLLER_BUTTON_DPAD_UP); set(A_MOVE_DOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+     set(A_MOVE_LEFT, SDL_CONTROLLER_BUTTON_DPAD_LEFT); set(A_MOVE_RIGHT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
++#ifdef __ANDROID__
++    // DS+ uses the button names reported in Controls after Thor key translation.
++    set(A_SHOOT_UP, SDL_CONTROLLER_BUTTON_X); set(A_SHOOT_DOWN, SDL_CONTROLLER_BUTTON_B);
++    set(A_SHOOT_LEFT, SDL_CONTROLLER_BUTTON_Y); set(A_SHOOT_RIGHT, SDL_CONTROLLER_BUTTON_A);
++    set(A_BOMB, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
++    set(A_ITEM, PAD_LT);
++    set(A_CARD, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
++    set(A_PAUSE, SDL_CONTROLLER_BUTTON_START);
++#else
+     // face buttons by position: top shoots up, bottom down, left left, right right
+     set(A_SHOOT_UP, SDL_CONTROLLER_BUTTON_Y); set(A_SHOOT_DOWN, SDL_CONTROLLER_BUTTON_A);
+     set(A_SHOOT_LEFT, SDL_CONTROLLER_BUTTON_X); set(A_SHOOT_RIGHT, SDL_CONTROLLER_BUTTON_B);
+@@ -37,6 +46,7 @@
+     set(A_BOMB, SDL_CONTROLLER_BUTTON_LEFTSHOULDER, PAD_LT); set(A_ITEM, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, PAD_RT);
+     set(A_CARD, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+     set(A_PAUSE, SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_BACK, SDL_CONTROLLER_BUTTON_LEFTSTICK);
++#endif
+ #endif
+     padCustom = false; padMoveStick = 0;
+ }
