@@ -1,0 +1,450 @@
+diff --git a/rt/display.cpp b/rt/display.cpp
+index 85cae17..5f9c627 100644
+--- a/rt/display.cpp
++++ b/rt/display.cpp
+@@ -1136,6 +1136,10 @@ bool (*g_modHandHook2)(double x, double y) = nullptr;
+ bool (*g_modMouseHook3)(double x, double y, int type) = nullptr;   // (a third: Good Saac's map, during a run)
+ void mouseEvent(double x, double y, int type) {
+     g_player.mouseX = x; g_player.mouseY = y;
++#ifdef __ANDROID__
++    extern bool dsRunMouse(double, double, int);
++    if (dsRunMouse(x, y, type)) return;
++#endif
+     if (type != 0 && ((g_modMouseHook2 && g_modMouseHook2(x, y, type)) || (g_modMouseHook && g_modMouseHook(x, y, type)) || (g_modMouseHook3 && g_modMouseHook3(x, y, type)))) {   // (taken: no button under it gets it)
+         g_player.mouseDown = type == 1;
+         if (type == 2) g_player.pressButton = nullptr;
+diff --git a/rt/menuui.cpp b/rt/menuui.cpp
+index aab06a2..be06e1e 100644
+--- a/rt/menuui.cpp
++++ b/rt/menuui.cpp
+@@ -313,6 +313,88 @@ static bool extraAt(double x, double y) {
+     for (auto& e : g_menuExtras) if (e.first && e.second.valid() && x >= e.second.x0 && x <= e.second.x1 && y >= e.second.y0 && y <= e.second.y1) return true;
+     return false;
+ }
++#ifdef __ANDROID__
++const char* dsRunLabel(bool& enabled);
++void dsRunSelect(const std::string& label);
++static DisplayObject* runLabel = nullptr;
++static std::string runText, pressedRun;
++static bool runEnabled = false;
++static DisplayObject* startButton();
++
++static void updateRunLabel(bool gameplay) {
++    static bool rooted = false;
++    if (!rooted) { gcAddRoot((GcObj**)&runLabel); rooted = true; }
++    if (!modActive("continuum")) {
++        static const ModInfo nativeRun;
++        continuumTick(nativeRun);
++    }
++    bool enabled = false;
++    const char* text = dsRunLabel(enabled);
++    DisplayObject* start = text && !g_inGame ? startButton() : nullptr;
++    if (gameplay || g_uiOpen || (!g_inGame && !start)) text = nullptr;
++    if (start) {
++        auto sheet = optionsSheet();
++        if (sheet && sheet->cur > 1) text = nullptr;
++        std::vector<ButtonObj*> buttons;
++        visibleButtons(buttons);
++        for (auto* b : buttons) {
++            auto h = hitStageBounds(b);
++            if (b->enabled && h.valid() && area(h) >= 0.8 * g_stageW * g_stageH) text = nullptr;
++        }
++    }
++    if (runLabel && (!text || runLabel->removed || runLabel->parent != vm.root ||
++                     runText != text || runEnabled != enabled)) {
++        if (!runLabel->removed && runLabel->parent) removeObject(runLabel);
++        runLabel = nullptr;
++    }
++    if (!text) return;
++    Mat inv;
++    if (!vm.root->m.invert(inv)) return;
++    double width, height;
++    inv.apply(g_stageW, g_stageH, width, height);
++    float w = 0;
++    auto id = handText(text, enabled ? 20 : 15, enabled ? 0xff302422u : 0xff807575u, &w);
++    double x = (width - w) / 2, y = height - 43;
++    if (start) {
++        auto r = stageBounds(start);
++        if (!r.valid()) r = hitStageBounds((ButtonObj*)start);
++        if (!r.valid()) return;
++        double left, right, cy;
++        inv.apply(r.x0, r.y0, left, cy);
++        inv.apply(r.x1, (r.y0 + r.y1) / 2, right, cy);
++        x = right + 22 + w < width ? right + 16 : left - w - 16;
++        x = std::max(10.0, std::min(width - w - 10, x));
++        y = cy - 10;
++    }
++    if (runLabel) {
++        runLabel->m.tx = x;
++        runLabel->m.ty = y;
++        return;
++    }
++    runLabel = put(vm.root, id, DEPTH_BIAS + 999998, x, y, "__dsRun");
++    runText = text;
++    runEnabled = enabled;
++}
++
++// Consume the entire gesture so a full-screen Flash back button cannot also fire.
++bool dsRunMouse(double x, double y, int type) {
++    if (type == 0) return false;
++    bool hit = false;
++    if (runLabel && !runLabel->removed && !g_uiOpen) {
++        auto r = stageBounds(runLabel);
++        double pad = g_stageH / 90.0;
++        hit = r.valid() && x >= r.x0-pad && x <= r.x1+pad && y >= r.y0-pad && y <= r.y1+pad;
++    }
++    if (type == 1) {
++        pressedRun = hit ? runText : "";
++        return hit;
++    }
++    if (pressedRun.empty()) return false;
++    if (hit && runEnabled && pressedRun == runText) dsRunSelect(runText);
++    pressedRun.clear();
++    return true;
++}
++#endif
+ static std::vector<Cand> candidates() {
+     std::vector<Cand> out;
+     std::vector<ButtonObj*> bs; visibleButtons(bs);
+@@ -378,6 +460,12 @@ static std::vector<Cand> candidates() {
+         for (auto& c : out) if (c.d == g_rebindLabel || pointOn(c, x, y)) in.push_back(c);
+         if (!in.empty()) out.swap(in);
+     }
++#ifdef __ANDROID__
++    if (runLabel && runEnabled && !runLabel->removed && (!g_modalBtn || g_inGame)) {
++        auto r = stageBounds(runLabel);
++        if (r.valid()) out.push_back({runLabel, r, (r.x0+r.x1)/2, (r.y0+r.y1)/2, runLabel});
++    }
++#endif
+     return out;
+ }
+ static const Cand* findFocus(const std::vector<Cand>& cs) {
+@@ -493,6 +581,9 @@ static void goBack(const std::vector<Cand>& cs) {
+ }
+ static void click(const Cand& c) {
+     g_afterClick = true; g_clickTick = g_player.tick;
++#ifdef __ANDROID__
++    if (c.d == runLabel) { dsRunSelect(runText); return; }
++#endif
+     if (c.d == g_rebindLabel) { g_rebindRequests++; return; }
+     double x, y; bool hit = pointOn(c, x, y);
+     if (getenv("ISAAC_INPUT_LOG")) logf("[nav] click %s at %.0f,%.0f (hit %d)\n", targetPath(c.d)->s.c_str(), x, y, (int)hit);
+@@ -629,6 +720,9 @@ void menuUiTick(bool gameplay, bool inGame) {
+     { std::lock_guard<std::mutex> lk(g_uiMu); ver = g_uiVersion; if (ver != g_uiBuilt) m = g_uiModel; }
+     if (ver != g_uiBuilt) { g_uiBuilt = ver; g_uiOpen = m.open; buildUi(m); }
+     else if (g_ui && (g_ui->removed || !g_ui->parent)) { g_ui = nullptr; g_uiBuilt = -1; }   // (the game cleared _root: rebuild)
++#ifdef __ANDROID__
++    updateRunLabel(gameplay);
++#endif
+     g_focusShown = false; g_focusShow = nullptr;
+     // the mouse over something clickable: the hand cursor (main.cpp)
+ #ifdef __PSP__
+diff --git a/rt/mod_continuum.cpp b/rt/mod_continuum.cpp
+index 49c3a40..268c2df 100644
+--- a/rt/mod_continuum.cpp
++++ b/rt/mod_continuum.cpp
+@@ -19,6 +19,9 @@
+ // menu has them. Other mods with a run of their own carry on with it (The Gone's run, BaseTime's clocks).
+ // Kept in saves/continuum_<game>.txt, removed when the run is resumed.
+ #include "mods.h"
++#ifdef __ANDROID__
++#include "ds_suspend.h"
++#endif
+ #include "core.h"
+ #include "display.h"
+ #include "platform.h"
+@@ -75,6 +78,7 @@ const std::set<std::string> kNotRun = {
+ 
+ std::set<std::string> s_sysKeys;   // _root's variables when the main menu first showed, before any run: the program's, not a run's
+ bool notRun(Str* k) {
++    if (k->s == "levz" || k->s == "lev" || k->s == "chaps") return false;
+     if (k->s == "hardmode") return false;   // (Eternal: read from the save at start, but set for the run on the character select)
+     if (k->s == "skiner") return false;     // (the run's character: set on the menu, but the run's own - the ring may show
+                                             //  another one by then, and his hearts are worked out from it every image)
+@@ -139,6 +143,7 @@ struct Reader {
+     long integer(char end) {
+         size_t q = in.find(end, p);
+         if (q == std::string::npos) { bad = true; return 0; }
++        if (q == p || q - p > 9 || in.find_first_not_of("0123456789", p) != q) { bad = true; return 0; }
+         long v = strtol(in.c_str() + p, nullptr, 10); p = q + 1; return v;
+     }
+     std::string str() {
+@@ -149,11 +154,18 @@ struct Reader {
+     void props(Object* o) {
+         long n = integer(';');
+         for (long i = 0; i < n && !bad; i++) {
+-            std::string k = str(); int fl = ch() - '0'; Value v = val();
++            std::string k = str(); int fl = ch() - '0';
++            if (fl < 0 || fl > 7) { bad = true; return; }
++            Value v = val();
+             if (!bad) o->props.set(intern(k), v, (uint8_t)(fl & 7));
+         }
+     }
++    size_t remainingElements = 1000000;
++    int depth = 0;
+     Value val() {
++        if (bad || depth > 50) { bad = true; return VUNDEF; }
++        struct Guard { int& d; ~Guard() { --d; } } guard{depth};
++        ++depth;
+         switch (ch()) {
+             case 'u': return VUNDEF;
+             case 'h': { Value v; v.t = T_HOLE; return v; }
+@@ -163,20 +175,30 @@ struct Reader {
+             case 'd': {
+                 size_t q = in.find(';', p);
+                 if (q == std::string::npos) { bad = true; return VUNDEF; }
+-                double d = strtod(in.substr(p, q - p).c_str(), nullptr); p = q + 1; return Value(d);
++                char* end = nullptr;
++                double d = strtod(in.c_str() + p, &end);
++                if (p == q || end != in.c_str() + q) bad = true;
++                p = q + 1;
++                return Value(d);
+             }
+             case 's': return Value(mkstr(str()));
+             case 'r': { long id = integer(';'); if (id < 0 || id >= (long)objs.size()) { bad = true; return VUNDEF; } return Value(objs[id]); }
+             case 'A': {
+                 Array* a = gcNew<Array>(); objs.push_back(a);
+                 long n = integer(';');
+-                if (n < 0 || n > 1000000) { bad = true; return VUNDEF; }
++                if (n < 0 || (size_t)n > remainingElements || (size_t)n > in.size() - p) { bad = true; return VUNDEF; }
++                remainingElements -= n;
+                 a->el.reserve(n);
+                 for (long i = 0; i < n && !bad; i++) a->el.push_back(val());
+                 char c = ch();
+                 if (c == 'o') {
+                     long m = integer(';');
+-                    for (long i = 0; i < m && !bad; i++) a->ord.push_back((uint32_t)integer(';'));
++                    if (m > n) bad = true;
++                    for (long i = 0; i < m && !bad; i++) {
++                        auto index = integer(';');
++                        if (index >= n) bad = true;
++                        else a->ord.push_back((uint32_t)index);
++                    }
+                     a->customOrd = true;
+                 } else if (c != '-') bad = true;
+                 props(a);
+@@ -231,6 +253,21 @@ void spawnPoint(const Value& a, double& sx, double& sy) {
+             if (d < best) { best = d; sx = tx * 40.0; sy = ty * 40.0; }
+         }
+ }
++using RunValues = std::vector<std::pair<Str*, Value>>;
++bool decodeRun(const std::string& bytes, int count, RunValues& vals) {
++    Reader rd(bytes);
++    bool layout = false, floor = false, room = false;
++    if (count <= 0 || count > 65536) return false;
++    for (int i = 0; i < count; i++) {
++        std::string k = rd.str(); Value v = rd.val();
++        if (rd.bad || kNotRun.count(k)) return false;
++        if (k == "levz") layout = v.isObj() && v.o->kind == OK_ARRAY;
++        if (k == "lev") room = v.t == T_NUM && std::isfinite(v.n);
++        if (k == "chaps") floor = v.t == T_NUM && std::isfinite(v.n);
++        vals.push_back({intern(k), v});
++    }
++    return rd.p == bytes.size() && layout && floor && room;
++}
+ bool saveRun(const Value& a) {
+     Value R = root();
+     Writer w;
+@@ -250,11 +287,18 @@ bool saveRun(const Value& a) {
+     if (modActive("basetime")) head += "basetime " + basetimeSuspend() + "\n";
+     if (!seedCurrent().empty()) head += "seed " + seedCurrent() + "\n";   // (Flash Seed: the run's seed)
+     head += "vars " + std::to_string(n) + " " + std::to_string(w.out.size()) + "\n";
++#ifdef __ANDROID__
++    // Never leave the live run if its data cannot pass the restore checks.
++    RunValues check;
++    if (w.out.size() > suspend::limit || !decodeRun(w.out, n, check)) return false;
++    if (!suspend::save(savePath(), head + w.out)) return false;
++#else
+     FILE* f = platformFopen(savePath(), "wb");
+     if (!f) { logf("continuum: can't write %s\n", savePath().c_str()); return false; }
+     bool ok = fwrite(head.data(), 1, head.size(), f) == head.size() && fwrite(w.out.data(), 1, w.out.size(), f) == w.out.size();
+     ok = fclose(f) == 0 && ok;
+     if (!ok) { platformRemove(savePath()); logf("continuum: can't write %s\n", savePath().c_str()); return false; }
++#endif
+     std::string sk; for (auto& s : skipped) sk += " " + s;
+     logf("continuum: run saved (floor %g, room %g, %d variables, %zu bytes; spawn %.0f,%.0f)%s%s\n", num(V(R, "chaps")), num(V(R, "lev")), n, w.out.size(), sx, sy,
+          sk.empty() ? "" : "; not saved:", sk.c_str());
+@@ -271,13 +315,17 @@ void toMenu(const Value& a) {
+ 
+ // ============================================================ the run coming back
+ struct Saved { bool ok = false, gone = false, bumba = false; double sx = 320, sy = 280; std::string basetime, seed, vars; int nvars = 0; };
+-Saved readSave() {
++Saved readSave(const std::string& path) {
+     Saved s;
+-    FILE* f = platformFopen(savePath(), "rb");
++#ifdef __ANDROID__
++    auto all = suspend::read(path, game());
++#else
++    FILE* f = platformFopen(path, "rb");
+     if (!f) return s;
+     std::string all; char buf[65536]; size_t r;
+     while ((r = fread(buf, 1, sizeof buf, f)) > 0) all.append(buf, r);
+     fclose(f);
++#endif
+     size_t p = 0; bool vars = false;
+     while (p < all.size() && !vars) {
+         size_t e = all.find('\n', p); if (e == std::string::npos) break;
+@@ -290,11 +338,11 @@ Saved readSave() {
+         else if (line.compare(0, 5, "seed ") == 0) s.seed = line.substr(5);
+         else if (line.compare(0, 5, "vars ") == 0) {
+             size_t len = 0; sscanf(line.c_str() + 5, "%d %zu", &s.nvars, &len);
+-            if (p + len > all.size()) return s;
++            if (len != all.size() - p || s.nvars <= 0 || s.nvars > 65536) return s;
+             s.vars = all.substr(p, len); vars = true;
+         }
+     }
+-    s.ok = vars;
++    s.ok = vars && std::isfinite(s.sx) && std::isfinite(s.sy);
+     return s;
+ }
+ bool hasSave() { FILE* f = platformFopen(savePath(), "rb"); if (!f) return false; fclose(f); return true; }
+@@ -316,20 +364,16 @@ void keepCharacter() {
+     S(R, "skiner", Value((double)s_skiner));
+ }   // 1: resumed on the menu, waiting for the game's frame; 2: waiting for the run to be playable
+ Saved s_saved;
+-bool resumeRun() {
+-    Saved s = readSave();
+-    if (!s.ok) { logf("continuum: the saved run can't be read: a new run\n"); platformRemove(savePath()); return false; }
++double expectedRoom, expectedFloor;
++bool resumeRun(const std::string& path) {
++    Saved s = readSave(path);
++    if (!s.ok) return false;
+     Value R = root();
+-    // the game's own start of a run (the character select's "Start"), then the saved run's variables over it
++    // Decode before changing the menu. GC runs only between frames.
++    RunValues vals;
++    if (!decodeRun(s.vars, s.nvars, vals)) return false;
+     S(R, "chala", VUNDEF);
+     call(R, "darky", {Value(150.0)});
+-    Reader rd(s.vars);
+-    std::vector<std::pair<Str*, Value>> vals;
+-    for (int i = 0; i < s.nvars && !rd.bad; i++) {
+-        std::string k = rd.str(); Value v = rd.val();
+-        if (!rd.bad) vals.push_back({intern(k), v});
+-    }
+-    if (rd.bad) { logf("continuum: the saved run can't be read: a new run\n"); platformRemove(savePath()); return true; }
+     for (auto& kv : vals) setMemK(R, kv.first, kv.second);   // (no collection can run before they are in _root)
+     s_skiner = V(R, "skiner").t == T_NUM ? (int)num(V(R, "skiner")) : -1;
+     keepCharacter();
+@@ -337,8 +381,13 @@ bool resumeRun() {
+     S(R, "playerx", Value(s.sx)); S(R, "playery", Value(s.sy));
+     S(R, "newstartt", VFALSE);
+     if (modActive("flashseed")) seedResume(s.seed);   // (its seed again, or none: saved without the mod)
++    expectedRoom = num(V(R, "lev"));
++    expectedFloor = num(V(R, "chaps"));
++#ifndef __ANDROID__
+     platformRemove(savePath());
++#endif
+     logf("continuum: run resumed (floor %g, room %g, %zu variables)\n", num(V(R, "chaps")), num(V(R, "lev")), vals.size());
++    s.vars.clear();
+     s_saved = s;
+     s_resumes++;
+     return true;
+@@ -389,6 +438,59 @@ bool onRelease(ButtonObj* b) {   // (display.cpp: a click on a button, before it
+ }
+ }  // namespace
+ 
++#ifdef __ANDROID__
++namespace {
++bool occupied = false, checked = false;
++uint32_t failureTick = 0, restoreTick = 0;
++}
++const char* dsRunLabel(bool& enabled) {
++    enabled = false;
++    bool inGame = false;
++    bool playing = recompInGameplay(&inGame);
++    bool menu = !inGame && curFrame(root()) == 5;
++    if (menu) {
++        auto pos = V(V(V(root(), "men"), "men"), "pos");
++        menu = pos.isUndef() || num(pos, -2) == -1;
++    }
++    bool paused = inGame && !playing && curFrame(pauseSheet()) == 2;
++    if ((!menu && !paused) || s_resume || seedEntryOpen()) {
++        checked = false;
++        failureTick = 0;
++        return nullptr;
++    }
++    if (!checked) { occupied = suspend::occupied(savePath()); checked = true; }
++    if (failureTick && g_player.tick - failureTick < 90)
++        return menu ? "Cannot restore run" : "Cannot save run";
++    if (menu) {
++        enabled = occupied;
++        return enabled ? "Continue" : nullptr;
++    }
++    if (occupied) return "Suspension occupied";
++    if (seedRunApart()) return "Cannot suspend seed";
++    Value a = V(root(), "a");
++    if (!a.isObj() || !roomClear(a)) return "Clear room to suspend";
++    enabled = true;
++    return "Suspend Run";
++}
++void dsRunSelect(const std::string& label) {
++    bool enabled;
++    auto current = dsRunLabel(enabled);
++    if (!enabled || !current || label != current) return;
++    checked = false;
++    if (label == "Continue") {
++        if (resumeRun(savePath()) || resumeRun(savePath() + ".bak")) {
++            restoreTick = g_player.tick;
++            s_resume = 1;
++            return;
++        }
++    } else {
++        Value a = V(root(), "a");
++        if (saveRun(a)) { toMenu(a); return; }
++    }
++    failureTick = g_player.tick;
++}
++#endif
++
+ uint32_t continuumResumes() { return s_resumes; }
+ void continuumDebug(const std::string& cmd) {
+     if (cmd == "keys") {   // _root's variables: what would be saved
+@@ -426,28 +528,45 @@ void continuumDebug(const std::string& cmd) {
+     }
+ }
+ void continuumTick(const ModInfo&) {
++#ifndef __ANDROID__
+     g_buttonReleaseHook = onRelease;
++#endif
+     Value R = root();
+     int frame = vm.root->kind == OK_CLIP ? ((MovieClip*)vm.root)->cur : 0;
+     bool inGame = false, play = recompInGameplay(&inGame);
+     if (frame == 5 && s_sysKeys.empty()) for (auto& p : vm.root->props.v) s_sysKeys.insert(p.k->s);
+     // ---- resuming
+     if (frame == 5) {
++#ifdef __ANDROID__
++        if (s_resume == 1 && g_player.tick - restoreTick > 300) {
++            s_resume = 0;
++            failureTick = g_player.tick;
++        }
++        if (s_resume == 1) keepCharacter();
++    }
++#else
+         Value sheet = V(V(R, "men"), "men");
+         Value pv = V(sheet, "pos");
+         int pos = pv.isUndef() ? -1 : (int)num(pv, -2);
+         // (only the main menu's own Start: a click on it, Enter / Space / Right on the menu, just before the ring shows)
+         bool asked = g_player.tick - s_menuClickTick <= 3 || g_player.tick - g_startKeyTick <= 3;
+-        if (s_resume == 0 && pos == 3 && s_lastPos == -1 && asked && hasSave()) { if (resumeRun()) s_resume = 1; }
++        if (s_resume == 0 && pos == 3 && s_lastPos == -1 && asked && hasSave()) { if (resumeRun(savePath())) s_resume = 1; }
+         else if (s_resume == 1) keepCharacter();
+         s_lastPos = pos;
+     } else s_lastPos = -100;
++#endif
+     if (s_resume == 1 && frame != 5) {
+         s_resume = 2;
+         if (modActive("thegone")) goneResume(s_saved.gone);
+         if (modActive("bumba")) bumbaResume(s_saved.bumba);
+     }
+-    if (s_resume == 2 && play) {
++    if (s_resume == 2 && play && frame != 5) {
++#ifdef __ANDROID__
++        if (inGame && V(R, "a").isObj() && V(R, "levz").isObj() &&
++            num(V(R, "lev"), -1) == expectedRoom && num(V(R, "chaps"), -1) == expectedFloor) {
++            if (!suspend::consume(savePath())) logf("DS+: suspension cleanup failed\n");
++        } else logf("DS+: room mismatch, suspension retained\n");
++#endif
+         s_resume = 0;
+         if (modActive("basetime") && !s_saved.basetime.empty()) basetimeResume(s_saved.basetime);
+     }

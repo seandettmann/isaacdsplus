@@ -9,17 +9,21 @@ DS+ is an independent Android project exploring dual-screen play on the AYN Thor
 | Upper | Gameplay and contextual boss health bars |
 | Lower | The original HUD at the top, with a minimap that adapts to the remaining space |
 
-## Install the ARM64 test build
+## Install the ARM64 build
 
 [Browse DS+ releases](https://github.com/seandettmann/isaacdsplus/releases)
 
 DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy of the [original 2011 game](https://store.steampowered.com/app/113200/). Expansion content requires [Wrath of the Lamb](https://store.steampowered.com/app/113204/). Rebirth is a separate game.
 
-1. In [Obtainium](https://github.com/ImranR98/Obtainium), select **Add app**, paste `https://github.com/seandettmann/isaacdsplus` and enable **Include prereleases**. You can also install the APK directly from [GitHub Releases](https://github.com/seandettmann/isaacdsplus/releases).
+1. In [Obtainium](https://github.com/ImranR98/Obtainium), select **Add app**, paste `https://github.com/seandettmann/isaacdsplus`. Enable **Include prereleases** only for test builds. You can also install the APK directly from [GitHub Releases](https://github.com/seandettmann/isaacdsplus/releases).
 2. Open DS+. If it finds a compatible game, it starts offline. Otherwise, choose **Sign in with Steam**. On a separate phone, open Steam Guard in Steam Mobile, scan the QR code and review the request. Approve only a sign-in you started for **Isaac DS+ on Android**.
 3. DS+ checks ownership, downloads and verifies `Isaac.exe` and starts the game. After setup you can play offline.
 
 Steam setup uses the unofficial JavaSteam client. Approve the QR code with Steam Guard. DS+ never asks for your password. **Remember me on this device** is optional. It encrypts the session credentials using Android Keystore. **Download Steam progress automatically** also enables remembering the account.
+
+### Suspend a run
+
+Clear the room and choose **Suspend Run** on the pause screen. Wait for the main menu before closing DS+. Select **Continue** to return to the saved room. Each edition has one local slot. Starting another run leaves the slot occupied until you resume the saved run. Chosen seeds are excluded. Suspension is separate from Steam Cloud and save exports.
 
 ### Steam Cloud
 

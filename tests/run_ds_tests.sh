@@ -3,6 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=$(mktemp -d)
 trap 'rm -rf "$bin"' EXIT
+gc_sections=-Wl,--gc-sections
+if [[ $(uname -s) == Darwin ]]; then gc_sections=-Wl,-dead_strip; fi
+"${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/ds_suspend"
+"$bin/ds_suspend"
+"${CXX:-c++}" -std=c++17 -D__ANDROID__ -Irt -fsyntax-only rt/menuui.cpp rt/display.cpp rt/mod_continuum.cpp
+printf 'PASS: DS+ suspension codec, storage and Android menu syntax\n'
 for t in ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy thor_title_visit ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
     "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Irt "tests/${t}_test.cpp" -o "$bin/$t"
     "$bin/$t"

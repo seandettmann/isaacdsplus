@@ -1,6 +1,8 @@
-## 0.0.16-dev
+## 0.0.16
 
-- Install over test.24 to keep app data. Export a DS+ recovery copy before testing imports.
+- Clear a room, pause and choose **Suspend Run**. Use **Continue** on the main menu to return to the room. **Start** keeps the suspended run. Each edition has one local slot. Chosen-seed runs and mid-combat suspension are unsupported.
+- Wait for the main menu before closing DS+. Suspension is manual and separate from Steam Cloud and progression backups. Cold restart and controller navigation still need Thor testing.
+- Install over test.25 to keep app data. Export a DS+ recovery copy before testing imports.
 - On Thor, open the lower title-screen gear and choose Save Management. Check Steam Cloud, import, export and browse backups without closing the game. Only Replace and reload restarts the game. Review the edition and progress first.
 - Steam Cloud downloads are read-only. Opt in to remember your login and check automatically. Last check shows diagnostics if discovery or download fails. Live Cloud compatibility still needs testing.
 - The lower photo stack appears during the intro and stays through the title screen. Boss bars, pickup banners and the pause menu no longer control the upper room crop.
