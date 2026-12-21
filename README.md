@@ -52,7 +52,7 @@ The package ID is `io.github.isaacrecomp.thorpreview`. Test releases use a dedic
 4d60669c4cc16ea15c72d4e10a8e1e48a0941577f7d9485eaaf195eb8fecbc25
 ```
 
-DS+ builds on [IsaacRecomp v1.8.0](https://github.com/whylurking/IsaacRecomp/tree/40fa1534bf1f83e9546dbabfc5245782c8056db8) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. The [development branch](https://github.com/seandettmann/isaacdsplus/tree/develop) contains DS+ sources and patches. See [project state and build instructions](PROJECT_STATE.md).
+DS+ builds on [IsaacRecomp v1.8.0](https://github.com/whylurking/IsaacRecomp/tree/40fa1534bf1f83e9546dbabfc5245782c8056db8) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. The [development branch](https://github.com/seandettmann/isaacdsplus/tree/develop) contains DS+ sources and patches. See [current project state](PROJECT_STATE.md) and the [Thor playtest reference](docs/thor.md).
 
 ## Rights and takedowns
 
@@ -63,3 +63,28 @@ DS+ is an unofficial fan project. It is unaffiliated with and has no endorsement
 [Report a rights concern](https://github.com/seandettmann/isaacdsplus/issues/new?template=rights.yml) · [Read the takedown process](TAKEDOWN.md)
 
 GitHub issues are public. Please keep personal details, confidential documents and game files out of reports.
+
+## Development checks
+
+From the `develop` checkout run `python3 tools/dev.py` with one subcommand.
+
+| Command | Use |
+| --- | --- |
+| `status` | Show the local branch, commit and changed paths. |
+| `check --dry-run` | Preview checks for staged, unstaged and untracked changes. |
+| `check` | Run the selection. Add `--base REV` to include commits or `--full` for all checks. |
+| `preflight` | Inspect the staged public diff and destination. Use `--handoff` for the separate state commit. Always review scope manually. |
+| `ci SHA --wait` | Follow the exact develop push with authenticated GitHub CLI. Omit `--wait` for a single query. |
+
+Use Python 3.9+ for local helpers and a C++17 compiler for native policies.
+Assembly needs Python with tar extraction filters (3.12+ recommended), Git,
+curl and JDK 17 for the host suite. Pass `check --archive PATH` to reuse
+a local upstream tarball. The assembler verifies its contents. Unsigned
+Android checks also require an Android SDK and Gradle dependencies.
+They use disposable placeholder art. No command signs, publishes or pushes.
+
+Code changes retain the full host suite in CI. Develop pushes and pull
+requests also verify Android when relevant inputs change. The optional
+`[verify-android]` marker forces this step on a develop code push.
+Markdown and command-only changes skip CI. Releases use the separate
+main-only signing workflow.

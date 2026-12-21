@@ -1,7 +1,8 @@
 ---
 name: prerelease
-description: Run the Isaac DS+ /prerelease project command only on explicit user invocation.
+description: Publish an Isaac DS+ test APK only on direct /prerelease invocation.
 ---
 
-Read the repository root AGENTS.md and follow the /prerelease procedure, including
-its verification and handoff requirements. Stop after that command.
+Verify the intended test version and changelog. Follow the shared publication
+procedure in ../release/SKILL.md with channel `test` and a prerelease tag.
+Never select stable. Finish with exactly one final handoff, including on failure.

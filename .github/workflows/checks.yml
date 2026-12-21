@@ -20,6 +20,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Test workflow helpers
+        run: python3 tests/dev_test.py
+      - name: Select unsigned Android verification
+        id: scope
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/develop')
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: python3 tools/dev.py plan --base "$BASE" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
         with:
           distribution: temurin
@@ -27,13 +36,5 @@ jobs:
       - run: python3 tools/assemble.py "$RUNNER_TEMP/build"
       - run: bash "$RUNNER_TEMP/build/tests/run_ds_tests.sh"
       - name: Verify Android resources, Java and unit tests without signing
-        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && contains(github.event.head_commit.message, '[verify-android]')
-        working-directory: ${{ runner.temp }}/build/android
-        run: |
-          # Only this disposable compile tree uses placeholders for private drawables.
-          res=app/src/main/res
-          mkdir -p "$res/drawable-nodpi" "$res/drawable-xxxhdpi"
-          for path in nodpi/ds_setup_ink nodpi/ds_isaac_oled xxxhdpi/ds_mom_portrait; do
-            echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' | base64 -d > "$res/drawable-$path.png"
-          done
-          bash gradlew :app:processReleaseResources :app:compileReleaseJavaWithJavac :app:testReleaseUnitTest --no-daemon --console=plain
+        if: steps.scope.outputs.android == 'true' || (github.event_name == 'push' && github.ref == 'refs/heads/develop' && contains(github.event.head_commit.message, '[verify-android]'))
+        run: bash "$RUNNER_TEMP/build/tests/check_android.sh"
