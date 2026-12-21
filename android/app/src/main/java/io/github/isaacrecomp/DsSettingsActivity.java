@@ -1,6 +1,10 @@
 package io.github.isaacrecomp;
 
 import android.app.Activity;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
 import android.os.Bundle;
 import android.widget.*;
 import android.graphics.Color;
@@ -18,6 +22,35 @@ public final class DsSettingsActivity extends Activity {
     }
     private TextView text(String s){TextView t=new TextView(this);t.setText(s);t.setTextColor(Color.WHITE);t.setPadding(0,8,0,8);return t;}
     private Spinner spinner(String[] values){Spinner s=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,values);a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);s.setAdapter(a);return s;}
+    private final DsMenuAxis axis=new DsMenuAxis();
+    private View[] controls;
+    private int selected;
+
+    private void navigate(int step){
+        if(step==0)return;
+        selected=(selected+step+controls.length)%controls.length;
+        controls[selected].requestFocusFromTouch();
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event){
+        if(!event.isFromSource(InputDevice.SOURCE_JOYSTICK))return super.dispatchGenericMotionEvent(event);
+        navigate(axis.step(event.getAxisValue(MotionEvent.AXIS_HAT_Y),event.getAxisValue(MotionEvent.AXIS_Y)));
+        return true;
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent event){
+        int key=DsThorKeys.translate(event).getKeyCode();
+        switch(key){
+            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_BUTTON_B: case KeyEvent.KEYCODE_ENTER:
+                if(event.getAction()!=KeyEvent.ACTION_UP || event.isCanceled())return true;
+                if(key==KeyEvent.KEYCODE_BUTTON_B)finish();
+                else if(key==KeyEvent.KEYCODE_DPAD_UP)navigate(-1);
+                else if(key==KeyEvent.KEYCODE_DPAD_DOWN)navigate(1);
+                else controls[selected].performClick();
+                return true;
+            default:return super.dispatchKeyEvent(event);
+        }
+    }
     @Override public void onCreate(Bundle b){super.onCreate(b);
         ScrollView scroll=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(24,24,24,24);page.setBackgroundColor(Color.BLACK);scroll.addView(page);setContentView(scroll);
         page.addView(text("DS+ DISPLAY SETTINGS"));page.addView(text(getString(R.string.ds_build_identity)));
@@ -29,5 +62,12 @@ public final class DsSettingsActivity extends Activity {
         TextView status=text("");Button save=new Button(this);save.setText("Save for next launch");page.addView(save);page.addView(status);
         save.setOnClickListener(v->{int p=DsDisplaySettings.pack(mode.getSelectedItemPosition(),RATES[rate.getSelectedItemPosition()]);boolean ok=getSharedPreferences(PREF,MODE_PRIVATE).edit().putInt(KEY,p).putInt(MAP_KEY,DsMapSettings.pack(size.getSelectedItemPosition(),background.getSelectedItemPosition())).commit();status.setText(ok?"Saved. Restart the game normally to apply.":"Settings write failed.");});
         Button reset=new Button(this);reset.setText("Use INI defaults");page.addView(reset);reset.setOnClickListener(v->{boolean ok=getSharedPreferences(PREF,MODE_PRIVATE).edit().putInt(KEY,DsDisplaySettings.INHERIT).remove(MAP_KEY).commit();if(ok){mode.setSelection(0);rate.setSelection(0);size.setSelection(0);background.setSelection(0);}status.setText(ok?"INI settings restored for next launch.":"Settings write failed.");});
+
+        controls=new View[]{mode,rate,size,background,save,reset};
+        for(int i=0;i<controls.length;i++){
+            final int index=i;
+            controls[i].setOnFocusChangeListener((v,focused)->{if(focused)selected=index;});
+        }
+        mode.requestFocusFromTouch();
     }
 }

@@ -20,7 +20,6 @@ final class DsSavePanel extends View {
     private Row[] rows={};
     private Runnable back;
     private int held=-1;
-    private float axis;
     DsSavePanel(Context context){
         super(context);
         paint.setColor(0xff342e2e);
@@ -80,11 +79,8 @@ final class DsSavePanel extends View {
         invalidate();
         return true;
     }
-    void motion(MotionEvent e){
-        float y=e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-        if(y==0)y=e.getAxisValue(MotionEvent.AXIS_Y);
-        if(Math.abs(axis)<.35f && Math.abs(y)>.6f){nav.move(y>0?1:-1);invalidate();}
-        axis=y;
+    void move(int step){
+        if(step!=0){nav.move(step);invalidate();}
     }
     @Override public boolean onTouchEvent(MotionEvent e){
         float x=e.getX()*640/getWidth(),y=e.getY()*558/getHeight();

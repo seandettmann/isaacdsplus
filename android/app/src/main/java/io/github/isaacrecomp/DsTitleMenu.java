@@ -2,7 +2,13 @@ package io.github.isaacrecomp;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
@@ -14,7 +20,7 @@ import android.widget.TextView;
 /** Lower-display touch layer. Hidden and non-interactive outside the title. */
 final class DsTitleMenu extends FrameLayout {
     private static final String[] LABELS={"Settings","Save Management","Display & Map","Back"};
-    private final TextView gear;
+    private final ImageView options;
     private final LinearLayout panel;
     private final Runnable saves, display;
     private int selection;
@@ -24,16 +30,48 @@ final class DsTitleMenu extends FrameLayout {
         super(context);
         this.saves=saves;
         this.display=display;
-        gear=text("⚙︎");
-        gear.setContentDescription("Settings");
-        gear.setOnClickListener(v->toggle(!open));
-        addView(gear,new LayoutParams(1,1,Gravity.BOTTOM|Gravity.RIGHT));
+        options=new ImageView(context);
+        options.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        options.setImageBitmap(optionsNote());
+        options.setContentDescription("Options");
+        options.setOnClickListener(v->toggle(!open));
+        addView(options,new LayoutParams(1,1,Gravity.BOTTOM|Gravity.RIGHT));
         panel=new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(0xfff2e6d5);
         addView(panel,new LayoutParams(1,1,Gravity.CENTER));
         setOnClickListener(v->toggle(false));
         setVisibility(GONE);
+    }
+    // Compose once per presentation from the pinned setup sheet (LOCAL, DETAILS, STEAM).
+    private Bitmap optionsNote(){
+        Bitmap note=Bitmap.createBitmap(350,170,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(note);
+        android.graphics.drawable.Drawable paper=getContext().getDrawable(R.drawable.ds_options_paper);
+        paper.setBounds(0,0,350,170);
+        paper.draw(canvas);
+        canvas.rotate(-3.3f,175,85);
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        Bitmap ink=BitmapFactory.decodeResource(getResources(),R.drawable.ds_setup_ink);
+        if(ink!=null && ink.getWidth()==2048 && ink.getHeight()==2048){
+            int[][] letters={{864,1454,39},{865,1646,39},{791,1646,39},{753,1390,13},
+                             {864,1454,39},{797,1390,41},{712,1390,40}};
+            paint.setColorFilter(new PorterDuffColorFilter(0xff45332b,PorterDuff.Mode.SRC_IN));
+            int left=50;
+            for(int[] letter:letters){
+                int x=letter[0],y=letter[1],width=letter[2];
+                canvas.drawBitmap(ink,new Rect(x,y,x+width,y+48),
+                        new Rect(left,61,left+width,109),paint);
+                left+=width;
+            }
+        }else{
+            paint.setColor(0xff45332b);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTextSize(48);
+            canvas.drawText("OPTIONS",175,102,paint);
+        }
+        if(ink!=null)ink.recycle();
+        return note;
     }
     private TextView text(String value){
         TextView view=new TextView(getContext());
@@ -45,9 +83,14 @@ final class DsTitleMenu extends FrameLayout {
     @Override protected void onMeasure(int ws,int hs){
         int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);
         int side=Math.min(w,h);
-        int size=Math.max(side/6,Math.round(48*getResources().getDisplayMetrics().density));
-        gear.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size*.55f);
-        gear.getLayoutParams().width=gear.getLayoutParams().height=size;
+        int minTouch=Math.round(48*getResources().getDisplayMetrics().density);
+        int noteWidth=Math.min(w/3,side*350/1173);
+        int noteHeight=noteWidth*170/350;
+        int inset=side/45;
+        int targetHeight=Math.max(Math.max(minTouch,side/6),noteHeight+inset);
+        options.getLayoutParams().width=Math.max(minTouch,noteWidth+inset);
+        options.getLayoutParams().height=targetHeight;
+        options.setPadding(0,targetHeight-noteHeight-inset,inset,inset);
         int width=Math.min(w*9/10,h*4/5);
         panel.getLayoutParams().width=width;
         panel.getLayoutParams().height=width*4/5;
@@ -74,7 +117,7 @@ final class DsTitleMenu extends FrameLayout {
             if(i>0)row.setOnClickListener(v->activate(index));
             panel.addView(row,new LinearLayout.LayoutParams(-1,0,1));
         }
-        toggle(false);
+        toggle(open);
         setVisibility(VISIBLE);
     }
     void settings(){toggle(true);}
@@ -95,17 +138,21 @@ final class DsTitleMenu extends FrameLayout {
         if(index==1)saves.run();
         if(index==2)display.run();
     }
+    boolean isOpen(){return open && getVisibility()==VISIBLE;}
+    void move(int step){
+        if(isOpen())select(1+(selection-1+step+3)%3);
+    }
     boolean key(KeyEvent e){
         if(getVisibility()!=VISIBLE)return false;
         int code=e.getKeyCode();
         if(!open && code!=KeyEvent.KEYCODE_MENU)return false;
         if(code==KeyEvent.KEYCODE_VOLUME_UP || code==KeyEvent.KEYCODE_VOLUME_DOWN ||
                 code==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
-        if(e.getAction()!=KeyEvent.ACTION_UP)return true;
+        if(e.isCanceled() || e.getAction()!=KeyEvent.ACTION_UP)return true;
         switch(code){
             case KeyEvent.KEYCODE_MENU: toggle(!open);break;
-            case KeyEvent.KEYCODE_DPAD_UP: select(selection==1?3:selection-1);break;
-            case KeyEvent.KEYCODE_DPAD_DOWN: select(selection==3?1:selection+1);break;
+            case KeyEvent.KEYCODE_DPAD_UP: move(-1);break;
+            case KeyEvent.KEYCODE_DPAD_DOWN: move(1);break;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER: activate(selection);break;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B: toggle(false);break;
