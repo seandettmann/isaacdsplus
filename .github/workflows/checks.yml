@@ -15,7 +15,7 @@ jobs:
       group: host-${{ github.workflow }}-${{ github.ref }}
       cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -26,3 +26,14 @@ jobs:
           java-version: '17'
       - run: python3 tools/assemble.py "$RUNNER_TEMP/build"
       - run: bash "$RUNNER_TEMP/build/tests/run_ds_tests.sh"
+      - name: Verify Android resources, Java and unit tests without signing
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && contains(github.event.head_commit.message, '[verify-android]')
+        working-directory: ${{ runner.temp }}/build/android
+        run: |
+          # Only this disposable compile tree uses placeholders for private drawables.
+          res=app/src/main/res
+          mkdir -p "$res/drawable-nodpi" "$res/drawable-xxxhdpi"
+          for path in nodpi/ds_setup_ink nodpi/ds_isaac_oled xxxhdpi/ds_mom_portrait; do
+            echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=' | base64 -d > "$res/drawable-$path.png"
+          done
+          bash gradlew :app:processReleaseResources :app:compileReleaseJavaWithJavac :app:testReleaseUnitTest --no-daemon --console=plain

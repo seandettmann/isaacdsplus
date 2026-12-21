@@ -143,6 +143,8 @@ public final class DsSaveActivity extends Activity {
                     action("Steam Cloud",()->cloud(selected));
                     if(undo)action("Review previous save",()->preview(selected,null,null));
                 }
+                action("Achievements",()->startActivity(new Intent(this,DsAchievementsActivity.class)
+                        .putExtra("fromSaves",true).putExtra("edition",selected)));
                 for(DsSaveInventory.Entry e:result)show(e);
             });
         });

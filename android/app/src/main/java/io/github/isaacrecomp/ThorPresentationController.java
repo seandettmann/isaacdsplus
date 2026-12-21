@@ -64,7 +64,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         return saves!=null && saves.result(request,result,data);
     }
     private final DsMenuAxis menuAxis=new DsMenuAxis();
-    private boolean returnToSettings;
+    private int returnToSettings;
     boolean menuMotion(android.view.MotionEvent event){
         if(!event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))return false;
         int step=menuAxis.step(event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y),
@@ -291,8 +291,13 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                 });
             },()->{
                 if(canOpen()){
-                    returnToSettings=true;
+                    returnToSettings=1;
                     activity.startActivity(new android.content.Intent(activity,DsSettingsActivity.class));
+                }
+            },()->{
+                if(canOpen()){
+                    returnToSettings=2;
+                    activity.startActivity(new android.content.Intent(activity,DsCocoonActivity.class));
                 }
             });
             layers.addView(menu);
@@ -325,10 +330,10 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             if(canOpen() && getWindow()!=null){
                 savePanel.art(titleInk);
                 menu.show(titleInk);
-                if(returnToSettings){
-                    returnToSettings=false;
+                if(returnToSettings!=0){
                     menu.settings();
-                    menu.move(1);
+                    menu.move(returnToSettings);
+                    returnToSettings=0;
                 }
                 titleInk=null;
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);

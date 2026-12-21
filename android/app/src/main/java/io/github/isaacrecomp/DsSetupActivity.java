@@ -43,6 +43,7 @@ import java.util.concurrent.TimeoutException;
 public class DsSetupActivity extends Activity {
     // Only the non-exported activity may return save bytes to its caller.
     public static final class Cloud extends DsSetupActivity {}
+    private boolean achievements;
     private final boolean cloud = this instanceof Cloud;
     // One active attempt and room for one cancelled library call winding down.
     // Never put Retry behind a blocking network operation.
@@ -149,8 +150,31 @@ public class DsSetupActivity extends Activity {
         getWindow().setBackgroundDrawableResource(android.R.color.black);
         setContentView(R.layout.ds_launcher_setup);
         menu = findViewById(R.id.setup_menu);
+        if(!cloud && Intent.ACTION_MAIN.equals(getIntent().getAction())){
+            if(getIntent().hasExtra("app_id") && getIntent().getIntExtra("app_id",-1)!=DsSteamSession.APP){
+                finish();
+                return;
+            }
+            // SDL uses singleInstance. Resume its existing task before an automatic
+            // Cloud check can run, even when a frontend launches setup explicitly.
+            android.app.ActivityManager manager=getSystemService(android.app.ActivityManager.class);
+            if(manager!=null)for(android.app.ActivityManager.AppTask task:manager.getAppTasks()){
+                try{
+                    android.app.ActivityManager.RecentTaskInfo info=task.getTaskInfo();
+                    if(info!=null && info.numActivities>0 && new android.content.ComponentName(
+                            this,IsaacActivity.class).equals(info.baseActivity)){
+                        task.moveToFront();
+                        finish();
+                        return;
+                    }
+                }catch(IllegalArgumentException | SecurityException gone){
+                    // A removed task can disappear between listing and resuming.
+                }
+            }
+        }
         if (DsThorKeys.THOR) fly = new DsSetupFly(this, menu);
         options=new DsCloudOptions(this);
+        achievements=cloud && getIntent().getBooleanExtra("achievements",false);
         if (cloud) steamOptions(); else check(false);
     }
 
@@ -206,6 +230,15 @@ public class DsSetupActivity extends Activity {
     private void failed(DsSetupTimer.Result reason, String message, String details) {
         String summary=currentReport.describe(reason==DsSetupTimer.Result.TIMEOUT);
         if(optionalRead){offline(summary);return;}
+        if(achievements){
+            stopTimer();
+            new AlertDialog.Builder(this).setTitle("Steam achievements")
+                    .setMessage("Couldn’t verify Steam achievements. No progress was changed.")
+                    .setPositiveButton("Try again",(d,w)->steamOptions())
+                    .setNegativeButton("Back",(d,w)->finish())
+                    .setOnCancelListener(d->finish()).show();
+            return;
+        }
         if(cloud){
             options.checked(summary);
             show(Scene.CLOUD,"Steam Cloud","",null,false);
@@ -297,6 +330,16 @@ public class DsSetupActivity extends Activity {
 
     private void steamOptions(){
         if(cloud)menu.setVisibility(View.INVISIBLE);
+        if(achievements){
+            String account=options.account();
+            new AlertDialog.Builder(this).setTitle("Steam achievements")
+                    .setMessage("Read achievements for The Binding of Isaac (2011). No uploads or save changes.")
+                    .setPositiveButton(account==null?"Sign in with Steam Guard":"Use remembered account",
+                            (d,w)->signIn(account,account!=null,false,false))
+                    .setNegativeButton("Back",(d,w)->finish())
+                    .setOnCancelListener(d->finish()).show();
+            return;
+        }
         options.show(cloud,(id,remember,pull)->signIn(id,remember,pull,false),
                 ()->{if(cloud)finish();else prompt(null);});
     }
@@ -354,6 +397,24 @@ public class DsSetupActivity extends Activity {
                 session.report=report;
                 if(remember)session.account=options.session(expected,pull,session.view);
                 step = DsSetupTimer.Startup.INSTALL;
+                if(achievements){
+                    DsSteamAchievements snapshot=session.readAchievements();
+                    Intent comparison=new Intent().putExtra("verifiedAccount",session.verifiedId);
+                    boolean matched=false;
+                    for(int i=0;i<DsCatalog.IDS.length;i++){
+                        byte[] states=snapshot.match(DsCatalog.IDS[i]);
+                        for(byte state:states)if(state!=DsSteamAchievements.UNMAPPED)matched=true;
+                        comparison.putExtra("states"+i,states);
+                        comparison.putExtra("details"+i,snapshot.details(DsCatalog.IDS[i]));
+                    }
+                    if(!matched)throw new DsGameInstall.Problem("No matching Steam achievement IDs.");
+                    post(id,()->{
+                        stopTimer();
+                        if(expected==null || expected.equals(options.account()))setResult(RESULT_OK,comparison);
+                        finish();
+                    });
+                    return;
+                }
                 byte[] serial=cloud || silent ? session.readCloud()
                         : session.install(DsStorage.steamRoot(this),DsSetupActivity::game,pull);
                 session.checkActive();

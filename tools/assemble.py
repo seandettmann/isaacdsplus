@@ -47,13 +47,24 @@ def assemble(out, archive, art):
     for name in ('DS_UPSTREAM.json','ANDROID_SIGNER_SHA256.txt','THIRD-PARTY-LICENSES.txt','CHANGELOG.md'):
         shutil.copyfile(root/name, out/name)
     if art:
-        for name, density in [('ds_setup_ink.png','nodpi'), ('ds_mom_portrait.png','xxxhdpi')]:
-            data = (art/name).read_bytes()
-            if hashlib.sha256(data).hexdigest() != lock['art']['files'][name]:
-                raise ValueError('Resource checksum mismatch for ' + name)
-            folder = out/'android/app/src/main/res'/('drawable-' + density)
-            folder.mkdir(exist_ok=True)
-            (folder/name).write_bytes(data)
+        install_art(out, art)
+
+
+def install_art(out, art):
+    main = out/'android/app/src/main'
+    destinations = {
+        'ds_setup_ink.png': main/'res/drawable-nodpi',
+        'ds_mom_portrait.png': main/'res/drawable-xxxhdpi',
+        'ds_isaac_oled.png': main/'res/drawable-nodpi',
+        'Hero.png': main/'assets/cocoon/artwork',
+        'Logo.png': main/'assets/cocoon/artwork',
+    }
+    for name, folder in destinations.items():
+        data = (art/name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != lock['art']['files'][name]:
+            raise ValueError('Resource checksum mismatch for ' + name)
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder/name).write_bytes(data)
 
 
 if __name__ == '__main__':

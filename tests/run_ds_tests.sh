@@ -26,6 +26,8 @@ printf "PASS: builtins.cpp Android save-observer syntax\n"
 java_src=android/app/src/main/java/io/github/isaacrecomp
 javac --release 17 -d "$bin" "$java_src/DsProgress.java" "$java_src/DsCatalog.java" "$java_src/DsMetadata.java" tests/DsProgressTest.java tests/DsMetadataTest.java
 java -cp "$bin" io.github.isaacrecomp.DsProgressTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSteamAchievements.java" "$java_src/DsAchievementQueue.java" tests/DsSteamAchievementsTest.java
+java -cp "$bin" io.github.isaacrecomp.DsSteamAchievementsTest
 
 java -cp "$bin" io.github.isaacrecomp.DsMetadataTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSaveInventory.java" tests/DsSaveInventoryTest.java
@@ -59,6 +61,8 @@ javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSav
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsFrameBuffer.java" tests/DsFrameBufferTest.java
 java -cp "$bin" io.github.isaacrecomp.DsFrameBufferTest
+javac --release 17 -d "$bin" "$java_src/DsCocoonPackage.java" tests/DsCocoonPackageTest.java
+java -cp "$bin" io.github.isaacrecomp.DsCocoonPackageTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTitlePhotos.java" tests/DsTitlePhotosTest.java
 java -cp "$bin" io.github.isaacrecomp.DsTitlePhotosTest
 javac --release 17 -d "$bin" "$java_src/DsSaveNavigation.java" tests/DsSaveNavigationTest.java

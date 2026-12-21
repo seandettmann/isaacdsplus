@@ -1,0 +1,12 @@
+name: Windows
+folders: [pc, steam]
+players:
+  - name: Isaac DS+
+    id: windows.isaacdsplus
+    app: io.github.isaacrecomp.thorpreview/io.github.isaacrecomp.DsSetupActivity
+    action: android.intent.action.MAIN
+    files: [steamappid]
+    extras:
+      app_id: { int: "{tags.app_id}" }
+      game_source: "{tags.game_source}"
+    resumes: yes

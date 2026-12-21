@@ -1,6 +1,11 @@
 package io.github.isaacrecomp;
 
 import in.dragonbra.javasteam.enums.EResult;
+import in.dragonbra.javasteam.types.KeyValue;
+import in.dragonbra.javasteam.steam.handlers.steamuserstats.SteamUserStats;
+import in.dragonbra.javasteam.steam.handlers.steamuserstats.Stats;
+import in.dragonbra.javasteam.steam.handlers.steamuserstats.AchievementBlocks;
+import in.dragonbra.javasteam.steam.handlers.steamuserstats.callback.UserStatsCallback;
 import in.dragonbra.javasteam.networking.steam3.ProtocolTypes;
 import in.dragonbra.javasteam.networking.steam3.IConnectionFactory;
 import in.dragonbra.javasteam.steam.authentication.AuthPollResult;
@@ -88,10 +93,16 @@ final class DsSteamSession {
         newClient();
     }
 
+    private DsSteamStatsWriter writer;
+
     private void newClient() {
         client = new SteamClient(SteamConfiguration.create(builder -> builder
                 .withConnectionFactory(transport).withProtocolTypes(ProtocolTypes.WEB_SOCKET)
                 .withDirectoryFetch(false).withHttpClient(http)), scope);
+        if(DsAchievementQueue.UPLOADS_ENABLED){
+            writer=new DsSteamStatsWriter();
+            client.addHandler(writer);
+        }
         apps = client.getHandler(SteamApps.class);
     }
 
@@ -194,6 +205,62 @@ final class DsSteamSession {
         if(account!=null && expected==null){
             try{account.remember(id,login);}
             catch(Exception unavailable){rememberFailed=true;}
+        }
+    }
+
+    DsSteamAchievements readAchievements() throws Exception {
+        try {
+            authenticate();
+            return fetchAchievements();
+        } finally {
+            close();
+        }
+    }
+
+    private DsSteamAchievements fetchAchievements() throws Exception {
+        view.stage(DsSetupTimer.Stage.CLOUD,"Reading Steam achievements…");
+        SteamUser user=client.getHandler(SteamUser.class);
+        SteamUserStats handler=client.getHandler(SteamUserStats.class);
+        UserStatsCallback data=await(handler.getUserStats(APP,user.getSteamID()).toFuture());
+        if(data.getResult()!=EResult.OK || data.getGameId()!=APP || data.getSchema().isEmpty())
+            throw new Problem("Steam achievement data unavailable.");
+        DsSteamAchievements snapshot=new DsSteamAchievements();
+        snapshot.crc=data.getCrcStats();
+        for(Stats stat:data.getStats())snapshot.stat(stat.getStatId(),stat.getStatValue());
+        for(AchievementBlocks block:data.getAchievementBlocks())
+            snapshot.timestamps(block.getAchievementId(),block.getUnlockTime());
+        for(KeyValue block:data.getSchemaKeyValues().get("stats").getChildren()){
+            for(KeyValue bit:block.get("bits").getChildren()){
+                snapshot.bit(Integer.parseInt(block.getName()),Integer.parseInt(bit.get("bit").getValue()),
+                        bit.get("name").getValue(),
+                        bit.get("display").get("name").get("english").getValue());
+            }
+        }
+        checkActive();
+        return snapshot;
+    }
+
+    // Separate from readAchievements. A store acknowledgement alone never
+    // retires pending flags. Reconciliation uses the returned snapshot.
+    DsSteamAchievements submitAchievements(DsAchievementQueue queue,java.io.File root,int edition) throws Exception {
+        try {
+            if(!DsAchievementQueue.UPLOADS_ENABLED || account==null || account.expectedId()==null)
+                throw new IllegalStateException();
+            String[] ids=DsCatalog.IDS[edition];
+            java.util.BitSet batch=new java.util.BitSet();
+            queue.dispatch(batch::set);
+            if(batch.isEmpty())throw new IllegalStateException();
+            authenticate();
+            if(!queue.matches(DsCloudPull.scope(verifiedId,root,edition),ids))
+                throw new IllegalStateException();
+            DsSteamAchievements current=fetchAchievements();
+            java.util.Map<Integer,Integer> changes=current.changes(ids,batch);
+            if(changes.isEmpty())return current;
+            if(!verifiedId.equals(account.expectedId()))throw new IllegalStateException();
+            writer.store(this,current.crc,changes);
+            return fetchAchievements();
+        } finally {
+            close();
         }
     }
 
