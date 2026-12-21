@@ -32,4 +32,6 @@ bash .work/build/tests/run_ds_tests.sh
 
 Never commit assembled sources. Keep package, signer, offset 21 and private art pin. Push runs host checks only, excluding documentation. Dispatch android.yml on main for verify (no upload), test or stable. Host checks and signing run concurrently. Both gate publication. Gradle and compiler outputs use encrypted caching. Token rotation causes a cold build.
 
-Pipeline validation pending on GitHub. Compare two verify runs against the previous 6m34s baseline, checking ccache hits, Gradle reuse and SDK restore time. No speedup measured yet.
+Pipeline active on main at acfc9a6. Signed verification runs [6](https://github.com/seandettmann/isaacdsplus/actions/runs/50703451126) and [7](https://github.com/seandettmann/isaacdsplus/actions/runs/50703481493) passed host, Android unit, ARM64 packaging, alignment and signer checks. APK jobs took 5m03s cold and 1m24s warm on identical source, excluding queue time. Warm reuse covered 18 Gradle tasks and 417/417 cacheable native calls (delta). Neither run uploaded or published an APK. Both consumed workflow numbers.
+
+On develop, a8c6a40 makes the handoff the final separate documentation commit for all three commands, including failures. Documentation-only changes skipped CI. Thor playtesting remains open.
