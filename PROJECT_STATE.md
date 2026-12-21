@@ -4,7 +4,7 @@ Work on develop. Promote reviewed changes to main only when a signed prerelease 
 
 ## Release handoff
 
-Target v0.0.16 stable from test.25 (5a6203c, code 217). Keep the signing identity, package, offset 21 and art pin. The legacy private build omits test.25 features and must not be distributed.
+Stable v0.0.16 follows test.25 (code 217). Assembly and host checks passed on 3e307ce. Keep the signing identity, package, offset 21 and art pin. Do not distribute the obsolete private build.
 
 Android uses Continuum via patches/zz-suspend.patch and rt/ds_suspend.h. Cleared rooms only, no chosen seeds. Start preserves the one local slot per edition. Restore checks the backup if needed and consumes files after playable floor and room match. No new artwork. Test cold restart, touch, controller, room, inventory, failed restore and split HUD on Thor across all editions.
 
