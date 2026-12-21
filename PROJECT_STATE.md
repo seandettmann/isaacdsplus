@@ -1,10 +1,10 @@
 # Isaac DS+ development
 
-Work on develop. Promote reviewed changes to main only when a signed prerelease is requested. Every push to main triggers a prerelease. Stable releases require a finalized version in DS_UPSTREAM.json, matching changelog heading and a manual stable run on main. GitHub Releases is the distribution record. 
+Work on develop. Main pushes normally publish prereleases. For an authorized stable release, finalize DS_UPSTREAM.json and CHANGELOG.md, verify develop checks, promote with a [skip ci] commit and manually dispatch stable on main.
 
 ## Release handoff
 
-Stable v0.0.16 follows test.25 (code 217). Assembly and host checks passed on 3e307ce. Keep the signing identity, package, offset 21 and art pin. Do not distribute the obsolete private build.
+[v0.0.16](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16) is Latest. [Run 5](https://github.com/seandettmann/isaacdsplus/actions/runs/50698024255) passed host, Android, ARM64, signature and packaging checks at d7f1abf. Code 218 upgrades test.25 (217). Anonymous APK download matched the build SHA-256 `58360044f173e47b4229a0998bdda096883f05ab61002754acdb42986f0945e3`. Keep signer, package, offset 21 and art pin. Do not distribute the obsolete private build.
 
 Android uses Continuum via patches/zz-suspend.patch and rt/ds_suspend.h. Cleared rooms only, no chosen seeds. Start preserves the one local slot per edition. Restore checks the backup if needed and consumes files after playable floor and room match. No new artwork. Test cold restart, touch, controller, room, inventory, failed restore and split HUD on Thor across all editions.
 
