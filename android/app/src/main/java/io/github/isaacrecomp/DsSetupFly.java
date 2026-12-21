@@ -66,21 +66,7 @@ final class DsSetupFly implements DisplayManager.DisplayListener {
             view = new View(next.getContext()) {
                 private final Paint ink = new Paint(Paint.ANTI_ALIAS_FLAG);
                 @Override protected void onDraw(Canvas canvas) {
-                    canvas.drawColor(Color.BLACK);
-                    float scale = Math.min(getWidth(), getHeight()) / 480f;
-                    canvas.save();
-                    canvas.translate(getWidth() / 2f + motion.x * scale, getHeight() / 2f + motion.y * scale);
-                    canvas.scale(scale, scale);
-                    canvas.rotate(motion.angle);
-                    ink.setColor(Color.WHITE);
-                    ink.setStyle(Paint.Style.STROKE);
-                    ink.setStrokeWidth(3.2f);
-                    canvas.scale(motion.wings, 1f);
-                    canvas.drawOval(-17, -21, -2, -3, ink);
-                    canvas.drawOval(2, -21, 18, -3, ink);
-                    ink.setStyle(Paint.Style.FILL);
-                    canvas.drawCircle(0, 1, 10, ink);
-                    canvas.restore();
+                    drawFly(canvas, ink, motion, getWidth(), getHeight());
                 }
             };
             next.setContentView(view);
@@ -124,5 +110,23 @@ final class DsSetupFly implements DisplayManager.DisplayListener {
         if (view == null) return;
         view.removeCallbacks(tick);
         if (menu.flyMotionEnabled()) view.postDelayed(tick, 100);
+    }
+
+    static void drawFly(Canvas canvas, Paint ink, DsFlyMotion motion, int width, int height) {
+        canvas.drawColor(Color.BLACK);
+        float scale = Math.min(width, height) / 480f;
+        canvas.save();
+        canvas.translate(width / 2f + motion.x * scale, height / 2f + motion.y * scale);
+        canvas.scale(scale, scale);
+        canvas.rotate(motion.angle);
+        ink.setColor(Color.WHITE);
+        ink.setStyle(Paint.Style.STROKE);
+        ink.setStrokeWidth(3.2f);
+        canvas.scale(motion.wings, 1f);
+        canvas.drawOval(-17, -21, -2, -3, ink);
+        canvas.drawOval(2, -21, 18, -3, ink);
+        ink.setStyle(Paint.Style.FILL);
+        canvas.drawCircle(0, 1, 10, ink);
+        canvas.restore();
     }
 }

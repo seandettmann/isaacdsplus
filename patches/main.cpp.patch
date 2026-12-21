@@ -287,8 +287,8 @@
 +                    if (javaThorFrame(generation,-1,640,th,&thorPixels)) title.sentGeneration=generation;
 +                }
 +            }
-+            // The intro already owns the photo. Activate only the touch layer
-+            // on arrival at the menu, without drawing or fading the photo again.
++            // Android draws the fly until the first title frame arrives.
++            // Enable title controls only after submitting the photo.
 +            if (title.menuDue(generation,th)) {
 +                javaTitleLabels(generation,gameTag,isaac_ds::TitleArt::labels(g_movie));
 +                title.menuGeneration=generation;

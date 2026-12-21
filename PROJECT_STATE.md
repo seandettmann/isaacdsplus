@@ -1,5 +1,7 @@
 # Isaac DS+ handoff · December 21, 2026
 
+Intro fly → title welcome. Native transition tests passed. Thor pending.
+
 ## Cocoon and Steam · develop 5d75b18
 
 Run 50871576306 passed host tests, unsigned Android resources, Java and unit tests (placeholder drawables). No APK. Settings → Cocoon Integration exports Steam 113200 tag, player and approved private e8ec8e1 art (33 OLED launcher/icon, G7468 OLED hero, DS+ white, 100%). Assign manually. ZIP checked against CocoonFE 2691e5e Windows routing. Thor resume, hero overlay and Rebirth isolation untested.

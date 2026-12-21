@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 final class ThorPresentationController implements DisplayManager.DisplayListener {
     private static final String TAG = "IsaacFlashThor";
     private final IsaacActivity activity;
+    // Shared across presentation reconnects. Never restart during gameplay gaps.
+    private DsFlyMotion introFly = new DsFlyMotion();
     private final SharedPreferences titlePrefs;
     private final Random titleRandom = new Random();
 
@@ -269,7 +271,24 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                         View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
             }
             image=new ImageView(getContext()) {
+                private final android.graphics.Paint ink =
+                        new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+                private final Runnable tick = () -> {
+                    if (introFly == null || !isShown()) return;
+                    introFly.advance();
+                    invalidate();
+                };
+                @Override protected void onDetachedFromWindow() {
+                    removeCallbacks(tick);
+                    super.onDetachedFromWindow();
+                }
                 @Override protected void onDraw(android.graphics.Canvas canvas) {
+                    if (introFly != null) {
+                        DsSetupFly.drawFly(canvas, ink, introFly, getWidth(), getHeight());
+                        removeCallbacks(tick);
+                        postDelayed(tick, 100);
+                        return;
+                    }
                     super.onDraw(canvas);
                     if(getDrawable()!=null && photo.getVisibility()!=View.VISIBLE) acknowledgeDraw();
                 }
@@ -346,6 +365,10 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                 drawToken = 0;
                 image.setImageDrawable(null);
                 return false;
+            }
+            if (introFly != null) {
+                introFly = null;
+                image.invalidate();
             }
             if (f.token < 0) {
                 showPhoto(f);
