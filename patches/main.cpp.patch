@@ -221,7 +221,19 @@
                  bool lastTick = maxFrames >= 0 && (int)g_player.tick >= maxFrames;
                  snap->quit = g_player.quit || lastTick;
                  snap->pubDelay = nowSec() - target;
-@@ -1705,8 +1798,8 @@
+@@ -1409,6 +1502,11 @@
+         int lsX = 0, lsY = 0, rsX = 0, rsY = 0, mvHeld[4] = {0, 0, 0, 0}, shHeld[4] = {0, 0, 0, 0};
+         bool lsPlay = false;                     // mode the sticks' keys were chosen for
+         std::map<int, int> padBtnHeld;           // controller button -> key sent on press (released with it)
++#ifdef __ANDROID__
++        // SDL face buttons A through Y are contiguous. Track only gameplay fire presses.
++        struct FireOrigin { uint32_t run; int floor, room; };
++        FireOrigin fireOrigin[SDL_CONTROLLER_BUTTON_Y + 1] = {};
++#endif
+         bool navDpad[4] = {false, false, false, false};   // D-pad held in a menu (U D L R)
+         int trigSent[2] = {0, 0}; bool trigOn[2] = {false, false};
+         std::map<int, int> kbSent;               // keyboard scancode -> key sent on press
+@@ -1705,8 +1803,8 @@
                              {SDL_CONTROLLER_BUTTON_A, {40, 32, 32}}, {SDL_CONTROLLER_BUTTON_B, {39, 27, 27}},
                              {SDL_CONTROLLER_BUTTON_X, {37, 37, 37}}, {SDL_CONTROLLER_BUTTON_Y, {38, 38, 38}},
                              {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, {'E', 0, 0}}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, {32, 0, 0}},
@@ -232,7 +244,57 @@
                              {SDL_CONTROLLER_BUTTON_DPAD_UP, {'W', 38, 38}}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, {'S', 40, 40}},
                              {SDL_CONTROLLER_BUTTON_DPAD_LEFT, {'A', 37, 37}}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, {'D', 39, 39}},
                          };
-@@ -1841,6 +1934,9 @@
+@@ -1772,6 +1870,17 @@
+                         else code = it == kMap.end() ? 0 : it->second.menu;
+                         if (!code || padBtnHeld.count(btn)) break;
+                         padBtnHeld[btn] = code;
++#ifdef __ANDROID__
++                        if (btn >= SDL_CONTROLLER_BUTTON_A && btn <= SDL_CONTROLLER_BUTTON_Y) {
++                            fireOrigin[btn].room = -1;
++                            if (cx.play) {
++                                const auto& t = renderCurrent()->thor;
++                                int action = padActionOf(btn);
++                                if (action >= A_SHOOT_UP && action <= A_SHOOT_RIGHT)
++                                    fireOrigin[btn] = {t.run, t.floor, t.roomId};
++                            }
++                        }
++#endif
+                         keySrc(SRC_BUTTONS, code, true, (code == 32 || code == 13 || code == 27) ? code : 0);
+                         break;
+                     }
+@@ -1807,6 +1916,31 @@
+             {   // the game switched between playing and a menu (boss "VS" screen, pause, death...): held sticks and
+                 // D-pad directions change meaning (movement keys <-> the outline in menus)
+                 Ctx cx = ctxNow(); bool play = cx.play && !wiz.isOpen();
++#ifdef __ANDROID__
++                // Reassert a held shot once after a doorway. Process releases first,
++                // never synthesize key-up (charged weapons), and leave other sources alone.
++                if (play && !padBtnHeld.empty()) {
++                    const auto& t = renderCurrent()->thor;
++                    if (t.roomValid && t.roomId >= 0) {
++                        unsigned sent = 0;
++                        for (const auto& entry : padBtnHeld) {
++                            int btn = entry.first, code = entry.second;
++                            if (btn < SDL_CONTROLLER_BUTTON_A || btn > SDL_CONTROLLER_BUTTON_Y) continue;
++                            auto& from = fireOrigin[btn];
++                            if (from.room < 0) continue;
++                            if (from.run != t.run || from.floor != t.floor) { from.room = -1; continue; }
++                            if (from.room == t.roomId) continue;
++                            from.room = t.roomId;
++                            int action = padActionOf(btn);
++                            if (action < A_SHOOT_UP || action > A_SHOOT_RIGHT ||
++                                gameCode(action, cx.frog, cx.lefty) != code) continue;
++                            unsigned bit = 1u << (action - A_SHOOT_UP);
++                            if (!(sent & bit)) pushIn({0, code, 0, true, 0, 0});
++                            sent |= bit;
++                        }
++                    }
++                }
++#endif
+                 if (play != lsPlay) {
+                     updateSticks(play);
+                     static const int kDpadBtn[4] = {SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT};
+@@ -1841,6 +1975,9 @@
              { int rq = g_fullscreenRequest.exchange(-1); if (rq >= 0) setFullscreen(rq == 1); }   // menu option or F key
  #endif
          };
@@ -242,7 +304,7 @@
          while (running) {
              double paceMs = 0;
              if (pace) {   // at most one frame queued (less input-to-image latency); input keeps being read meanwhile
-@@ -1974,6 +2070,84 @@
+@@ -1974,6 +2111,84 @@
              if (alpha > 1.35) alpha = 1.35;
              int dw, dh; renderSizeFor(win, cfg.renderHeight, dw, dh);
              double r0 = nowSec();
@@ -327,7 +389,7 @@
              renderFrame(dw, dh, alpha);
              if (touchUI && !wiz.isOpen()) {
                  TouchStick ts[2]; if (touch.sticks(ts)) renderTouchSticks(ts, 2);
-@@ -1993,6 +2167,11 @@
+@@ -1993,6 +2208,11 @@
                  renderHint("LOADING " + std::to_string((int)(100 * (preloadTotal - left) / preloadTotal)) + "%");
              }
              if (perfOn) renderOverlay(perfLines);
@@ -339,7 +401,7 @@
              renderEndFrame();
              if (!injectShot.empty()) { renderScreenshot(injectShot.c_str()); injectShot.clear(); }
              double r1 = nowSec();
-@@ -2010,6 +2189,15 @@
+@@ -2010,6 +2230,15 @@
              double r2 = nowSec();
              double frameInterval = r2 - lastSwap; lastSwap = r2; renderedFrames++;
  #ifdef __ANDROID__
