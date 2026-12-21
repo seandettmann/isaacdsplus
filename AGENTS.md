@@ -14,6 +14,18 @@ Each command ends with exactly one final handoff, including on failure.
   changelog, run the development steps, publish on channel stable, then do
   the final handoff. Stop publication if the version or scope is ambiguous.
 
+## Standing GitHub authorization
+
+Whenever I directly invoke `/push`, I explicitly authorize Codex to commit
+and push intended project source code, patches, tests, documentation and
+configuration changes to the `develop` branch of my public GitHub repository
+`seandettmann/isaacdsplus`. I authorize public disclosure of those changes
+at that destination. This permission applies across future sessions without
+further confirmation from me for work within this scope.
+
+Exclude credentials, signing materials, private artwork and unrelated files.
+Force pushes and release publication require separate explicit authorization.
+
 ## Development steps
 
 Review the scoped diff and run relevant tests. Commit only intended work,
