@@ -1,0 +1,59 @@
+--- a/rt/raster.cpp
++++ b/rt/raster.cpp
+@@ -280,7 +280,8 @@
+
+ static float glyphAdvance(const FontDef* f, int idx, float size) { return (idx >= 0 && idx < (int)f->advances.size()) ? f->advances[idx] * size : size * 0.5f; }
+
+-void paintEditText(plutovg_canvas_t* cv, const EditTextDef* d, const std::string& txt, uint32_t argb, const Mat& m, const CX* cx) {
++template<class Visit>
++static void editLines(const EditTextDef* d, const std::string& txt, Visit visit) {
+     CharDef* cd = g_movie.get(d->fontId);
+     if (!cd || cd->type != CH_FONT) return;
+     const FontDef* f = (FontDef*)cd;
+@@ -302,21 +303,43 @@
+         }
+     }
+     if (!d->multiline && lines.size() > 1) { std::string all; for (auto& l : lines) all += l; lines.assign(1, all); }
+-    plutovg_color_t col = colorOf(argb, cx);
+     float y = (float)d->bounds.y0 + 2 + ascent;
+     for (auto& line : lines) {
+         float lw = measure(line);
+         float x = (float)d->bounds.x0 + 2 + d->leftMargin + d->indent;
+         if (d->align == 1) x = (float)d->bounds.x1 - 2 - d->rightMargin - lw;
+         else if (d->align == 2) x = ((float)d->bounds.x0 + (float)d->bounds.x1) / 2 - lw / 2 + (d->leftMargin - d->rightMargin) / 2;
++        visit(f,line,x,y,lw,size);
++        y += lineH;
++    }
++}
++
++#ifdef __ANDROID__
++RectF bannerTextBounds(const EditTextDef* d, const std::string& txt) {
++    RectF result;
++    editLines(d,txt,[&](const FontDef*,const std::string&,float x,float y,float w,float size) {
++        if (w<=0) return;
++        if (!result.valid()) result={x,y-size,x+w,y};
++        else {
++            result.x0=std::min(result.x0,double(x));
++            result.x1=std::max(result.x1,double(x+w));
++            result.y1=y;
++        }
++    });
++    return result;
++}
++#endif
++
++void paintEditText(plutovg_canvas_t* cv, const EditTextDef* d, const std::string& txt, uint32_t argb, const Mat& m, const CX* cx) {
++    plutovg_color_t col = colorOf(argb, cx);
++    editLines(d,txt,[&](const FontDef* f,const std::string& line,float x,float y,float,float size) {
+         std::vector<std::pair<int, std::pair<float, float>>> gl;
+         for (unsigned char c : line) {
+             auto it = f->codeToIdx.find(c); int idx = it == f->codeToIdx.end() ? -1 : it->second;
+             gl.push_back({idx, {x, y}}); x += glyphAdvance(f, idx, size);
+         }
+         paintGlyphs(cv, f, gl, size, m, col);
+-        y += lineH;
+-    }
++    });
+ }
+
+ // ============================================================ local bounds of the rasterizable "content"

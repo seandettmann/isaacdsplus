@@ -98,10 +98,38 @@ int main(){
         assert(mapReady(s,true)==(s!=MapState::Unavailable));
     }
     Bounds room{0,77.5,640,480};
-    auto boss=fitOverlay({120,430,520,459},room); assert(boss && boss->x==0 && boss->y==0);
-    auto banner=fitOverlay({100,20,540,65},room); assert(banner&&banner->x==0&&banner->y==57.5);
-    // A pause backdrop spans the old HUD strip. It must not cancel the
-    // independent boss or pickup offsets when they share a frame.
+    for (int slot : {0,1,3}) {
+        for (Bounds box : {Bounds{120,14,520,43},Bounds{80,430,1160,490}}) {
+            ContextOverlays out{};
+            std::array<Bounds,4> boxes{};
+            boxes[slot]=box;
+            placeOverlays(out,boxes,room);
+            auto o=out[slot];
+            assert(std::abs(o.scale*box.y0+o.dy-101.65)<1e-8);
+            assert(std::abs(o.scale*(box.x0+box.x1)/2+o.dx-320)<1e-8);
+            assert(o.scale*(box.x1-box.x0)<=512.00001);
+            assert(o.scale==(box.x1==520 ? 1.0 : 512.0/1080));
+        }
+    }
+    for (int slot : {1,3}) for (double width : {36.,220.,464.,720.}) {
+        ContextOverlays banners{};
+        std::array<Bounds,4> boxes{};
+        boxes[slot]={-200,380,900,430};
+        boxes[0]={120,14,520,43};
+        auto& banner=banners[slot];
+        fitBanner(banner,boxes[slot],{30,0,30+width,20},42,{-200,380,900,430},640);
+        placeOverlays(banners,boxes,room);
+        double drawn=1100*banner.art.stretch*banner.scale;
+        assert(std::abs(drawn-std::min(width+48,512.))<1e-8);
+        assert(std::abs(drawn-width*banner.scale-48)<1e-8);
+        assert(std::abs((30+width/2)*banner.scale+banner.dx-320)<1e-8);
+        assert(width>464 || banner.scale==1);
+        assert(banners[0].scale==1 && !banners[0].art.uid);
+    }
+    ContextOverlays out{};
+    placeOverlays(out,{{{120,14,520,43},{100,420,540,465},{0,0,640,480},{}}},room);
+    assert(out[0].dy+14>out[1].dy+465);
+    assert(out[2].scale==1 && out[2].dy==0);
     auto pause=fitOverlay({0,0,640,480},room);
     assert(pause && pause->x==0 && pause->y==0);
     auto wide=fitOverlay({-12,10,652,63},room);

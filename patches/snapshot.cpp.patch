@@ -10,7 +10,7 @@
  #include <unordered_set>
  #include <algorithm>
  #include <cstring>
-@@ -161,6 +165,183 @@
+@@ -161,6 +165,228 @@
      static size_t lastN = 256; s->nodes.reserve(lastN + lastN / 4);
      if (vm.root) addNode(*s, vm.root, -1);
      lastN = s->nodes.size();
@@ -147,6 +147,7 @@
 +            if (first) strip.inventory(first->uid,bounds(first),false,second!=nullptr,false);
 +            if (second) strip.inventory(second->uid,bounds(second),false,first!=nullptr,first!=nullptr);
 +            if (auto* pocket=item("extra")) strip.inventory(pocket->uid,bounds(pocket),true,false,false);
++            std::array<isaac_ds::Bounds,4> boxes{};
 +            DisplayObject* context[] = {display(prop(hv,"bar")),display(prop(hv,"st1")),
 +                display(prop(hv,"paus")),display(prop(root,"st2"))};
 +            for (size_t i=0;i<4;++i) {
@@ -156,10 +157,54 @@
 +                auto& o=s->thor.contextual[i]; o.uid=d->uid;
 +                if (!s->thor.roomValid || !shown(d) || masked(d)) continue;
 +                RectF b=stageBounds(d);
-+                const auto& room=s->thor.room;
-+                auto offset=isaac_ds::fitOverlay({b.x0,b.y0,b.x1,b.y1},{room[0],room[1],room[2],room[3]});
-+                if (offset) { o.dx=offset->x; o.dy=offset->y; }
++                boxes[i]={b.x0,b.y0,b.x1,b.y1};
++                if (i!=1 && i!=3) continue;
++                // Resolve visible text and the widest independent backdrop leaf.
++                // Keep stock layout for masked or unmeasurable content.
++                RectF label, art;
++                uint32_t artUid=0;
++                auto collect = [&](auto&& self,DisplayObject* child)->bool {
++                    if (!shown(child)) return true;
++                    if (child->clipDepth) return false;
++                    if (child->kind==OK_CLIP) {
++                        for (auto* k:static_cast<MovieClip*>(child)->kids)
++                            if (!self(self,k)) return false;
++                        return true;
++                    }
++                    RectF r;
++                    if (child->kind==OK_EDITTEXT) {
++                        auto* e=static_cast<EditTextObj*>(child);
++                        if (e->text.empty()) return true;
++                        if (!e->def) return false;
++                        r=bannerTextBounds(e->def,e->text);
++                        Mat w=worldMatrix(child);
++                        if (!r.valid() || std::fabs(w.c)>1e-6 || w.a<=0) return false;
++                        r.x0=w.a*r.x0+w.tx;
++                        r.x1=w.a*r.x1+w.tx;
++                    } else if (child->kind==OK_TEXT) {
++                        r=stageBounds(child);
++                    } else {
++                        r=stageBounds(child);
++                        if ((child->kind==OK_SHAPE || child->kind==OK_BITMAP || child->kind==OK_MORPH)
++                                && r.valid() && r.x1-r.x0>art.x1-art.x0) {
++                            art=r;
++                            artUid=child->uid;
++                        }
++                        return true;
++                    }
++                    if (!label.valid()) label=r;
++                    else {
++                        label.x0=std::min(label.x0,r.x0);
++                        label.x1=std::max(label.x1,r.x1);
++                    }
++                    return true;
++                };
++                if (collect(collect,d) && label.valid() && art.valid())
++                    isaac_ds::fitBanner(o,boxes[i],{label.x0,0,label.x1,1},artUid,
++                        {art.x0,art.y0,art.x1,art.y1},s->thor.room[2]-s->thor.room[0]);
 +            }
++            const auto& room=s->thor.room;
++            isaac_ds::placeOverlays(s->thor.contextual,boxes,{room[0],room[1],room[2],room[3]});
 +            s->thor.run = modsRunSerial();
 +        }
 +        const Value lev = prop(root, "lev");

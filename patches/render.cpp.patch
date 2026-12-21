@@ -24,7 +24,7 @@
  
  static void growR(RectF& r, bool& any, const Mat& m, double x0, double y0, double x1, double y1) {
      double xs[4] = {x0, x1, x0, x1}, ys[4] = {y0, y0, y1, y1};
-@@ -837,11 +847,41 @@
+@@ -837,11 +847,58 @@
  }
  static void compileNode(uint32_t i, const Mat& parent, const CX& pcx, bool maskPass) {
      const SnapNode& n = g_curSnap->nodes[i];
@@ -59,14 +59,31 @@
 +        m=parent*Mat{cell->scale,0,0,cell->scale,cell->x,cell->y};
 +    }
 +    if (g_thorPass==isaac_ds::Pass::Primary && thor.roomValid && contextual && !maskPass) {
++        const double scale=contextual->scale;
++        m.a*=scale; m.b*=scale; m.c*=scale; m.d*=scale;
++        m.tx=g_stageToWindow.tx+scale*(m.tx-g_stageToWindow.tx);
++        m.ty=g_stageToWindow.ty+scale*(m.ty-g_stageToWindow.ty);
 +        m.tx+=g_stageToWindow.a*contextual->dx+g_stageToWindow.c*contextual->dy;
 +        m.ty+=g_stageToWindow.b*contextual->dx+g_stageToWindow.d*contextual->dy;
++    } else if (g_thorPass==isaac_ds::Pass::Primary && !maskPass && n.uid) {
++        for (int slot : {1,3}) {
++            const auto& o=thor.contextual[slot];
++            if (n.uid!=o.art.uid) continue;
++            // Parent has already applied the overlay transform. Move the
++            // background center to the room center without scaling text.
++            const double from=g_stageToWindow.tx+g_stageToWindow.a*(o.scale*o.art.center+o.dx);
++            const double to=g_stageToWindow.tx+g_stageToWindow.a*(thor.room[0]+thor.room[2])*0.5;
++            m.tx=to+(m.tx-from)*o.art.stretch;
++            m.a*=o.art.stretch;
++            m.c*=o.art.stretch;
++            break;
++        }
 +    }
 +#endif
      // scaled to nothing (_xscale or _yscale 0): Flash draws nothing; its hairlines were drawn as a 1 px line here
      // (Wrath of the Lamb / Eternal's HUD keeps two empty bars, "black" and "black2", at _xscale 0 - issue #47)
      if (!maskPass && std::fabs(m.a * m.d - m.b * m.c) < 1e-12) return;
-@@ -1709,6 +1749,16 @@
+@@ -1709,6 +1766,16 @@
  static void updateView() {
      double tgt[4] = {0, 0, (double)g_stageW, (double)g_stageH}; bool clip = true;
      static const char* env = getenv("ISAAC_VIEW");   // (testing) "x0 y0 x1 y1 clip"
@@ -83,7 +100,7 @@
      if (env) { int c = 1; sscanf(env, "%lf %lf %lf %lf %d", &tgt[0], &tgt[1], &tgt[2], &tgt[3], &c); clip = c != 0; }
      else if (g_curSnap && g_curSnap->viewSet && g_curSnap->view[2] > g_curSnap->view[0] && g_curSnap->view[3] > g_curSnap->view[1]) {
          for (int i = 0; i < 4; i++) tgt[i] = g_curSnap->view[i];
-@@ -1795,7 +1845,13 @@
+@@ -1795,7 +1862,13 @@
      g_stencilLevel = 0; g_off = Mat();
      g_cmds.clear();
      Uint64 t0 = SDL_GetPerformanceCounter();
@@ -97,7 +114,7 @@
      g_rstats.compileMs += msSince(t0); t0 = SDL_GetPerformanceCounter();
      g_rstats.nodes = (int)g_curSnap->nodes.size(); g_rstats.cmds = (int)g_cmds.size();
      prerasterize();
-@@ -1811,6 +1867,110 @@
+@@ -1811,6 +1884,110 @@
      if (qlog) { static double tot = 0; static int n = 0; tot += g_fillPx; g_fillPx = 0; if (++n % 100 == 0) logf("[fill] %.1f window-areas per frame\n", tot / n / ((double)g_winW * g_winH)); }
  }
  

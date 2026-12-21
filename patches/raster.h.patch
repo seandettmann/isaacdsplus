@@ -1,0 +1,12 @@
+--- a/rt/raster.h
++++ b/rt/raster.h
+@@ -5,6 +5,9 @@
+ #include <functional>
+ typedef struct plutovg_canvas plutovg_canvas_t;
+ namespace fl {
++#ifdef __ANDROID__
++RectF bannerTextBounds(const EditTextDef* d, const std::string& txt);
++#endif
+ // rasterizable content independent of the live object (the renderer works with snapshots)
+ struct RasterSrc { int kind = 0; const CharDef* def = nullptr; uint16_t ratio = 0; const std::string* text = nullptr; uint32_t argb = 0; };
+ RasterSrc rasterSrcOf(DisplayObject* d);

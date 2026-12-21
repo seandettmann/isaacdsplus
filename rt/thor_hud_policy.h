@@ -16,7 +16,15 @@ constexpr bool mapReady(MapState state, bool drawn) {
 }
 constexpr bool mapEligible(MapState state) { return state!=MapState::Unavailable; }
 constexpr bool isHudContext(std::string_view name) { return name=="bar" || name=="st1" || name=="paus"; }
-struct Overlay { uint32_t uid=0; double dx=0, dy=0; };
+struct BannerArt {
+    uint32_t uid=0;
+    double center=0, stretch=1;
+};
+struct Overlay {
+    uint32_t uid=0;
+    double dx=0, dy=0, scale=1;
+    BannerArt art{};
+};
 using ContextOverlays=std::array<Overlay,4>; // boss, HUD announcement, pause/death, root announcement
 inline const Overlay* contextFor(const ContextOverlays& overlays,uint32_t uid) {
     if(uid) for(const auto& o:overlays) if(o.uid==uid) return &o;
@@ -104,13 +112,45 @@ struct Offset { double x,y; };
 inline bool valid(Bounds b) {
     return std::isfinite(b.x0)&&std::isfinite(b.y0)&&std::isfinite(b.x1)&&std::isfinite(b.y1)&&b.x1>b.x0&&b.y1>b.y0;
 }
-// Preserve the stock position when it fits inside the cropped room. Move only
-// as far as required on each axis. A stage-wide banner can still move down,
-// while a full-stage pause backdrop retains its original transform.
+// Keep the pause/death backdrop at stock size and move only when necessary.
 inline std::optional<Offset> fitOverlay(Bounds b,Bounds room) {
     if(!valid(b)||!valid(room)) return std::nullopt;
     double loX=room.x0-b.x0,hiX=room.x1-b.x1,loY=room.y0-b.y0,hiY=room.y1-b.y1;
     return Offset{loX<=hiX ? std::clamp(0.0,loX,hiX) : 0.,
                   loY<=hiY ? std::clamp(0.0,loY,hiY) : 0.};
+}
+
+// Center the label independently of the original Flash field. Only stretch
+// separate background art. Reserve the same margins even at the width cap.
+inline void fitBanner(Overlay& o, Bounds& box, Bounds label, uint32_t uid, Bounds art, double roomWidth) {
+    if (!valid(box) || !valid(label) || !valid(art) || !uid || !(roomWidth>0)) return;
+    const double textWidth=label.x1-label.x0, padding=roomWidth*24/640;
+    const double scale=std::min(1.,(roomWidth*0.8-2*padding)/textWidth);
+    const double width=textWidth+2*padding/scale;
+    const double center=(label.x0+label.x1)*0.5;
+    box.x0=center-width*0.5;
+    box.x1=center+width*0.5;
+    o.art={uid,(art.x0+art.x1)*0.5,width/(art.x1-art.x0)};
+}
+
+// In stage coordinates, destination = scale * source + (dx,dy).
+inline void placeOverlays(ContextOverlays& overlays, const std::array<Bounds,4>& boxes, Bounds room) {
+    if (!valid(room)) return;
+    if (auto offset=fitOverlay(boxes[2],room)) {
+        overlays[2].dx=offset->x;
+        overlays[2].dy=offset->y;
+    }
+    const double width=room.x1-room.x0, height=room.y1-room.y0;
+    double top=room.y0+height*0.06;
+    // HUD and root announcements take priority over the persistent boss bar.
+    for (int i : {1,3,0}) {
+        const auto b=boxes[i];
+        if (!valid(b)) continue;
+        auto& o=overlays[i];
+        o.scale=std::min({1.0,width*0.80/(b.x1-b.x0),height*0.25/(b.y1-b.y0)});
+        o.dx=room.x0+width*0.5-o.scale*(b.x0+b.x1)*0.5;
+        o.dy=top-o.scale*b.y0;
+        top+=o.scale*(b.y1-b.y0)+height*0.015;
+    }
 }
 }
