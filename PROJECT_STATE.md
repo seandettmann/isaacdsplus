@@ -2,6 +2,8 @@
 
 ## Where to resume
 
+`616d48f` replaces the gear with the approved OPTIONS note and routes controller input through Settings. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50712224472) and 14 local axis checks passed. Android compilation and Thor testing remain open. Next, test touch, stick, D-pad, A/B, both submenus and BACK returning control to the top screen.
+
 Use `seandettmann/isaacdsplus` on `develop`. The legacy private repo was deleted. See AGENTS.md for /push, /prerelease and /release.
 
 [Stable v0.0.16](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16) shipped from `d7f1abf`, code 218. [Run 5](https://github.com/seandettmann/isaacdsplus/actions/runs/50698024255) passed host checks, Android unit tests, ARM64 packaging, alignment and signer verification. The anonymous download matched SHA-256 `58360044f173e47b4229a0998bdda096883f05ab61002754acdb42986f0945e3`. Thor testing remains open.
@@ -33,5 +35,3 @@ bash .work/build/tests/run_ds_tests.sh
 Never commit assembled sources. Keep package, signer, offset 21 and private art pin. Push runs host checks only, excluding documentation. Dispatch android.yml on main for verify (no upload), test or stable. Host checks and signing run concurrently. Both gate publication. Gradle and compiler outputs use encrypted caching. Token rotation causes a cold build.
 
 Pipeline active on main at acfc9a6. Signed verification runs [6](https://github.com/seandettmann/isaacdsplus/actions/runs/50703451126) and [7](https://github.com/seandettmann/isaacdsplus/actions/runs/50703481493) passed host, Android unit, ARM64 packaging, alignment and signer checks. APK jobs took 5m03s cold and 1m24s warm on identical source, excluding queue time. Warm reuse covered 18 Gradle tasks and 417/417 cacheable native calls (delta). Neither run uploaded or published an APK. Both consumed workflow numbers.
-
-On develop, a8c6a40 makes the handoff the final separate documentation commit for all three commands, including failures. Documentation-only changes skipped CI. Thor playtesting remains open.
