@@ -2,11 +2,11 @@
 
 ## Cocoon and Steam · develop 5d75b18
 
-GitHub 50871576306 passed host checks, Android release resources, Java compile and unit tests with placeholder drawables. No APK or publication. Private art e8ec8e1 retains both originals. Local export verified all six files. Settings → Cocoon Integration exports Steam 113200 tag, custom player and approved 100% artwork (33 OLED launcher/icon, G7468 OLED hero, white DS+ logo). Assign images manually.
+Run 50871576306 passed host tests, unsigned Android resources, Java and unit tests (placeholder drawables). No APK. Settings → Cocoon Integration exports Steam 113200 tag, player and approved private e8ec8e1 art (33 OLED launcher/icon, G7468 OLED hero, DS+ white, 100%). Assign manually. ZIP checked against CocoonFE 2691e5e Windows routing. Thor resume, hero overlay and Rebirth isolation untested.
 
-Save Management → Achievements → Check Steam compares saves including imports. Reveal shows schema details. Checksummed review queue excludes baseline history. All 278 slots match upstream helper inputs. Submission transport disabled with empty allowlist.
+Save Management → Achievements → Check Steam. Review excludes baseline history. All 99 IDs match archived Steam datasets (Nemirtingas 1e421eb, GaBoron a7bb209). Token-based simulations passed 27,522 slot checks. Public listings conflict. Eternal chapter 11 base slots 91,92,96,93,97,94,95 differ from several Steam titles. Never infer translation from names.
 
-Next verify FlashAchievements.exe translation and Steam schema before authorizing any writes. Live Steam, Thor launch/resume, artwork and Cocoon achievement overlay untested. Preserve Rebirth routing.
+Next verify FlashAchievements.exe and live stat bits. Writer disabled, allowlist empty.
 
 ## Setup artwork selection
 
