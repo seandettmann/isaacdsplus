@@ -1,13 +1,12 @@
 name: Signed Android release
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       channel:
-        description: Publish a signed release
+        description: Verify only or publish a signed release
         type: choice
-        options: [test, stable]
+        options: [verify, test, stable]
+        default: verify
         required: true
 permissions:
   contents: read
@@ -19,7 +18,10 @@ jobs:
     if: github.repository == 'seandettmann/isaacdsplus' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/checks.yml
   apk:
-    needs: checks
+    if: github.repository == 'seandettmann/isaacdsplus' && github.ref == 'refs/heads/main'
+    env:
+      CCACHE_COMPILERCHECK: content
+      CCACHE_MAXSIZE: 512M
     runs-on: ubuntu-24.04
     environment: android-release
     timeout-minutes: 90
@@ -40,9 +42,54 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Check pinned Android tools
+        id: sdk
+        run: |
+          echo "root=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+          if [[ ! -x "$ANDROID_HOME/ndk/27.2.12479018/ndk-build" ]]; then echo 'ndk=true' >> "$GITHUB_OUTPUT"; fi
+          if [[ ! -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]]; then echo 'cmake=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Reuse missing Android tools
+        if: steps.sdk.outputs.ndk || steps.sdk.outputs.cmake
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306
+        with:
+          path: |
+            ${{ steps.sdk.outputs.ndk && format('{0}/ndk/27.2.12479018', steps.sdk.outputs.root) || '' }}
+            ${{ steps.sdk.outputs.cmake && format('{0}/cmake/3.22.1', steps.sdk.outputs.root) || '' }}
+          key: sdk-ubuntu24-r27c-3.22.1-ndk${{ steps.sdk.outputs.ndk }}-cmake${{ steps.sdk.outputs.cmake }}
+      - name: Restore public Gradle dependencies and distribution
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches/modules-2
+          key: gradle-v1-ubuntu24-jdk17-${{ hashFiles('DS_UPSTREAM.json', 'patches/*gradle*', 'android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+          restore-keys: gradle-v1-ubuntu24-jdk17-
+      - name: Restore encrypted compiler and task caches
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306
+        with:
+          path: ${{ runner.temp }}/ds-cache.bin
+          key: android-v1-ubuntu24-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: android-v1-ubuntu24-arm64-
+      - name: Unlock optional caches
+        continue-on-error: true
+        env:
+          DS_ART_TOKEN: ${{ secrets.DS_ART_TOKEN }}
+        run: python3 tools/android_cache.py restore
+      - name: Enable native compiler cache
+        run: |
+          if ! command -v ccache && ! sudo apt-get install -y --no-install-recommends ccache; then
+            sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ccache || true
+          fi
+          if ! command -v ccache; then
+            echo "::warning::ccache unavailable, compiling normally"
+            exit 0
+          fi
+          echo "CCACHE_DIR=$HOME/.cache/ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
       - name: Prepare verified inputs
         env:
-          CHANNEL: ${{ inputs.channel || 'test' }}
+          CHANNEL: ${{ inputs.channel == 'stable' && 'stable' || 'test' }}
         run: |
           set -euo pipefail
           python3 tools/assemble.py "$RUNNER_TEMP/build" --art .work/art
@@ -67,7 +114,7 @@ jobs:
           unset KEYSTORE_B64
           test -s "$ISAAC_KEYSTORE"
           cd "$RUNNER_TEMP/build/android"
-          bash gradlew testReleaseUnitTest assembleRelease --no-daemon
+          bash gradlew testReleaseUnitTest assembleRelease --no-daemon --build-cache --console=plain
           cp app/build/outputs/apk/release/*.apk "$GITHUB_WORKSPACE/out/$DS_ASSET"
           cd ..
           apk="$GITHUB_WORKSPACE/out/$DS_ASSET"
@@ -77,14 +124,23 @@ jobs:
           "$bt/zipalign" -c 4 "$apk"
           "$bt/aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
           python3 tools/ds_apk_check.py "$apk" --lock "$DS_BUILD_METADATA" --badging "$RUNNER_TEMP/badging"
+      - name: Report native cache hits
+        run: if command -v ccache; then ccache --show-stats; fi
+      - name: Seal compiler and task caches
+        continue-on-error: true
+        env:
+          DS_ART_TOKEN: ${{ secrets.DS_ART_TOKEN }}
+        run: python3 tools/android_cache.py save
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: inputs.channel != 'verify'
         with:
           name: verified-release
           path: out/
           if-no-files-found: error
           retention-days: 7
   publish:
-    needs: apk
+    needs: [checks, apk]
+    if: inputs.channel == 'test' || inputs.channel == 'stable'
     permissions:
       contents: write
     runs-on: ubuntu-24.04

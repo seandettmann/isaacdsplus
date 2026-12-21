@@ -1,14 +1,19 @@
 name: DS+ checks
 on:
   push:
-    branches: [develop]
+    branches: [develop, main]
+    paths-ignore: ['**/*.md', '.agents/**']
   pull_request:
     branches: [main, develop]
+    paths-ignore: ['**/*.md', '.agents/**']
   workflow_call:
 permissions:
   contents: read
 jobs:
   host:
+    concurrency:
+      group: host-${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

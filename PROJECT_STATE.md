@@ -2,7 +2,7 @@
 
 ## Where to resume
 
-Use `seandettmann/isaacdsplus` on `develop`. The legacy private checkout lacks test.25 changes and reuses version code 217. Never distribute its APK or push its history here.
+Use `seandettmann/isaacdsplus` on `develop`. The legacy private repo was deleted. See AGENTS.md for /push, /prerelease and /release.
 
 [Stable v0.0.16](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16) shipped from `d7f1abf`, code 218. [Run 5](https://github.com/seandettmann/isaacdsplus/actions/runs/50698024255) passed host checks, Android unit tests, ARM64 packaging, alignment and signer verification. The anonymous download matched SHA-256 `58360044f173e47b4229a0998bdda096883f05ab61002754acdb42986f0945e3`. Thor testing remains open.
 
@@ -30,4 +30,6 @@ python3 tools/assemble.py .work/build
 bash .work/build/tests/run_ds_tests.sh
 ```
 
-Never commit assembled sources. Keep package, signer, offset 21 and private art pin. No new artwork was required. Main pushes normally publish prereleases. For authorized stable releases, finalize the version and changelog, verify develop checks, promote with `[skip ci]` and manually dispatch stable on main.
+Never commit assembled sources. Keep package, signer, offset 21 and private art pin. Push runs host checks only, excluding documentation. Dispatch android.yml on main for verify (no upload), test or stable. Host checks and signing run concurrently. Both gate publication. Gradle and compiler outputs use encrypted caching. Token rotation causes a cold build.
+
+Pipeline validation pending on GitHub. Compare two verify runs against the previous 6m34s baseline, checking ccache hits, Gradle reuse and SDK restore time. No speedup measured yet.
