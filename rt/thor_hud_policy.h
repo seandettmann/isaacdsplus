@@ -62,23 +62,42 @@ struct HeartGrid {
     }
 };
 
-// Fit the original strip without its empty map column. Keep a stable minimum
-// span so pickup digits, heart flashes and item animation don't move the row.
+// Lower pass only. Coordinates are in the native 640-wide Flash stage.
+// Use a fixed strip so item changes never alter the viewport below it.
 struct LowerHud {
-    double left=244, right=580, bottom=78;
-    void include(Bounds b) {
-        if (!(b.x0<b.x1 && b.y0<b.y1 && b.y1>0 && b.y0<120)) return;
-        // The stage-wide backdrop fills the crop, but must not dictate the zoom.
-        if (b.x0<=8 && b.x1>=632) return;
-        left=std::min(left,std::max(0.,b.x0));
-        right=std::max(right,std::min(640.,b.x1));
-        bottom=std::max(bottom,std::min(120.,b.y1));
-    }
+    static constexpr double height=77.5;
     struct Fit { double scale, x; int height; };
-    Fit fit(int w,int h) const {
-        // Leave space for map margins even on a short external display.
-        double scale=std::min({1.8*w/640.,w/(right-left+16.),(h-96.)/bottom});
-        return {scale,(w-(left+right)*scale)*.5,int(std::ceil(bottom*scale))};
+    static Fit fit(int w,int) {
+        return {w/640.,0,int(std::ceil(height*w/640.))};
+    }
+    struct Placement { uint32_t uid; double scale,x,y; };
+    std::array<Placement,32> entries{};
+    size_t count=0;
+    uint32_t cacher=0;
+    const Placement* find(uint32_t uid) const {
+        for (size_t i=0;i<count;++i) if (entries[i].uid==uid) return &entries[i];
+        return nullptr;
+    }
+    void place(uint32_t uid,double scale,double x=0,double y=0) {
+        if (count<entries.size()) entries[count++]={uid,scale,x,y};
+    }
+    // Recenter the original parent-space bounds, retaining reflection, rotation
+    // and aspect ratio. Blank timeline frames have no drawable bounds.
+    void center(uint32_t uid,Bounds b,double x,double y,double w,double h) {
+        if (!(b.x1>b.x0 && b.y1>b.y0)) return;
+        double k=std::min(w/(b.x1-b.x0),h/(b.y1-b.y0));
+        if (std::isfinite(k) && k>0)
+            place(uid,k,x-k*(b.x0+b.x1)/2,y-k*(b.y0+b.y1)/2);
+    }
+    void pickup(uint32_t uid,Bounds b,int column,bool digits) {
+        double x=165+50*column;
+        if (digits) center(uid,b,x,58,40,34);
+        else center(uid,b,x,23,32,32);
+    }
+    void inventory(uint32_t uid,Bounds b,bool pocket,bool paired,bool secondary) {
+        double x=pocket?578:492;
+        if (secondary) center(uid,b,x+22,pocket?51:26,33,33);
+        else center(uid,b,x-(paired?8:0),39,59,57);
     }
 };
 struct Offset { double x,y; };

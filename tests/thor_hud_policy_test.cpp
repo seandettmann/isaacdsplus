@@ -37,19 +37,51 @@ static void testHearts(){
 }
 int main(){
     testHearts();
-    LowerHud strip;
-    strip.include({0,0,640,77.5});
-    auto thor=strip.fit(640,557);
-    assert(thor.scale==1.8 && thor.height==141);
-    assert(std::abs(412*thor.scale+thor.x-320)<1e-6);
-    strip.include({565,29,636,71}); // extra hearts
-    strip.include({203,74,261,119}); // pocket
-    for(int w : {320,640,960}) for(int h : {240,480,557,558,960}){
-        auto fit=strip.fit(w,h);
-        assert(203*fit.scale+fit.x>=0 && 636*fit.scale+fit.x<=w);
-        assert(fit.height>=119*fit.scale && fit.height<=h-96);
+    for (int w : {320,640,960}) for (int h : {240,480,557,558,960}) {
+        auto fit=LowerHud::fit(w,h);
+        assert(fit.x==0 && fit.scale*640==w);
+        assert(fit.height==std::ceil(77.5*fit.scale) && fit.height<=h-96);
     }
-    std::cout<<"PASS: lower HUD fit, extra hearts and pocket across 15 viewports\n";
+    auto placed=[](const LowerHud& strip,uint32_t uid,Bounds b) {
+        auto* p=strip.find(uid);
+        assert(p && p->scale>0);
+        Bounds r{b.x0*p->scale+p->x,b.y0*p->scale+p->y,
+                 b.x1*p->scale+p->x,b.y1*p->scale+p->y};
+        assert(r.x0>=0 && r.x1<=640 && r.y0>=0 && r.y1<=LowerHud::height);
+        return r;
+    };
+    // Native coin, bomb, key and edit field bounds in their parent spaces.
+    Bounds icons[]={{-14.1,-27.6,3.9,-10.5},{-14.8,-9.05,3.75,9.94},{252,50,267,69}};
+    for (int trinkets=0;trinkets<=2;++trinkets) for (int pockets=0;pockets<=2;++pockets) {
+        LowerHud strip;
+        for (int col=0;col<3;++col) {
+            Bounds digits{279.45,11.2+col*19.65,305.25,35.3+col*19.65};
+            strip.pickup(1+col,icons[col],col,false);
+            strip.pickup(4+col,digits,col,true);
+            auto icon=placed(strip,1+col,icons[col]), label=placed(strip,4+col,digits);
+            assert(icon.y1<label.y0 && icon.x0>140 && label.x1<305);
+            assert(std::abs(icon.x0+icon.x1-label.x0-label.x1)<1e-6);
+        }
+        for (int pocket=0;pocket<2;++pocket) {
+            int count=pocket?pockets:trinkets;
+            unsigned id=pocket?10:8;
+            Bounds art{11,77,46,112};
+            for (int i=0;i<count;++i) strip.inventory(id+i,art,pocket,count==2,i==1);
+            assert(bool(strip.find(id))==(count>0) && bool(strip.find(id+1))==(count==2));
+            if (!count) continue;
+            auto main=placed(strip,id,art);
+            assert(main.x0>(pocket?535:450) && main.x1<(pocket?638:535));
+            if (count==2) {
+                auto other=placed(strip,id+1,art);
+                assert(other.x0<main.x1 && other.x1>main.x1);
+                assert(other.y0<main.y1 && other.y1>main.y0);
+                assert(other.x1<(pocket?638:535));
+            }
+        }
+        strip.inventory(12,{},false,false,false);
+        assert(!strip.find(12));
+    }
+    std::cout<<"PASS: fixed HUD across 15 viewports, pickup alignment and 9 inventory layouts\n";
     ContextOverlays c{}; c[0].uid=1; c[1].uid=4;
     assert(contextFor(c,1)==&c[0] && contextFor(c,4)==&c[1]);
     assert(!contextFor(c,0) && !contextFor(c,99));

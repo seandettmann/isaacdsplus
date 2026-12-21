@@ -10,7 +10,7 @@
  #include <unordered_set>
  #include <algorithm>
  #include <cstring>
-@@ -161,6 +165,133 @@
+@@ -161,6 +165,183 @@
      static size_t lastN = 256; s->nodes.reserve(lastN + lastN / 4);
      if (vm.root) addNode(*s, vm.root, -1);
      lastN = s->nodes.size();
@@ -97,6 +97,56 @@
 +                }
 +                s->thor.hearts=grid;
 +            }
++            auto& strip=s->thor.strip;
++            auto bounds=[](DisplayObject* d) {
++                auto b=localBounds(d);
++                return isaac_ds::Bounds{b.x0,b.y0,b.x1,b.y1};
++            };
++            // Flash groups the coin and bomb with three multiplication signs.
++            // Their children use cacher-local coordinates. Cancel its translation
++            // so their centers line up with the independently bound text fields.
++            for (auto* d:static_cast<MovieClip*>(hud)->kids) {
++                if (d->removed || d->clipDepth) continue;
++                std::string_view name;
++                if (d->name) name=d->name->s;
++                if (name=="cacher" && d->kind==OK_CLIP) {
++                    strip.cacher=d->uid;
++                    strip.place(d->uid,1,-d->m.tx,-d->m.ty);
++                    for (auto* icon:static_cast<MovieClip*>(d)->kids) {
++                        if (icon->removed || icon->clipDepth) continue;
++                        // Original timeline depths 1 and 3 are coin and bomb.
++                        if (icon->depth==1 || icon->depth==3)
++                            strip.pickup(icon->uid,bounds(icon),icon->depth/2,false);
++                        else if (icon->depth==5 || icon->depth==7 || icon->depth==9)
++                            strip.place(icon->uid,0);
++                    }
++                } else if (name=="kep") strip.pickup(d->uid,bounds(d),2,false);
++                else if (d->kind==OK_EDITTEXT) {
++                    const auto& var=static_cast<EditTextObj*>(d)->def->variable;
++                    int col=var=="coins"?0:var=="bombs"?1:var=="keys"?2:-1;
++                    if (col>=0) strip.pickup(d->uid,bounds(d),col,true);
++                    else if (var=="ups") strip.center(d->uid,bounds(d),121,15,22,15);
++                    else if (d->m.ty>=isaac_ds::LowerHud::height) strip.place(d->uid,0);
++                } else if (d->kind==OK_TEXT && d->m.ty<25) {
++                    strip.center(d->uid,bounds(d),74,15,82,18); // LIFE
++                } else if (d==life) strip.place(d->uid,.8,10-.8*d->m.tx,31-.8*d->m.ty);
++                else if (name=="weap" || name=="it") {
++                    // Keep charge segments and changing weapon frames anchored.
++                    double x=name=="weap"?339:410;
++                    strip.place(d->uid,1,x-d->m.tx,41-d->m.ty);
++                } else if (name=="pilll" || name=="plix" || name=="plix2" ||
++                           name=="black" || name=="black2") strip.place(d->uid,0);
++            }
++            // The original game exposes one pocket and up to two trinkets.
++            auto item=[&](const char* key)->DisplayObject* {
++                auto* d=display(prop(hv,key));
++                return shown(d) && d->parent==hud && !d->clipDepth && localBounds(d).valid()?d:nullptr;
++            };
++            auto* first=item("extra2");
++            auto* second=item("extra3");
++            if (first) strip.inventory(first->uid,bounds(first),false,second!=nullptr,false);
++            if (second) strip.inventory(second->uid,bounds(second),false,first!=nullptr,first!=nullptr);
++            if (auto* pocket=item("extra")) strip.inventory(pocket->uid,bounds(pocket),true,false,false);
 +            DisplayObject* context[] = {display(prop(hv,"bar")),display(prop(hv,"st1")),
 +                display(prop(hv,"paus")),display(prop(root,"st2"))};
 +            for (size_t i=0;i<4;++i) {
