@@ -2,6 +2,8 @@
 
 ## Where to resume
 
+`3963274` redesigned the lower HUD. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50731236610) passed. Fixed strip with adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Host layout and synthetic render routing passed. Android build and Thor testing pending. Verify golden keys, charge meter, full hearts and inventory transitions across editions.
+
 `616d48f` replaces the gear with the approved OPTIONS note and routes controller input through Settings. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50712224472) and 14 local axis checks passed. Android compilation and Thor testing remain open. Next, test touch, stick, D-pad, A/B, both submenus and BACK returning control to the top screen.
 
 Use `seandettmann/isaacdsplus` on `develop`. The legacy private repo was deleted. See AGENTS.md for /push, /prerelease and /release.
@@ -23,7 +25,7 @@ Continuum integration lives in `patches/zz-suspend.patch` and `rt/ds_suspend.h`.
 ## Preserve
 
 - Controller defaults are X/B/Y/A for up/down/left/right, L1 bomb, L2 item, R1 card and Start pause. Saved bindings win. Controller disconnect restores the upper HUD.
-- Title gear opens Save Management. Only **Replace and reload** restarts SDL. Preserve edition checks, undo and offline launch. Steam Cloud downloads are opt-in. Live filename discovery remains unverified. Keep Cloud uploads and achievement writes disabled.
+- OPTIONS opens Settings. Only **Replace and reload** restarts SDL. Preserve edition checks, undo and offline launch. Steam Cloud downloads are opt-in. Live filename discovery remains unverified. Keep Cloud uploads and achievement writes disabled.
 
 ## Build and release
 
@@ -33,5 +35,3 @@ bash .work/build/tests/run_ds_tests.sh
 ```
 
 Never commit assembled sources. Keep package, signer, offset 21 and private art pin. Push runs host checks only, excluding documentation. Dispatch android.yml on main for verify (no upload), test or stable. Host checks and signing run concurrently. Both gate publication. Gradle and compiler outputs use encrypted caching. Token rotation causes a cold build.
-
-Pipeline active on main at acfc9a6. Signed verification runs [6](https://github.com/seandettmann/isaacdsplus/actions/runs/50703451126) and [7](https://github.com/seandettmann/isaacdsplus/actions/runs/50703481493) passed host, Android unit, ARM64 packaging, alignment and signer checks. APK jobs took 5m03s cold and 1m24s warm on identical source, excluding queue time. Warm reuse covered 18 Gradle tasks and 417/417 cacheable native calls (delta). Neither run uploaded or published an APK. Both consumed workflow numbers.
