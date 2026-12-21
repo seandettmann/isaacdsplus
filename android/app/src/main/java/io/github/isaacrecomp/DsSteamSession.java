@@ -264,6 +264,17 @@ final class DsSteamSession {
         }
     }
 
+    DsCloudSync syncCloud(File root,int edition,String expectedScope,String baseline,long clientId)throws Exception {
+        try {
+            if(account==null || account.expectedId()==null)throw new IllegalStateException();
+            authenticate();
+            if(!DsCloudPull.scope(verifiedId,root,edition).equals(expectedScope))throw new IllegalStateException();
+            return DsSteamCloud.sync(this,http,root,edition,baseline,clientId);
+        } finally {
+            close();
+        }
+    }
+
     byte[] readCloud() throws Exception {
         try {
             authenticate();

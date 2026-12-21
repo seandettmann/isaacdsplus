@@ -13,6 +13,7 @@ final class DsCloudReport {
         TRANSFER("Download failed"), VERIFY("Save transfer or checksum verification failed"),
         EDITION("Save incompatible with selected edition or invalid"),
         STORAGE("Save storage unavailable"), VERIFIED("Download and edition verified"),
+        UPLOAD("Upload unverified. Check Steam before switching devices."),
         CANCELLED("Check cancelled");
         final String description;
         Step(String description){this.description=description;}

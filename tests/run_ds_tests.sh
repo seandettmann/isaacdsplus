@@ -64,7 +64,7 @@ javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudSave.java" tests/DsClo
 java -cp "$bin" io.github.isaacrecomp.DsCloudSaveTest "$bin/cloud"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudReport.java" tests/DsCloudReportTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCloudReportTest
-javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" tests/DsCloudPullTest.java
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" "$java_src/DsCloudSync.java" tests/DsCloudPullTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCloudPullTest "$bin/pulls"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSave}.java tests/DsPortableSaveTest.java
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest

@@ -25,6 +25,8 @@ final class DsSaveMenu implements ServiceConnection {
     private boolean closed,bound,signed,auto,known,home,openingCloud;
     private String summary="No checks yet",last="No checks yet";
     private int token,waiting;
+    private String scope;
+    private boolean twoWay;
     private static final int OPEN=1701,CREATE=1702;
     private int picker;
     private DsPortableSave export;
@@ -50,7 +52,7 @@ final class DsSaveMenu implements ServiceConnection {
         panel.page(title,DsProgress.TITLES[edition],detail,null,back,rows);
     }
     private String status(){
-        return known?(auto?"Auto sync on":"Auto sync off")+"\n"+last:"Local saves";
+        return known?(twoWay?"Two-way sync":auto?"Auto download":"Auto off")+"\n"+last:"Local saves";
     }
     private void main(){
         openingCloud=false;
@@ -123,9 +125,12 @@ final class DsSaveMenu implements ServiceConnection {
     }
     private Runnable review(File root,byte[] bytes,String scope,Runnable back,String source)throws IOException{
         DsRestore plan=DsRestore.preview(root,edition,bytes);
+        boolean same=plan.previous.sha256.equals(plan.fingerprint) ||
+                (scope!=null && plan.previous.status==DsSaveInventory.Status.PARSEABLE &&
+                 DsCloudSave.sameProgress(DsSaveInventory.snapshot(root,plan.previous),bytes,edition));
         return ()->{
             SharedPreferences prefs=owner.getSharedPreferences("steam-pull-baselines",Context.MODE_PRIVATE);
-            if(plan.previous.sha256.equals(plan.fingerprint)){
+            if(same){
                 if(scope!=null)prefs.edit().putString(scope,plan.fingerprint).remove("keep-"+scope).apply();
                 notice("Already using this save.",back);
                 return;
@@ -223,12 +228,26 @@ final class DsSaveMenu implements ServiceConnection {
         if(service==null || !known){
             notice("Steam settings unavailable. Try again or keep playing offline.",this::main);return;
         }
-        if(signed)page("Steam","Remembered account\nDownloads only",this::main,
-                new Row("Check now",()->send(CHECK)),new Row(auto?"Turn auto off":"Turn auto on",()->send(AUTO)),
+        if(signed)page("Steam",twoWay?"Two-way sync":"Downloads only",this::main,
+                new Row("Check Steam",()->send(CHECK)),new Row("Sync settings",this::syncSettings),
                 new Row("Last check",this::details),new Row("Sign out",()->send(SIGN_OUT)));
         else page("Steam","Sign in with Steam Guard. Downloads only.",this::main,
                 new Row("Sign in once",()->send(CHECK)),new Row("Remember me",()->send(CHECK,true)),
                 new Row("Last check",this::details));
+    }
+    private void syncSettings(){
+        if(!auto){
+            page("Sync","Downloads on launch required for uploads.",this::cloud,
+                    new Row("Enable downloads",()->send(AUTO)));
+        }else if(twoWay){
+            page("Sync","Uploads on title visits and app pause.",this::cloud,
+                    new Row("Sync now",()->send(SYNC)),new Row("Stop uploads",()->send(DISABLE)),
+                    new Row("Turn all off",()->send(AUTO)));
+        }else{
+            page("Sync","Allow automatic updates to Steam serial.txt for this edition? Close Isaac on PC first.",this::cloud,
+                    new Row("Keep downloads",this::cloud),new Row("Enable two-way",()->send(ENABLE)),
+                    new Row("Turn all off",()->send(AUTO)));
+        }
     }
     private void details(){notice(summary,this::cloud);}
     private void send(int command){send(command,false);}
@@ -239,6 +258,8 @@ final class DsSaveMenu implements ServiceConnection {
         m.replyTo=replies;
         Bundle b=new Bundle();
         b.putInt("edition",edition);b.putBoolean("auto",!auto);b.putBoolean("remember",remember);
+        b.putString("scope",scope);
+        if(command==SYNC && scope!=null)b.putString("baseline",DsCloudAuto.prefs(owner).getString(scope,null));
         m.setData(b);
         if(command!=STATUS){
             waiting=id;
@@ -267,12 +288,20 @@ final class DsSaveMenu implements ServiceConnection {
             }catch(RuntimeException bad){cancel();notice("Could not display QR code.",this::cloud);}
             return true;
         }
+        if(m.what==SYNCED)DsCloudAuto.record(owner,scope,b);
         boolean requested=waiting!=0;
         token++;
         waiting=0;known=true;
         last=b.getString("last");
         signed=b.getBoolean("signed");auto=b.getBoolean("auto");summary=b.getString("summary");
-        if(m.what==ERROR)notice(b.getString("error"),this::cloud);
+        scope=b.getString("scope");
+        twoWay=b.getBoolean("twoWay");
+        if(m.what!=ERROR){
+            DsCloudAuto.prefs(owner).edit().putString("upload-"+edition,twoWay?scope:null).apply();
+        }
+        if(m.what==ENABLE)send(SYNC);
+        else if(m.what==SYNCED)details();
+        else if(m.what==ERROR)notice(b.getString("error"),this::cloud);
         else if(m.what==RESULT){
             work(()->{
                 File root=root();

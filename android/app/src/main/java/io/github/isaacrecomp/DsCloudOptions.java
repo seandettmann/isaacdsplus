@@ -65,8 +65,18 @@ final class DsCloudOptions {
         return time==0?"No checks yet":java.text.DateFormat.getDateTimeInstance().format(new Date(time))+
                 "\n"+prefs.getString("summary","No details available");
     }
+    String uploadScope(){return automatic()==null?null:prefs.getString("upload",null);}
+    long clientId(){return prefs.getLong("client",0);}
+    boolean allowUploads(String scope){
+        if(automatic()==null)return false;
+        long client=clientId();
+        if(client==0)client=new java.security.SecureRandom().nextLong() & Long.MAX_VALUE;
+        return client!=0 && prefs.edit().putString("upload",scope).putLong("client",client).commit();
+    }
     boolean setAuto(boolean on){
-        return account()!=null && prefs.edit().putBoolean("auto",on).commit();
+        SharedPreferences.Editor edit=prefs.edit().putBoolean("auto",on);
+        if(!on)edit.remove("upload");
+        return account()!=null && edit.commit();
     }
     boolean signOut(){
         synchronized(LOCK){
@@ -94,14 +104,14 @@ final class DsCloudOptions {
         String last=time==0?"":("Last check • "+java.text.DateFormat.getDateTimeInstance().format(new Date(time))+
                 "\n"+prefs.getString("summary","No details available")+"\n");
         AlertDialog.Builder dialog=new AlertDialog.Builder(owner).setTitle("Steam Cloud")
-                .setMessage(last+"Downloads only. Play offline anytime. Local changes get a review before replacement.")
+                .setMessage(last+(uploadScope()==null?"Downloads only.":"Uploads enabled in Save Management.")+" Play offline anytime. Local changes get a review before replacement.")
                 .setView(options).setOnCancelListener(d->cancel.run())
                 .setNegativeButton(id==null?"Cancel":"Done",(d,w)->{
-                    if(id!=null)prefs.edit().putBoolean("auto",pull.isChecked()).apply();
+                    if(id!=null)setAuto(pull.isChecked());
                     cancel.run();
                 })
                 .setPositiveButton(id==null?"Sign in with Steam Guard":manual?"Check now":"Continue",(d,w)->{
-                    if(id!=null)prefs.edit().putBoolean("auto",pull.isChecked()).apply();
+                    if(id!=null)setAuto(pull.isChecked());
                     start.run(id,id!=null || remember.isChecked(),pull.isChecked());
                 });
         if(id!=null)dialog.setNeutralButton("Sign out",(d,w)->{

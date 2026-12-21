@@ -31,6 +31,49 @@ public class DsCloudPullTest {
             init.plan.commit(root);
             String baseline=init.plan.fingerprint;
             check(new DsCloudPull(root,e,first,null).decision==CURRENT);
+            byte[] current=DsCloudSync.snapshot(root,e);
+            if(e==2){
+                byte[] nativeSave=ascii(new String(current,java.nio.charset.StandardCharsets.US_ASCII)
+                        .replace("o20:","o21:5:locala1:o1:1:xt"));
+                check(!Arrays.equals(current,nativeSave));
+                File active=new File(root,"saves/"+DsProgress.FILES[e]);
+                Files.write(active.toPath(),nativeSave);
+                check(new DsCloudPull(root,e,first,null).decision==CURRENT);
+                check(new DsCloudSync(nativeSave,first,e,null).action==DsCloudSync.Action.SAME);
+                check(Arrays.equals(nativeSave,DsCloudSync.snapshot(root,e)));
+                Files.write(active.toPath(),current);
+            }
+            int slots=DsCatalog.IDS[e].length;
+            String original=new String(current,java.nio.charset.StandardCharsets.US_ASCII);
+            String keyLock="4:locka"+slots+":";
+            int start=original.indexOf(keyLock)+keyLock.length();
+            String prefix=original.substring(0,start), suffix=original.substring(start+slots);
+            byte[] empty=ascii(prefix+"f".repeat(slots)+suffix);
+            byte[] earned=ascii(prefix+"ft"+"f".repeat(slots-2)+suffix);
+            byte[] emptySerial=DsCloudSave.verifiedExport(empty,e);
+            byte[] earnedSerial=DsCloudSave.verifiedExport(earned,e);
+            check(new DsCloudSync(earned,emptySerial,e,DsSaveInventory.hash(DsCloudSave.verifiedImport(emptySerial,e))).action==DsCloudSync.Action.UPLOAD);
+            check(new DsCloudSync(empty,earnedSerial,e,DsSaveInventory.hash(DsCloudSave.verifiedImport(earnedSerial,e))).action==DsCloudSync.Action.REVIEW);
+            byte[] advanced=DsCloudSave.verifiedImport(later,e);
+            check(new DsCloudSync(current,first,e,null).action==DsCloudSync.Action.SAME);
+            check(new DsCloudSync(advanced,first,e,null).action==DsCloudSync.Action.REVIEW);
+            check(new DsCloudSync(advanced,first,e,"different").action==DsCloudSync.Action.REVIEW);
+            DsCloudSync upload=new DsCloudSync(advanced,first,e,baseline);
+            check(upload.action==DsCloudSync.Action.UPLOAD);
+            check(Arrays.equals(DsCloudSave.verifiedImport(upload.serial,e),advanced));
+            check(upload.fingerprint.equals(DsSaveInventory.hash(advanced)));
+            check(new DsCloudSync(current,later,e,upload.fingerprint).action==DsCloudSync.Action.REVIEW);
+            byte[] divergent=ascii(source.replace(",2,",",3,"));
+            check(new DsCloudSync(advanced,divergent,e,baseline).action==DsCloudSync.Action.REVIEW);
+            byte[] reset=DsCloudSave.verifiedImport(ascii(source.replace("0'1'0","0'0'0")),e);
+            check(new DsCloudSync(reset,first,e,baseline).action==DsCloudSync.Action.REVIEW);
+            reject(()->new DsCloudSync(advanced,first,(e+1)%3,baseline));
+            reject(()->new DsCloudSync(advanced,new byte[0],e,baseline));
+            reject(()->new DsCloudSync(new byte[0],first,e,baseline));
+            File pending=new File(root,"saves/"+DsProgress.FILES[e]+".tmp");
+            check(pending.createNewFile());
+            reject(()->DsCloudSync.snapshot(root,e));
+            check(pending.delete());
             check(new DsCloudPull(root,e,later,null).decision==REVIEW);
             check(new DsCloudPull(root,e,later,"different").decision==REVIEW);
             DsCloudPull next=new DsCloudPull(root,e,later,baseline);
@@ -48,6 +91,6 @@ public class DsCloudPullTest {
                     next.plan.fingerprint).decision==REVIEW);
             check(new DsCloudPull(root,e,first,next.plan.fingerprint).decision==REVIEW);
         }
-        System.out.println("PASS: account and edition isolation, remote advance, conflict, rollback, live game and undo");
+        System.out.println("PASS: account and edition isolation, upload eligibility, remote advance, conflict, rollback, live game and undo");
     }
 }

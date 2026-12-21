@@ -31,7 +31,9 @@ On Thor, open **⚙ → Save Management** at the title screen. Check the display
 
 Automatic downloads use the installation session and check again on later launches of a Steam-installed game. Launch checks allow up to seven seconds before continuing offline. A compatible save can fill an empty slot or update an unchanged previous import. If both copies changed, choose **Keep local** or **Review Steam save**. Replacements preserve one previous copy. You can also use **Import Save → Choose file** for a downloaded serial.txt.
 
-Steam transfers only supported progress. DS+ never uploads progress or writes Steam achievements. Keep QR codes, game files, saves, account details and raw logs out of public issues.
+**Experimental two-way sync on Thor** transfers only progress represented in serial.txt. Export a recovery copy and close Isaac on the other device. Start with matching saves or a previous Steam import. With a remembered account, open **Steam Cloud → Sync settings**, enable downloads, then choose **Enable two-way**. Only one edition and storage location can upload at a time. Existing download settings never enable uploads on their own.
+
+DS+ tries to upload when enabled, on title visits and when the game pauses in the background. Android can interrupt these attempts. Before switching devices, use **Sync settings → Sync now** and wait for confirmation. A missing or incompatible remote file, divergent changes, lost unlocks or lower counters block automatic uploads. Use **Check Steam** to review differences. Keeping local does not overwrite Steam. Avoid simultaneous play because Steam changes during a transfer may still race. Suspended rooms and Steam achievement writes are excluded. Keep QR codes, game files, saves, account details and raw logs out of public issues.
 
 ### Upgrades and saves
 

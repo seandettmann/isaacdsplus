@@ -139,6 +139,12 @@ final class DsCloudSave {
         return true;
     }
 
+    static boolean sameProgress(byte[] nativeSave,byte[] steamSave,int edition){
+        try{
+            return Arrays.equals(verifiedImport(verifiedExport(nativeSave,edition),edition),steamSave);
+        }catch(IOException unsupported){return false;}
+    }
+
     static byte[] verifiedExport(byte[] save, int edition) throws IOException {
         int digits=width(edition);
         byte[] serial=exportSerial(save,edition,digits);

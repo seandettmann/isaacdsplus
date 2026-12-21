@@ -40,7 +40,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     }
     private volatile boolean titleActive;
     private int[] titleInk;
-    private int titleEdition;
+    private int titleEdition=-1, syncEdition=-1;
 
     void labels(int frameGeneration,int edition,int[] pixels){
         if(frameGeneration!=generation)return;
@@ -48,6 +48,10 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         ui.post(()->{
             if(frameGeneration!=generation)return;
             titleInk=pixels;
+            if(edition>=0 && titleEdition!=edition){
+                syncEdition=edition;
+                DsCloudAuto.start(activity,edition);
+            }
             titleEdition=edition;
             if(presentation!=null){
                 if(edition<0)presentation.hideMenu();
@@ -148,6 +152,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         refresh();
     }
     void stop() {
+        if(started && saves==null)DsCloudAuto.start(activity,syncEdition);
         if (started && manager != null) manager.unregisterDisplayListener(this);
         started=false; ui.removeCallbacks(reconnect);
         close();

@@ -40,7 +40,10 @@ final class DsCloudPull {
             }
             plan=new DsRestore(root,edition,incoming);
         }
-        if(plan.fingerprint.equals(plan.previous.sha256)) decision=Decision.CURRENT;
+        if(plan.fingerprint.equals(plan.previous.sha256) ||
+                (plan.previous.status==DsSaveInventory.Status.PARSEABLE &&
+                 DsCloudSave.sameProgress(DsSaveInventory.snapshot(root,plan.previous),incoming,edition)))
+            decision=Decision.CURRENT;
         else if(plan.fingerprint.equals(baseline)) decision=Decision.KEEP_LOCAL;
         else if(plan.previous.status==DsSaveInventory.Status.MISSING) {
             // A deleted active save with recovery history is not a fresh install.

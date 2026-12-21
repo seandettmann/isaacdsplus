@@ -5,6 +5,11 @@ import in.dragonbra.javasteam.steam.handlers.steamcloud.AppFileInfo;
 import in.dragonbra.javasteam.steam.handlers.steamcloud.FileDownloadInfo;
 import in.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud;
 import java.util.Arrays;
+import java.util.Collections;
+import java.io.File;
+import java.security.MessageDigest;
+import in.dragonbra.javasteam.enums.EResult;
+import okhttp3.RequestBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -12,11 +17,22 @@ import static io.github.isaacrecomp.DsSteamSession.APP;
 import static io.github.isaacrecomp.DsCloudReport.Step.*;
 import static io.github.isaacrecomp.DsGameInstall.Problem;
 
-/** One authenticated read. No sync notifications, uploads, or persistent cache. */
+/** Steam app 113200 only. The server must already have one recognized save. */
 final class DsSteamCloud {
     private DsSteamCloud() {}
 
     static byte[] download(DsSteamSession session, OkHttpClient http) throws Exception {
+        return read(session,http).bytes;
+    }
+
+    private static final class Remote {
+        String path;
+        long change,build;
+        int platforms;
+        byte[] bytes;
+    }
+
+    private static Remote read(DsSteamSession session,OkHttpClient http)throws Exception {
         DsCloudReport report=session.report;
         report.step=LIST;
         SteamCloud cloud=session.client.getHandler(SteamCloud.class);
@@ -67,7 +83,73 @@ final class DsSteamCloud {
             report.step=VERIFY;
             byte[] bytes=DsCloudSave.verify(response.body().byteStream(),info.getFileSize(),size,match.getShaFile());
             session.checkActive();
-            return bytes;
+            Remote remote=new Remote();
+            remote.path=path;
+            remote.bytes=bytes;
+            remote.change=list.getCurrentChangeNumber();
+            remote.build=list.getAppBuildIDHwm();
+            remote.platforms=match.getPlatformsToSync();
+            return remote;
         }
+    }
+
+    static DsCloudSync sync(DsSteamSession session,OkHttpClient http,File root,int edition,
+                            String baseline,long clientId)throws Exception {
+        Remote before=read(session,http);
+        session.report.step=EDITION;
+        byte[] local=DsCloudSync.snapshot(root,edition);
+        DsCloudSync plan=new DsCloudSync(local,before.bytes,edition,baseline);
+        if(plan.action!=DsCloudSync.Action.UPLOAD)return plan;
+
+        SteamCloud cloud=session.client.getHandler(SteamCloud.class);
+        byte[] data=plan.serial;
+        byte[] sha=MessageDigest.getInstance("SHA-1").digest(data);
+        session.report.step=UPLOAD;
+        session.checkActive();
+        var batch=session.await(cloud.beginAppUploadBatch(APP,"Isaac DS+",
+                Collections.singletonList(before.path),Collections.emptyList(),clientId,before.build,session.scope));
+        long id=batch.getBatchID();
+        if(id==0)throw new Problem("Steam refused upload");
+        boolean committed=false;
+        try {
+            var upload=session.await(cloud.beginFileUpload(APP,data.length,data.length,sha,
+                    new java.util.Date(),before.path,before.platforms,session.client.getCellID(),
+                    false,false,null,id,session.scope));
+            if(upload.getEncryptFile() || upload.getBlockRequests().size()!=1)
+                throw new Problem("Unsupported transfer");
+            var block=upload.getBlockRequests().get(0);
+            // EHTTPMethod PUT = 3. Accept only one complete, unencrypted HTTPS block.
+            if(!block.getUseHttps() || block.getHttpMethod()!=3 || block.getBlockOffset()!=0 ||
+                    block.getBlockLength()!=data.length || block.getExplicitBodyData().length!=0 ||
+                    !block.getUrlHost().matches("[A-Za-z0-9.-]+(:443)?") || !block.getUrlPath().startsWith("/"))
+                throw new Problem("Unsupported transfer");
+            Request.Builder request=new Request.Builder().url("https://"+block.getUrlHost()+block.getUrlPath())
+                    .put(RequestBody.create(data,null));
+            for(var header:block.getRequestHeaders())request.addHeader(header.getName(),header.getValue());
+            Remote current=read(session,http);
+            session.report.step=CHANGED;
+            if(!before.path.equals(current.path) || !Arrays.equals(current.bytes,before.bytes) ||
+                    current.platforms!=before.platforms ||
+                    (current.change!=before.change && current.change!=batch.getAppChangeNumber()) ||
+                    !Arrays.equals(local,DsCloudSync.snapshot(root,edition)))throw new Problem("Save changed");
+            session.report.step=UPLOAD;
+            session.checkActive();
+            try(Response response=http.newBuilder().followRedirects(false).retryOnConnectionFailure(false)
+                    .build().newCall(request.build()).execute()){
+                if(!response.isSuccessful())throw new Problem("Upload failed");
+            }
+            session.checkActive();
+            if(!Arrays.equals(local,DsCloudSync.snapshot(root,edition)))throw new Problem("Save changed");
+            committed=session.await(cloud.commitFileUpload(true,APP,sha,before.path));
+            if(!committed)throw new Problem("Steam declined save");
+        } finally {
+            if(session.client.isConnected())
+                session.await(cloud.completeAppUploadBatch(APP,id,committed?EResult.OK:EResult.Fail));
+        }
+        Remote after=read(session,http);
+        session.report.step=UPLOAD;
+        if(!after.path.equals(before.path) || !Arrays.equals(data,after.bytes))
+            throw new Problem("Upload not verified");
+        return plan;
     }
 }
