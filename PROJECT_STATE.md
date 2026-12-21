@@ -1,26 +1,31 @@
 # Isaac DS+ handoff · December 21, 2026
 
-## Where to resume
+## Resume setup artwork selection
 
-`ef1853f` centers top banners and boss bars at 6% inset. Separate backgrounds fit measured text up to 80% width. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50732778635) and local layout, font and transform tests passed. Android and Thor pending. Verify 1+1 FREE, long pickups and stacked boss bars.
+Design only. No Android changes. Private DS+ picker `470689e` deployed separately. Verified browser reload persistence, 23 screens and five selected IDs. iPhone and Thor untested.
 
-`3963274` redesigned the lower HUD. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50731236610) passed. Fixed strip with adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Android build and Thor testing pending. Verify golden keys, charge meter, full hearts and inventory transitions across editions.
+Provisional picks by screen (10/23). Review remaining screens next. Preserve existing artwork unless replaced, including Steam Guard QR.
 
-`616d48f` replaces the gear with the approved OPTIONS note and routes controller input through Settings. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50712224472) and 14 local axis checks passed. Android compilation and Thor testing remain open. Next, test touch, stick, D-pad, A/B, both submenus and BACK returning control to the top screen.
+- 01 handheld #12, 02 G6877
+- 03–04 U1270 Hairball
+- 05 and 07–09 U1259 Polaroid
+- 11 and 14 U1284 Eternal Mom
 
-Use `seandettmann/isaacdsplus` on `develop`. See AGENTS.md for /push, /prerelease and /release.
+Approved OLED layout #3 uses white illustrations left, setup handwriting right and controller hints below. Rename Settings to Options to match the sticky note. Options uses #21 Gamekid, Saves #6 floppy disk, Display + Map #10 compass. Alternate both original setup chevrons every 240 ms with fixed tips and no sliding. Apply styling to setup and dialogs while preserving logo.
+
+## Develop
+
+Host checks passed for all three. Android and Thor pending.
+
+- `ef1853f` centers banners and boss bars at 6% inset with adaptive backgrounds up to 80% width. Layout, font and transform tests passed. Verify 1+1 FREE, long pickups and stacked bars.
+- `3963274` lower HUD strip, adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Verify golden keys, charge, hearts and inventory across editions.
+- `616d48f` OPTIONS note and Settings controller routing. 14 axis checks passed. Test touch, stick, D-pad, A/B, submenus and Back returning control to the top screen.
 
 [Stable v0.0.16](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16) shipped from `d7f1abf`, code 218. [Run 5](https://github.com/seandettmann/isaacdsplus/actions/runs/50698024255) passed host checks, Android unit tests, ARM64 packaging, alignment and signer verification. The anonymous download matched SHA-256 `58360044f173e47b4229a0998bdda096883f05ab61002754acdb42986f0945e3`. Thor testing remains open.
 
-## Next playtest · Suspend Run and Continue
+## Suspend and Continue
 
-Repeat on Original, Wrath of the Lamb and Eternal. Use disposable runs. Export progression before testing upgrades. Recovery exports and Steam Cloud do not include suspensions.
-
-1. Upgrade from test.25 and check saves and controller bindings. Verify Start pauses and suspension is disabled during combat.
-2. Clear a room. Record floor, room, character, health, inventory and pickups. Select **Suspend Run** and wait for the main menu. Close DS+ completely and reopen.
-3. Verify **Continue** appears only for that edition. **Start** should leave the occupied slot intact. Try touch and D-pad selection.
-4. Continue and compare recorded state. Expect re-entry near the door. Check the split HUD, map, boss bars and pickup framing. Confirm the slot clears after successful restoration.
-5. With synthetic fixtures, check backup fallback and retention when both copies fail. Never corrupt player files.
+Test all editions on disposable runs after exporting progression. Recovery exports and Cloud exclude suspensions. Upgrade from test.25, verify saves, bindings, Start pause and combat restriction. Suspend in a cleared room, close and reopen. Check edition isolation, Start retaining the slot and Continue restoring character, inventory and room near the door. Test backup fallback and failed restores with synthetic fixtures.
 
 Continuum integration lives in `patches/zz-suspend.patch` and `rt/ds_suspend.h`. Each edition has one local slot. Writes use temporary files, checksums and a backup. Cleanup waits for playable floor and room agreement. Chosen seeds are excluded. Closing without suspending creates no checkpoint.
 
