@@ -10,16 +10,19 @@ Neither run produced an APK.
 
 ## Active objective
 
-Workflow update complete on develop at `5abb27d`. Added `/status`, `/check`
-and `/handoff`, shortened project instructions and moved command procedures
-out of the default context. The 15 workflow tests passed locally on Python
-3.9 and 3.12. GitHub Actions run [50901137649](https://github.com/seandettmann/isaacdsplus/actions/runs/50901137649)
-passed pinned assembly, the host suite and automatically selected unsigned
-Android resource checks, Java compilation and unit tests using placeholder
-drawables. No APK, release or gameplay changes. No new Thor or Steam testing.
+Develop `2f2893d` adds a candidate fix for face-button fire stopping at
+doorways on Thor. Android reasserts a still-held shoot direction once on
+a same-floor room change, without sending a release. Right stick unchanged.
+A local C++ harness covered four buttons, releases, duplicate bindings and
+run/floor changes. Local host checks stopped at missing javac.
+[GitHub Actions 50917823634](https://github.com/seandettmann/isaacdsplus/actions/runs/50917823634)
+passed workflow tests, pinned assembly and the full host suite. Android
+verification skipped. No APK, release, Thor retest or live Steam test.
 
 ## Pending device verification
 
+On Thor, hold each face button through doors with normal and charged shots.
+Check release during transition, custom bindings and right-stick behavior.
 Use the [Thor reference](docs/thor.md) for test details and provisional
 setup art choices. Verify normal and skipped intros, adaptive banners
 (`ef1853f`), lower HUD (`3963274`), Options and controller routing
