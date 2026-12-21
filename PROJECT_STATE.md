@@ -1,12 +1,14 @@
-# Isaac DS+ handoff · December 20, 2026
+# Isaac DS+ handoff · December 21, 2026
 
 ## Where to resume
 
-`3963274` redesigned the lower HUD. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50731236610) passed. Fixed strip with adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Host layout and synthetic render routing passed. Android build and Thor testing pending. Verify golden keys, charge meter, full hearts and inventory transitions across editions.
+`ef1853f` centers top banners and boss bars at 6% inset. Separate backgrounds fit measured text up to 80% width. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50732778635) and local layout, font and transform tests passed. Android and Thor pending. Verify 1+1 FREE, long pickups and stacked boss bars.
+
+`3963274` redesigned the lower HUD. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50731236610) passed. Fixed strip with adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Android build and Thor testing pending. Verify golden keys, charge meter, full hearts and inventory transitions across editions.
 
 `616d48f` replaces the gear with the approved OPTIONS note and routes controller input through Settings. [Host checks](https://github.com/seandettmann/isaacdsplus/actions/runs/50712224472) and 14 local axis checks passed. Android compilation and Thor testing remain open. Next, test touch, stick, D-pad, A/B, both submenus and BACK returning control to the top screen.
 
-Use `seandettmann/isaacdsplus` on `develop`. The legacy private repo was deleted. See AGENTS.md for /push, /prerelease and /release.
+Use `seandettmann/isaacdsplus` on `develop`. See AGENTS.md for /push, /prerelease and /release.
 
 [Stable v0.0.16](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16) shipped from `d7f1abf`, code 218. [Run 5](https://github.com/seandettmann/isaacdsplus/actions/runs/50698024255) passed host checks, Android unit tests, ARM64 packaging, alignment and signer verification. The anonymous download matched SHA-256 `58360044f173e47b4229a0998bdda096883f05ab61002754acdb42986f0945e3`. Thor testing remains open.
 
