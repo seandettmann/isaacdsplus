@@ -1,3 +1,11 @@
+## 0.0.17-dev
+
+- The lower screen shows a fly on black during the intro and switches to the welcome screen at the title. Try both watching and skipping the intro.
+- Pickup banners now fit the text on the upper screen. The lower HUD rearranges pickups, trinkets and pocket items.
+- Try the revised Options note and controller navigation. Start still pauses the game.
+- Test launching and resuming from Cocoon. Steam achievements are read-only. DS+ does not upload saves or unlock achievements on Steam.
+- Export a recovery copy before testing suspended runs or importing saves.
+
 ## 0.0.16
 
 - Clear a room, pause and choose **Suspend Run**. Use **Continue** on the main menu to return to the room. **Start** keeps the suspended run. Each edition has one local slot. Chosen-seed runs and mid-combat suspension are unsupported.
