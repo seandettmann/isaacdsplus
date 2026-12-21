@@ -1,48 +1,34 @@
-# Isaac DS+ handoff · December 21, 2026
+# Isaac DS+
 
-1e8a5e4 intro fly → title welcome. Host checks 50877028583 passed. Android skipped. Verify normal and skipped intros on Thor.
-c453634 documents /push authorization (Markdown excluded from CI).
+## Current build
 
-## Cocoon and Steam · develop 5d75b18
+Stable v0.0.16 shipped from `d7f1abf`, code 218. Develop includes
+intro fly → title welcome (`1e8a5e4`, host run 50877028583 passed, Android
+skipped). Cocoon export and read-only achievements (`5d75b18`) passed host
+and unsigned Android checks in 50871576306 with placeholder drawables.
+Neither run produced an APK.
 
-50871576306 passed host and unsigned Android checks (placeholder drawables). No APK. Settings → Cocoon Integration exports Steam 113200 tag, player and approved private e8ec8e1 art (33 OLED launcher/icon, G7468 OLED hero, DS+ white, 100%). Assign manually. ZIP checked against CocoonFE 2691e5e Windows routing. Thor resume, hero overlay and Rebirth isolation untested.
+## Active objective
 
-Save Management → Achievements → Check Steam. Review excludes baseline history. 99 IDs match Steam archives (Nemirtingas 1e421eb, GaBoron a7bb209). 27,522 simulated checks passed. Listings conflict. Eternal chapter 11 base slots 91,92,96,93,97,94,95 differ from several Steam titles. Never infer translation from names.
+Workflow update complete on develop at `5abb27d`. Added `/status`, `/check`
+and `/handoff`, shortened project instructions and moved command procedures
+out of the default context. The 15 workflow tests passed locally on Python
+3.9 and 3.12. GitHub Actions run [50901137649](https://github.com/seandettmann/isaacdsplus/actions/runs/50901137649)
+passed pinned assembly, the host suite and automatically selected unsigned
+Android resource checks, Java compilation and unit tests using placeholder
+drawables. No APK, release or gameplay changes. No new Thor or Steam testing.
 
-Next verify FlashAchievements.exe and live stat bits. Writer disabled, allowlist empty.
+## Pending device verification
 
-## Setup artwork selection
+Use the [Thor reference](docs/thor.md) for test details and provisional
+setup art choices. Verify normal and skipped intros, adaptive banners
+(`ef1853f`), lower HUD (`3963274`), Options and controller routing
+(`616d48f`). Check Cocoon resume, overlay and Rebirth isolation. Mobile
+picker review pending. Export progression before testing suspension,
+upgrade from test.25, edition isolation and failed restores on disposable runs.
 
-Private picker `470689e` deployed. Mobile testing pending.
+## Known blockers
 
-Provisional picks (10/23). Preserve other art including Steam Guard QR.
-
-- 01 handheld #12, 02 G6877
-- 03–04 U1270 Hairball
-- 05 and 07–09 U1259 Polaroid
-- 11 and 14 U1284 Eternal Mom
-
-OLED #3 uses white art left, handwriting right, hints below. Rename Settings to Options. Options uses #21 Gamekid, Saves #6 floppy disk, Display + Map #10 compass. Alternate both original setup chevrons every 240 ms with fixed tips and no sliding. Style setup and dialogs. Keep logo.
-
-## Develop
-
-- `ef1853f` centers banners and boss bars at 6% inset with adaptive backgrounds up to 80% width. Layout, font and transform tests passed. Verify 1+1 FREE, long pickups and stacked bars.
-- `3963274` lower HUD strip, adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Verify golden keys, charge, hearts and inventory across editions.
-- `616d48f` OPTIONS note and Settings controller routing. 14 axis checks passed. Test touch, stick, D-pad, A/B, submenus and Back returning control to the top screen.
-
-Stable v0.0.16 shipped from d7f1abf, code 218.
-
-## Suspend and Continue
-
-Export progression before disposable runs. Recovery exports and Cloud exclude suspensions. Upgrade from test.25, verify saves, bindings, Start pause and combat restriction. Suspend in a cleared room, close and reopen. Check edition isolation, Start retaining the slot and Continue restoring character, inventory and room near the door. Test backup fallback and failed restores with synthetic fixtures.
-
-Continuum uses `patches/zz-suspend.patch` and `rt/ds_suspend.h`. Each edition has one local slot. Writes use temporary files, checksums and a backup. Cleanup waits for playable floor and room agreement. Chosen seeds are excluded. Closing without suspending creates no checkpoint.
-
-## Preserve
-
-- Up/down/left/right X/B/Y/A. L1 bomb, L2 item, R1 card, Start pause. Saved bindings win. Disconnect restores HUD.
-- Only **Replace and reload** restarts SDL. Preserve edition checks, undo, offline launch. Cloud pulls opt-in, filename discovery unverified. No uploads or achievement writes.
-
-## Build
-
-Preserve package, signer, offset 21 and private art pin. Develop pushes run host checks. Include [verify-android] for unsigned Android checks. Signing restricted to main.
+Steam chapter 11 mappings conflict. Verify FlashAchievements.exe and live
+stat bits before enabling any writer. Allowlist empty. Cloud pulls remain
+opt-in, filename discovery unverified. No uploads or achievement writes.
