@@ -1,10 +1,18 @@
 # Isaac DS+ handoff · December 21, 2026
 
-## Resume setup artwork selection
+## Cocoon and Steam · develop 5d75b18
 
-Design only. No Android changes. Private DS+ picker `470689e` deployed separately. Verified browser reload persistence, 23 screens and five selected IDs. iPhone and Thor untested.
+GitHub 50871576306 passed host checks, Android release resources, Java compile and unit tests with placeholder drawables. No APK or publication. Private art e8ec8e1 retains both originals. Local export verified all six files. Settings → Cocoon Integration exports Steam 113200 tag, custom player and approved 100% artwork (33 OLED launcher/icon, G7468 OLED hero, white DS+ logo). Assign images manually.
 
-Provisional picks by screen (10/23). Review remaining screens next. Preserve existing artwork unless replaced, including Steam Guard QR.
+Save Management → Achievements → Check Steam compares saves including imports. Reveal shows schema details. Checksummed review queue excludes baseline history. All 278 slots match upstream helper inputs. Submission transport disabled with empty allowlist.
+
+Next verify FlashAchievements.exe translation and Steam schema before authorizing any writes. Live Steam, Thor launch/resume, artwork and Cocoon achievement overlay untested. Preserve Rebirth routing.
+
+## Setup artwork selection
+
+Private picker `470689e` deployed. Mobile testing pending.
+
+Provisional picks (10/23). Preserve other art including Steam Guard QR.
 
 - 01 handheld #12, 02 G6877
 - 03–04 U1270 Hairball
@@ -15,30 +23,25 @@ Approved OLED layout #3 uses white illustrations left, setup handwriting right a
 
 ## Develop
 
-Host checks passed for all three. Android and Thor pending.
+
 
 - `ef1853f` centers banners and boss bars at 6% inset with adaptive backgrounds up to 80% width. Layout, font and transform tests passed. Verify 1+1 FREE, long pickups and stacked bars.
 - `3963274` lower HUD strip, adaptive LIFE, horizontal pickups, ARROWS, SPACE and overlapping trinkets. Flash exposes one pocket. Verify golden keys, charge, hearts and inventory across editions.
 - `616d48f` OPTIONS note and Settings controller routing. 14 axis checks passed. Test touch, stick, D-pad, A/B, submenus and Back returning control to the top screen.
 
-[Stable v0.0.16](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.16) shipped from `d7f1abf`, code 218. [Run 5](https://github.com/seandettmann/isaacdsplus/actions/runs/50698024255) passed host checks, Android unit tests, ARM64 packaging, alignment and signer verification. The anonymous download matched SHA-256 `58360044f173e47b4229a0998bdda096883f05ab61002754acdb42986f0945e3`. Thor testing remains open.
+Stable v0.0.16 shipped from d7f1abf, code 218.
 
 ## Suspend and Continue
 
-Test all editions on disposable runs after exporting progression. Recovery exports and Cloud exclude suspensions. Upgrade from test.25, verify saves, bindings, Start pause and combat restriction. Suspend in a cleared room, close and reopen. Check edition isolation, Start retaining the slot and Continue restoring character, inventory and room near the door. Test backup fallback and failed restores with synthetic fixtures.
+Export progression before disposable runs. Recovery exports and Cloud exclude suspensions. Upgrade from test.25, verify saves, bindings, Start pause and combat restriction. Suspend in a cleared room, close and reopen. Check edition isolation, Start retaining the slot and Continue restoring character, inventory and room near the door. Test backup fallback and failed restores with synthetic fixtures.
 
 Continuum integration lives in `patches/zz-suspend.patch` and `rt/ds_suspend.h`. Each edition has one local slot. Writes use temporary files, checksums and a backup. Cleanup waits for playable floor and room agreement. Chosen seeds are excluded. Closing without suspending creates no checkpoint.
 
 ## Preserve
 
-- Controller defaults are X/B/Y/A for up/down/left/right, L1 bomb, L2 item, R1 card and Start pause. Saved bindings win. Controller disconnect restores the upper HUD.
-- OPTIONS opens Settings. Only **Replace and reload** restarts SDL. Preserve edition checks, undo and offline launch. Steam Cloud downloads are opt-in. Live filename discovery remains unverified. Keep Cloud uploads and achievement writes disabled.
+- Up/down/left/right X/B/Y/A. L1 bomb, L2 item, R1 card, Start pause. Saved bindings win. Disconnect restores HUD.
+- Only **Replace and reload** restarts SDL. Preserve edition checks, undo, offline launch. Cloud pulls opt-in, filename discovery unverified. No uploads or achievement writes.
 
-## Build and release
+## Build
 
-```sh
-python3 tools/assemble.py .work/build
-bash .work/build/tests/run_ds_tests.sh
-```
-
-Never commit assembled sources. Keep package, signer, offset 21 and private art pin. Push runs host checks only, excluding documentation. Dispatch android.yml on main for verify (no upload), test or stable. Host checks and signing run concurrently. Both gate publication. Gradle and compiler outputs use encrypted caching. Token rotation causes a cold build.
+Preserve package, signer, offset 21 and private art pin. Develop pushes run host checks. Include [verify-android] for unsigned Android checks. Signing restricted to main.
