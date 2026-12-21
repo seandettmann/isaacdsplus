@@ -10,16 +10,22 @@ Neither run produced an APK.
 
 ## Active objective
 
-Develop `2f2893d` adds a candidate fix for face-button fire stopping at
-doorways on Thor. Android reasserts a still-held shoot direction once on
-a same-floor room change, without sending a release. Right stick unchanged.
-A local C++ harness covered four buttons, releases, duplicate bindings and
-run/floor changes. Local host checks stopped at missing javac.
-[GitHub Actions 50917823634](https://github.com/seandettmann/isaacdsplus/actions/runs/50917823634)
-passed workflow tests, pinned assembly and the full host suite. Android
-verification skipped. No APK, release, Thor retest or live Steam test.
+Two-way Steam Cloud candidate `e8a658e`. Opt in from Thor Save
+Management → Steam Cloud → Sync settings with downloads enabled. Uploads
+require an existing compatible serial.txt and a matching prior baseline.
+Title visits and background pauses are best effort. Use Sync now before
+switching devices. Five focused suites passed locally. The full local
+check stopped at missing javac. [GitHub Actions 50930188121](https://github.com/seandettmann/isaacdsplus/actions/runs/50930188121)
+passed workflow, assembly, full host and unsigned Android resource, Java
+and unit checks. No APK, release, Thor or live Steam test.
 
 ## Pending device verification
+
+Test sync on disposable backed-up saves with the PC game closed. Verify
+both directions, conflicts, offline recovery and upload readback. Avoid
+simultaneous saves. The held-fire fix (`2f2893d`, host passed, Android
+skipped in 50917823634) reasserts held face buttons on same-floor room
+changes. Right stick unchanged.
 
 On Thor, hold each face button through doors with normal and charged shots.
 Check release during transition, custom bindings and right-stick behavior.
@@ -34,4 +40,4 @@ upgrade from test.25, edition isolation and failed restores on disposable runs.
 
 Steam chapter 11 mappings conflict. Verify FlashAchievements.exe and live
 stat bits before enabling any writer. Allowlist empty. Cloud pulls remain
-opt-in, filename discovery unverified. No uploads or achievement writes.
+opt-in, filename discovery unverified. No live uploads tested. Steam achievement writes disabled.
