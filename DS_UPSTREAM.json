@@ -10,13 +10,14 @@
     "tree_sha256": "a5a460f4007659e2ecd87e40238382d9dc0209e165a0b41b0130992688b5b67b"
   },
   "art": {
-    "commit": "e8ec8e155d854bf8f18d2c7a2bcc9d27c4364574",
+    "commit": "ed34ee732516bef04fc93574c93b5d86c46ba28d",
     "files": {
       "ds_setup_ink.png": "656485579fe541df940eeba83fee7b79670b9404a9692b68b1049d68875d5b98",
       "ds_mom_portrait.png": "1a2cd816f88a562d6e593695b6dc13fe18409d52ea8abe96a957098a54dd8299",
       "Hero.png": "b3ddf53b51bbb58fe13c5e9a7911306e983c3fc2c91bbbc8333dd735cf44d264",
       "Logo.png": "e0eb3b1a53a8ef20cdc2c6fba90f3447ac421b747e366af65687924cb43bb5d7",
-      "ds_isaac_oled.png": "b147410489b7229cf7033a71d2b20a16d494990c74a721c9629ab4b7f2b54309"
+      "ds_isaac_oled.png": "b147410489b7229cf7033a71d2b20a16d494990c74a721c9629ab4b7f2b54309",
+      "ds_setup_loops.png": "fba2d854d20552ba76221b9ea9f749bb43267a6cbf738dc85f4f46a311f62f39"
     }
   }
 }

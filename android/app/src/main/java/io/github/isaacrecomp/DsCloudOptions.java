@@ -86,7 +86,7 @@ final class DsCloudOptions {
             return cleared;
         }
     }
-    void show(boolean manual,Start start,Runnable cancel){
+    AlertDialog dialog(boolean manual,Start start,Runnable cancel){
         String id=prefs.getString("account",null);
         LinearLayout options=new LinearLayout(owner);
         options.setOrientation(LinearLayout.VERTICAL);
@@ -118,6 +118,6 @@ final class DsCloudOptions {
             if(!signOut())Toast.makeText(owner,"Could not verify session removal.",Toast.LENGTH_LONG).show();
             cancel.run();
         });
-        dialog.show();
+        return dialog.create();
     }
 }

@@ -1,6 +1,7 @@
 package io.github.isaacrecomp;
 
 import io.github.isaacrecomp.DsMenuArt.Label;
+import io.github.isaacrecomp.DsMenuArt.Loop;
 import io.github.isaacrecomp.DsMenuArt.Scene;
 import android.Manifest;
 import android.app.Activity;
@@ -242,23 +243,23 @@ public class DsSetupActivity extends Activity {
         if(cloud){
             options.checked(summary);
             show(Scene.CLOUD,"Steam Cloud","",null,false);
-            new AlertDialog.Builder(this).setTitle("Steam Cloud").setMessage(summary+"\nYour local save is unchanged.")
+            menu.beside(new AlertDialog.Builder(this).setTitle("Steam Cloud").setMessage(summary+"\nYour local save is unchanged.")
                     .setPositiveButton("Try again",(dialog,which)->steamOptions())
                     .setNegativeButton("Back",(dialog,which)->finish())
-                    .setOnCancelListener(dialog->finish()).show();
+                    .setOnCancelListener(dialog->finish()).create(), Loop.DAZED);
             return;
         }
         String report = getString(R.string.ds_build_identity) + "\n" +
                 timer.report(reason, SystemClock.elapsedRealtime(), Build.VERSION.SDK_INT) + timer.startupDetails(details);
         prompt(message);
-        menu.action(Label.DETAILS, "Setup details", () -> new AlertDialog.Builder(this)
+        menu.action(Label.DETAILS, "Setup details", () -> menu.beside(new AlertDialog.Builder(this)
                 .setTitle("Setup details")
                 .setMessage(report)
                 .setNegativeButton("Close", null)
                 .setPositiveButton("Copy", (d, which) -> {
                     ClipboardManager clipboard = getSystemService(ClipboardManager.class);
                     if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("DS+ setup", report));
-                }).show());
+                }).create(), Loop.DAZED));
     }
 
     private void prompt(String error) {
@@ -340,8 +341,8 @@ public class DsSetupActivity extends Activity {
                     .setOnCancelListener(d->finish()).show();
             return;
         }
-        options.show(cloud,(id,remember,pull)->signIn(id,remember,pull,false),
-                ()->{if(cloud)finish();else prompt(null);});
+        menu.beside(options.dialog(cloud,(id,remember,pull)->signIn(id,remember,pull,false),
+                ()->{if(cloud)finish();else prompt(null);}), Loop.account(cloud));
     }
     private void signIn(String expected,boolean remember,boolean pull,boolean silent) {
         int id = ++generation;

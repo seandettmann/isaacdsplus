@@ -1,14 +1,19 @@
 package io.github.isaacrecomp;
 
 import android.animation.ValueAnimator;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
 import android.graphics.Paint;
+import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -17,10 +22,15 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.TextView;
 import io.github.isaacrecomp.DsMenuArt.Label;
+import io.github.isaacrecomp.DsMenuArt.Loop;
 import io.github.isaacrecomp.DsMenuArt.Scene;
+import java.io.IOException;
+import java.io.InputStream;
 
 /** Native focus and accessibility targets over the monochrome setup drawings. */
 public final class DsSetupMenu extends ViewGroup {
@@ -32,7 +42,10 @@ public final class DsSetupMenu extends ViewGroup {
     private final Paint sharp = new Paint();
     private final Rect source = new Rect(), dest = new Rect();
     private final DsMenuArt layout = new DsMenuArt();
-    private Bitmap ink, qr;
+    private Bitmap ink, qr, loops;
+    private boolean triedLoops;
+    private AlertDialog overlay;
+    private Loop overlayLoop;
     private Scene scene = Scene.CHECK;
     private boolean paused, visible;
     private int frame, confirmKey, selected, rows, seconds = -1, percent = -1;
@@ -78,10 +91,7 @@ public final class DsSetupMenu extends ViewGroup {
     }
 
     void show(Scene next, String description, String message, Bitmap code) {
-        if (scene != next) {
-            frame = 0;
-            seconds = -1;
-        }
+        if (scene != next) seconds = -1;
         scene = next;
         qr = code;
         percent = -1;
@@ -206,12 +216,12 @@ public final class DsSetupMenu extends ViewGroup {
         canvas.drawText(text, x, y + size * .32f, fallback);
     }
 
-    private void drawBundled(Canvas canvas, DsMenuArt.Sheet sheet) {
+    private void drawBundled(Canvas canvas, DsMenuArt.Sheet sheet, boolean legacyFigures) {
         int strip = 684 + frame * 228;
         sheet.draw(600, 0, 624, 96, 675, 78, 432, 66);
         sheet.draw(0, strip, 768, 228, 608, 143, 480, 143);
         sheet.draw(768, strip, 180, 120, 1090, 180, 113, 75);
-        if (scene != Scene.SCAN) sheet.draw(0, 0, 600, 684, 105, 125, 410, 468);
+        if (legacyFigures && scene != Scene.SCAN) sheet.draw(0, 0, 600, 684, 105, 125, 410, 468);
         if (scene.heading != null) line(canvas, scene.heading.text, 894,
                 Math.round(scene.headingY() * layout.headerScale), Math.round(48 * layout.headerScale), 605, true);
         if (scene == Scene.SCAN) {
@@ -231,12 +241,106 @@ public final class DsSetupMenu extends ViewGroup {
         }
     }
 
+    private boolean loadLoops() {
+        if (!triedLoops) {
+            triedLoops = true;
+            try (InputStream stream = getContext().getAssets().open("ds_setup_loops.png")) {
+                Bitmap sheet = BitmapFactory.decodeStream(stream);
+                if (sheet != null && sheet.getWidth() == 2 * Loop.SIZE
+                        && sheet.getHeight() == Loop.values().length * Loop.SIZE) loops = sheet;
+            } catch (IOException absent) {
+                // Source-only builds retain the bundled drawings.
+            }
+        }
+        return loops != null;
+    }
+
+    // Keep native dialogs and their focus, account, consent and cancellation handling.
+    void beside(AlertDialog dialog, Loop loop) {
+        Window window = dialog.getWindow();
+        if (window == null || !loadLoops()) {
+            dialog.show();
+            return;
+        }
+        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
+        int width = getWidth() > 0 ? getWidth() : metrics.widthPixels;
+        int height = getHeight() > 0 ? getHeight() : metrics.heightPixels;
+        if (width < height || width * .54f < 320 * metrics.density) {
+            // Compact windows cannot fit a second column. Keep the full dialog width.
+            LoopIcon icon = new LoopIcon(loop);
+            dialog.setIcon(icon);
+            dialog.setOnDismissListener(d -> icon.stop());
+            dialog.show();
+            return;
+        }
+        overlay = dialog;
+        overlayLoop = loop;
+        window.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        dialog.show();
+        window.setLayout(Math.round(width * .54f), WindowManager.LayoutParams.WRAP_CONTENT);
+        window.setDimAmount(0f);
+        dialog.setOnDismissListener(d -> {
+            if (overlay != dialog) return;
+            overlay = null;
+            overlayLoop = null;
+            schedule();
+            invalidate();
+        });
+        setVisibility(VISIBLE);
+        schedule();
+        invalidate();
+    }
+
+    // Use the same uptime phase in compact dialogs without allocating extra bitmaps.
+    private final class LoopIcon extends Drawable {
+        private final Loop loop;
+        private final Paint brush = new Paint(Paint.FILTER_BITMAP_FLAG);
+        private final Rect tile = new Rect();
+        private final Runnable repaint = this::invalidateSelf;
+        private boolean stopped;
+
+        LoopIcon(Loop loop) { this.loop = loop; }
+        @Override public int getIntrinsicWidth() { return Math.round(40 * DsSetupMenu.this.getResources().getDisplayMetrics().density); }
+        @Override public int getIntrinsicHeight() { return getIntrinsicWidth(); }
+        @Override public void setAlpha(int alpha) { brush.setAlpha(alpha); }
+        @Override public void setColorFilter(ColorFilter filter) { brush.setColorFilter(filter); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        @Override public void draw(Canvas canvas) {
+            long now = SystemClock.uptimeMillis();
+            boolean animate = !stopped && !paused && motionEnabled();
+            int x = (animate ? Loop.frame(now) : frame) * Loop.SIZE;
+            int y = loop.row * Loop.SIZE;
+            tile.set(x, y, x + Loop.SIZE, y + Loop.SIZE);
+            canvas.drawBitmap(loops, tile, getBounds(), brush);
+            unscheduleSelf(repaint);
+            if (animate) scheduleSelf(repaint, now + Loop.delay(now));
+        }
+        void stop() {
+            stopped = true;
+            unscheduleSelf(repaint);
+        }
+    }
+
+    private void drawLoop(Canvas canvas, Loop loop) {
+        int x = frame * Loop.SIZE, y = loop.row * Loop.SIZE;
+        source.set(x, y, x + Loop.SIZE, y + Loop.SIZE);
+        dest.set(30, 97, 556, 623);
+        canvas.drawBitmap(loops, source, dest, paint);
+    }
+
     @Override protected void onDraw(Canvas canvas) {
         if (layout.scale <= 0) return;
         if (ink == null) ink = BitmapFactory.decodeResource(getResources(), R.drawable.ds_setup_ink);
         canvas.save();
         canvas.translate(layout.left, layout.top);
         canvas.scale(layout.scale, layout.scale);
+        if (overlayLoop != null) {
+            drawLoop(canvas, overlayLoop);
+            canvas.restore();
+            return;
+        }
+        Loop loop = Loop.forScene(scene);
+        boolean replaceFigure = loop != null && loadLoops();
         DsMenuArt.Sheet sheet = (sx, sy, sw, sh, x, y, w, h) -> {
             source.set(sx, sy, sx + sw, sy + sh);
             // Compress only the heading area, never the character, QR or action rows.
@@ -248,13 +352,14 @@ public final class DsSetupMenu extends ViewGroup {
             canvas.drawBitmap(ink, source, dest, paint);
         };
         if (ink.getWidth() == 2048) {
-            DsMenuArt.draw(sheet, scene, frame, rows == 0 ? -1 : center(selected), seconds, percent);
+            DsMenuArt.draw(sheet, scene, frame, rows == 0 ? -1 : center(selected), seconds, percent, !replaceFigure);
             if (scene != Scene.EDITION) {
                 for (int i = 0; i < rows; i++) DsMenuArt.label(sheet, labels[i], 654, center(i));
             }
         } else {
-            drawBundled(canvas, sheet);
+            drawBundled(canvas, sheet, !replaceFigure);
         }
+        if (replaceFigure) drawLoop(canvas, loop);
         if (scene == Scene.CLOUD) line(canvas, "Reading Steam Cloud…", 894, 380, 48, 605, true);
         if (scene == Scene.EDITION) {
             line(canvas, "Choose an edition", 894, Math.round(353 * layout.headerScale),
@@ -286,10 +391,12 @@ public final class DsSetupMenu extends ViewGroup {
     }
 
     private void advance() {
-        if (!motionEnabled()) return;
-        frame ^= 1;
-        invalidate();
-        schedule();
+        if (visible && !paused && motionEnabled()) {
+            long now = SystemClock.uptimeMillis();
+            frame = Loop.frame(now);
+            invalidate();
+            postDelayed(tick, Loop.delay(now));
+        }
     }
 
     Runnable motionChanged;
@@ -301,8 +408,8 @@ public final class DsSetupMenu extends ViewGroup {
     private void schedule() {
         if (motionChanged != null) motionChanged.run();
         removeCallbacks(tick);
-        if (visible && scene != Scene.SCAN && hasWindowFocus() && !paused && motionEnabled())
-            postDelayed(tick, DsMenuArt.FRAME_MS);
+        boolean active = overlay != null ? overlay.isShowing() : hasWindowFocus() && scene != Scene.SCAN;
+        if (active) advance();
     }
 
     @Override public void onVisibilityAggregated(boolean isVisible) {

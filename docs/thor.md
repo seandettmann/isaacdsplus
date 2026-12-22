@@ -4,10 +4,12 @@ Read only the section needed for the current feature. Track results in PROJECT_S
 
 ## Setup and Options
 
-The private picker at `470689e` has ten provisional choices across 23 scenes.
-Use handheld #12 for 01, G6877 for 02, U1270 Hairball for 03–04,
-U1259 Polaroid for 05 and 07–09, U1284 Eternal Mom for 11 and 14.
-Preserve the other art, logo and Steam Guard QR.
+Setup picker selections (screen IDs): Warning 01, 03–05 and 07–10;
+Curled up 02; QR only 06; Drawing 11–14 and 23; Dazed 15–20 and 22;
+Light 21. Check both account paths, manual Cloud and retry dialogs.
+Verify uninterrupted 230 ms frames across matching screens, QR readability,
+pause and reduced motion, and portrait dialog icons. Source-only builds
+without ds_setup_loops.png retain legacy illustrations.
 
 The selected OLED #3 direction puts white art left, handwriting right and
 hints below. Use Options for Settings. Options uses #21 Gamekid, Saves

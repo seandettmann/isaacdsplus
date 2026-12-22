@@ -5,6 +5,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import javax.imageio.ImageIO;
 import io.github.isaacrecomp.DsMenuArt.Scene;
+import io.github.isaacrecomp.DsMenuArt.Loop;
 import io.github.isaacrecomp.DsMenuArt.Label;
 
 /** Host-side checks for setup placement, artwork, motion and controller targets. */
@@ -59,7 +60,50 @@ public final class DsMenuArtTest {
         if (args.length > 1) ImageIO.write(out, "png", new File(args[1], scene + "-" + frame + ".png"));
     }
 
+    private static void loops() throws Exception {
+        Scene[] screens = {Scene.CHECK, Scene.HOME, null, null, Scene.CONNECT, Scene.SCAN,
+                Scene.LOGIN, Scene.LICENSE, Scene.CATALOG, Scene.EDITION, Scene.DOWNLOAD,
+                Scene.RECONNECT, Scene.VERIFY, Scene.CLOUD, Scene.PAUSED, Scene.START_FAILED,
+                Scene.PAUSED, null, Scene.STORAGE, Scene.STORAGE, Scene.UNSUPPORTED, null, null};
+        int[] picks = {17,9,17,17,17,0,17,17,17,17,13,13,13,13,10,10,10,10,10,10,11,10,13};
+        int[] pickerByRow = {17,9,13,10,11};
+        for (int i = 0; i < screens.length; i++) {
+            Loop loop = screens[i] != null ? Loop.forScene(screens[i])
+                    : i == 17 || i == 21 ? Loop.DAZED : Loop.account(i == 22);
+            check((loop == null ? 0 : pickerByRow[loop.row]) == picks[i], "screen " + (i + 1));
+        }
+        for (Scene scene : Scene.values()) {
+            DsMenuArt.draw((sx, sy, sw, sh, x, y, w, h) -> {
+                check(sy >= 1380, "old figure remains " + scene);
+            }, scene, 1, 500, 30, 80, false);
+        }
+        for (long now : new long[]{0, 229, 230, 459, 460, 4294967297L}) {
+            long delay = Loop.delay(now);
+            check(delay > 0 && delay <= 230 && (now + delay) % 230 == 0, "phase delay");
+            check(Loop.frame(now) == Loop.frame(now + delay - 1), "frame restarted");
+            check(Loop.frame(now) != Loop.frame(now + delay), "frame stalled");
+        }
+        File file = new File("android/app/src/main/assets/ds_setup_loops.png");
+        if (!file.isFile()) return;
+        BufferedImage atlas = ImageIO.read(file);
+        int size = Loop.SIZE;
+        check(atlas.getWidth() == size * 2 && atlas.getHeight() == size * 5, "loop sheet");
+        for (Loop loop : Loop.values()) {
+            int changes = 0, first = 0, second = 0;
+            for (int y = loop.row * size; y < (loop.row + 1) * size; y++)
+                for (int x = 0; x < size; x++) {
+                    int a = atlas.getRGB(x, y) & 255, b = atlas.getRGB(x + size, y) & 255;
+                    if (a > 128) first++;
+                    if (b > 128) second++;
+                    if (Math.abs(a - b) > 32) changes++;
+                }
+            check(first > 500 && second > 500 && changes > 500, "missing motion " + loop);
+        }
+        System.out.println("PASS: private loop sheet and 10 distinct frame positions");
+    }
+
     public static void main(String[] args) throws Exception {
+        loops();
         layout(1920,1080,2.5f); layout(1280,720,2); layout(844,390,1);
         layout(2340,1080,3.5f); layout(960,540,2); layout(800,480,1); layout(720,1280,2);
         for (DsSetupTimer.Stage stage : DsSetupTimer.Stage.values()) {
@@ -67,7 +111,7 @@ public final class DsMenuArtTest {
             check((scene == Scene.SCAN) == (stage == DsSetupTimer.Stage.SCAN), "QR stage");
             check((scene == Scene.CONNECT) == stage.beforeCode(), "connection stage");
         }
-        if (args.length == 0) { System.out.println("PASS: layout only (private sheet absent)"); return; }
+        if (args.length == 0) { System.out.println("PASS: layout, setup mappings and timing (legacy sheet absent)"); return; }
         BufferedImage ink = ImageIO.read(new File(args[0]));
         if (ink.getWidth() == 1440) {
             check(ink.getHeight() == 1824, "DS+ sheet size");

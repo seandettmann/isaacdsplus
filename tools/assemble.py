@@ -53,6 +53,7 @@ def assemble(out, archive, art):
 def install_art(out, art):
     main = out/'android/app/src/main'
     destinations = {
+        'ds_setup_loops.png': main/'assets',
         'ds_setup_ink.png': main/'res/drawable-nodpi',
         'ds_mom_portrait.png': main/'res/drawable-xxxhdpi',
         'ds_isaac_oled.png': main/'res/drawable-nodpi',

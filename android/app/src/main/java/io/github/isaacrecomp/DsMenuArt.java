@@ -2,7 +2,34 @@ package io.github.isaacrecomp;
 
 /** Source rectangles in ds_setup_ink.png and placement in the 1280 x 720 design. */
 final class DsMenuArt {
-    static final int FRAME_MS = 220;
+    static final int FRAME_MS = 230;
+
+    // Two columns in ds_setup_loops.png. Keep row numbers independent of enum order.
+    enum Loop {
+        WARNING(0), CURLED(1), DRAWING(2), DAZED(3), LIGHT(4);
+        static final int SIZE = 512;
+        final int row;
+        Loop(int row) { this.row = row; }
+
+        static Loop forScene(Scene scene) {
+            switch (scene) {
+                case CHECK: case CONNECT: case LOGIN: case LICENSE: case CATALOG: case EDITION:
+                    return WARNING;
+                case HOME: return CURLED;
+                case DOWNLOAD: case RECONNECT: case VERIFY: case CLOUD: return DRAWING;
+                case START_FAILED: case PAUSED: case STORAGE: return DAZED;
+                case UNSUPPORTED: return LIGHT;
+                case SCAN: return null;
+                default: throw new AssertionError(scene);
+            }
+        }
+
+        static Loop account(boolean manual) { return manual ? DRAWING : WARNING; }
+
+        // A shared monotonic phase survives scene changes, progress updates and QR challenges.
+        static int frame(long uptime) { return (int) ((uptime / FRAME_MS) & 1); }
+        static long delay(long uptime) { return FRAME_MS - uptime % FRAME_MS; }
+    }
     enum Label {
         STEAM("Sign in with Steam"),
         LOCAL("Use local files"),
@@ -76,12 +103,17 @@ final class DsMenuArt {
     }
 
     static void draw(Sheet sheet, Scene scene, int frame, int selectedY, int seconds, int percent) {
+        draw(sheet, scene, frame, selectedY, seconds, percent, true);
+    }
+
+    static void draw(Sheet sheet, Scene scene, int frame, int selectedY, int seconds, int percent,
+                     boolean legacyFigures) {
         sheet.draw(0, 1380, 660, 312, 625, 62, 550, 260);
-        if (scene == Scene.HOME || scene == Scene.EDITION) {
+        if (legacyFigures && (scene == Scene.HOME || scene == Scene.EDITION)) {
             figure(sheet, frame, 36, 163, 360, 370);
             figure(sheet, 2 + frame, 384, 337, 212, 202);
         } else {
-            if (scene.tile >= 0) figure(sheet, scene.tile + frame, 60, 132, 500, 460);
+            if (legacyFigures && scene.tile >= 0) figure(sheet, scene.tile + frame, 60, 132, 500, 460);
             if (scene.heading != null) label(sheet, scene.heading, 565, scene.headingY());
         }
         if (selectedY >= 0) sheet.draw(frame * 60, 1700, 60, 60, 614, selectedY - 30, 60, 60);
