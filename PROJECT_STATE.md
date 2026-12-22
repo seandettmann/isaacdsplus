@@ -2,9 +2,12 @@
 
 ## Current build
 
-Stable v0.0.16 shipped from `d7f1abf`, code 218. Develop includes intro fly
-and title welcome (`1e8a5e4`), Cocoon export and read-only achievements
-(`5d75b18`), and two-way Steam Cloud (`e8a658e`, checks passed).
+[v0.0.17-test.29](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.17-test.29)
+shipped from `e4ff76f`, Android code 221. Stable remains v0.0.16, code 218.
+[Run 8](https://github.com/seandettmann/isaacdsplus/actions/runs/51140556478)
+passed host checks, Android release unit tests, ARM64 packaging, signer and
+alignment verification. Confirmed prerelease label, tag commit and completed
+28.1 MB APK download. Thor and live Steam testing remain open.
 
 ## Active objective
 
@@ -13,11 +16,11 @@ Private art pin `ed34ee7` adds five two-frame loops. Matching screens share
 a 230 ms clock. Steam Guard keeps its QR code. Native dialogs use side
 art in landscape and animated icons in compact windows.
 
-Local checks verified mappings, timing, seven layouts, private frames,
-six asset checksums and rejection of altered art. Local full assembly lacked
-`rt/`. [GitHub Actions 51130019882](https://github.com/seandettmann/isaacdsplus/actions/runs/51130019882)
-passed workflow, assembly, full host and unsigned Android resource, Java
-and unit checks. No APK, release, Thor or live Steam test.
+Test 29 includes held fire, intro and title changes, Options, HUD and
+banners, Cocoon export, read-only achievements and opt-in two-way Cloud.
+Setup mapping, timing, layouts and private frame checks passed before release.
+A partial local checkout lacked the signer checksum for assembly. GitHub
+completed full assembly and signed verification.
 
 ## Pending device verification
 
