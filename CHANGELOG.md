@@ -3,7 +3,9 @@
 - The lower screen shows a fly on black during the intro and switches to the welcome screen at the title. Try both watching and skipping the intro.
 - Pickup banners now fit the text on the upper screen. The lower HUD rearranges pickups, trinkets and pocket items.
 - Try the revised Options note and controller navigation. Start still pauses the game.
-- Test launching and resuming from Cocoon. Steam achievements are read-only. DS+ does not upload saves or unlock achievements on Steam.
+- Test launching and resuming from Cocoon. Steam achievements are read-only. DS+ cannot unlock achievements on Steam.
+- Setup includes new animated artwork. Check Steam Guard QR readability and try holding a fire button through a doorway.
+- Save Management offers opt-in two-way Steam Cloud sync. Uploads can change your Steam save. Live sync is unverified. Back up both saves, close the PC game and use disposable progress. Select **Sync now** before switching devices. Suspended runs stay local.
 - Export a recovery copy before testing suspended runs or importing saves.
 
 ## 0.0.16
