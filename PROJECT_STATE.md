@@ -2,12 +2,12 @@
 
 ## Current build
 
-[v0.0.17-test.30](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.0.17-test.30)
-shipped from `0be4903`, Android code 222. Stable remains v0.0.16, code 218.
-[Run 9](https://github.com/seandettmann/isaacdsplus/actions/runs/51250211807)
+[Stable v0.1.0](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.1.0)
+shipped from `3128cc3`, Android code 223, up from test.30 code 222.
+[Run 10](https://github.com/seandettmann/isaacdsplus/actions/runs/51261305652)
 passed host checks, release unit tests, ARM64 packaging, signer and
-alignment verification. Confirmed prerelease flag and tag commit. Public
-APK download matched GitHub’s size (29,445,401 bytes) and SHA-256.
+alignment verification. Confirmed latest stable status, tag and main SHA.
+The public APK matched GitHub’s size (29,445,385 bytes) and SHA-256.
 
 ## Active objective
 
@@ -18,11 +18,10 @@ the supplied schema. Keep the original chapter 11 IDs. Missing stat blocks
 stay pending. Offline tests covered first unlock, lost replies and account
 isolation.
 
-`896ca1e` fixed the Android fixture compilation failure in run 19.
-[Run 20](https://github.com/seandettmann/isaacdsplus/actions/runs/51247945153)
-passed workflow helpers, assembly, full host suite and unsigned Android
-resources, Java and unit tests. The signed workflow skipped the redundant
-unsigned step and verified the release build.
+The stable release keeps test.30 gameplay and settings. Only metadata
+and documentation changed. [Run 21](https://github.com/seandettmann/isaacdsplus/actions/runs/51260867480)
+passed the assembled host suite and unsigned Android resources, Java
+and unit tests. CI covered the missing local javac.
 
 ## Pending device verification
 
