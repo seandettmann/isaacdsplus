@@ -49,8 +49,22 @@ Assign the Steam 113200 export manually. Approved private art uses #33 OLED
 launcher/icon, G7468 OLED hero, DS+ white at 100%. Reference routing is
 CocoonFE 2691e5e on Windows. Check Thor resume, hero overlay and Rebirth isolation.
 
-Save Management → Achievements → Check Steam excludes historical baselines.
-99 IDs match archives Nemirtingas 1e421eb and GaBoron a7bb209, with 27,522
-simulated checks. Eternal chapter 11 slots 91,92,96,93,97,94,95 conflict with
-several Steam titles. Never infer translation from names. Keep the writer
-disabled and allowlist empty pending FlashAchievements.exe and live stat evidence.
+Launcher → Local achievements → Check Steam sets a baseline per account,
+storage root and edition. Check again after a stock unlock. Compare the
+proposed Steam title and ID before confirming a permanent send. Verify
+readback in Steam and ensure a second check offers no duplicate. Test
+offline recovery, account changes and imported saves without sending.
+
+App 113200 uses 52 / 84 / 99 IDs. The Windows helper forwards arguments
+unchanged. Preserve original chapter 11 IDs even when titles disagree.
+The schema uses numeric child keys and skips stat 3 bit 20. Never infer
+unreported stat values or map by title.
+
+On Thor, keep the PC game closed. With a remembered account and save sync
+off, open Steam Cloud → Sync settings → Achievements. Confirm it defaults
+off. Enable it before playing, earn one new unlock offline, then reconnect
+and return to title or pause the app. Check now should confirm it once.
+Verify the unlock independently in Steam. Try again with save sync enabled.
+Check that turning achievements off leaves save sync alone and that signing
+out clears achievement consent. Never test with disposable unlocks on an
+account where permanent awards are unwanted.

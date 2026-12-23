@@ -17,23 +17,40 @@ final class DsSteamStatsWriter extends ClientMsgHandler {
     private volatile Long job;
 
     void store(DsSteamSession session,int crc,Map<Integer,Integer> changes) throws Exception {
-        if(!DsAchievementQueue.UPLOADS_ENABLED || job!=null || changes.isEmpty() || crc==0)
-            throw new IllegalStateException();
         long id=session.client.getHandler(SteamUser.class).getSteamID().convertToUInt64();
         if(!Long.toString(id).equals(session.verifiedId))throw new IllegalStateException();
+        ClientMsgProtobuf<CMsgClientStoreUserStats2.Builder> message=begin(id,crc,changes,session.client.getNextJobID());
+        session.checkActive();
+        session.client.send(message);
+        if(!session.await(response()))throw new IOException("Steam did not confirm stats");
+    }
+
+    CompletableFuture<Boolean> response(){return accepted;}
+
+    ClientMsgProtobuf<CMsgClientStoreUserStats2.Builder> begin(long id,int crc,Map<Integer,Integer> changes,
+            in.dragonbra.javasteam.types.JobID source){
+        if(job!=null || changes.isEmpty() || crc==0)throw new IllegalStateException();
+        ClientMsgProtobuf<CMsgClientStoreUserStats2.Builder> message=request(id,crc,changes);
+        message.setSourceJobID(source);
+        job=message.getSourceJobID().getValue();
+        return message;
+    }
+
+    static ClientMsgProtobuf<CMsgClientStoreUserStats2.Builder> request(long id,int crc,Map<Integer,Integer> changes){
         ClientMsgProtobuf<CMsgClientStoreUserStats2.Builder> message=
                 new ClientMsgProtobuf<>(CMsgClientStoreUserStats2.class,EMsg.ClientStoreUserStats2);
-        message.setSourceJobID(session.client.getNextJobID());
         CMsgClientStoreUserStats2.Builder body=message.getBody();
         body.setGameId(DsSteamSession.APP).setSettorSteamId(id).setSetteeSteamId(id)
                 .setCrcStats(crc).setExplicitReset(false);
         for(Map.Entry<Integer,Integer> change:changes.entrySet())
             body.addStats(CMsgClientStoreUserStats2.Stats.newBuilder()
                     .setStatId(change.getKey()).setStatValue(change.getValue()));
-        session.checkActive();
-        job=message.getSourceJobID().getValue();
-        session.client.send(message);
-        if(!session.await(accepted))throw new IOException("Steam did not confirm stats");
+        return message;
+    }
+
+    static boolean confirmed(CMsgClientStoreUserStatsResponse.Builder body){
+        return body.getGameId()==DsSteamSession.APP && body.hasEresult() &&
+                body.getEresult()==1 && !body.getStatsOutOfDate() && body.getStatsFailedValidationCount()==0;
     }
 
     @Override public void handleMsg(IPacketMsg packet){
@@ -42,9 +59,7 @@ final class DsSteamStatsWriter extends ClientMsgHandler {
         try{
             ClientMsgProtobuf<CMsgClientStoreUserStatsResponse.Builder> reply=
                     new ClientMsgProtobuf<>(CMsgClientStoreUserStatsResponse.class,packet);
-            CMsgClientStoreUserStatsResponse.Builder body=reply.getBody();
-            accepted.complete(body.getGameId()==DsSteamSession.APP && body.hasEresult() &&
-                    body.getEresult()==1 && !body.getStatsOutOfDate() && body.getStatsFailedValidationCount()==0);
+            accepted.complete(confirmed(reply.getBody()));
         }catch(RuntimeException invalid){
             accepted.completeExceptionally(invalid);
         }

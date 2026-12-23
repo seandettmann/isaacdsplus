@@ -32,6 +32,7 @@ public class DsSteamAchievementsTest {
         checkConflicts();
         checkHistory();
         checkQueue();
+        checkVerifiedSchema();
         checkInterruptedBatch();
         // IsaacRecomp 40fa1534, gen/{og,wotl,eternal}/gen_0.cpp. Hash the
         // acnam initializer and pushes in slot order, including zero placeholders.
@@ -122,23 +123,16 @@ public class DsSteamAchievementsTest {
         DsAchievementQueue start=new DsAchievementQueue(null,"A",ids,saved,saved,states);
         saved.set(0,3);
         DsAchievementQueue queued=new DsAchievementQueue(start.checkpoint,"A",ids,saved,saved,states);
-        require(queued.matches("A",ids) && !queued.matches("B",ids) && !queued.matches("A",new String[0]));
-        java.util.List<Integer> sent=new java.util.ArrayList<>();
-        try{
-            DsAchievementQueue.submitVerified(queued.review,saved,i->{
-                sent.add(i);
-                if(i==1)throw new java.io.IOException("Lost acknowledgement");
-            });
-            throw new AssertionError();
-        }catch(java.io.IOException expected){}
-        require(sent.equals(Arrays.asList(0,1)) && queued.pending.cardinality()==3);
+        BitSet batch=DsAchievementQueue.revalidate(queued.checkpoint,"A",ids,queued.review,saved,saved,states);
+        require(batch.equals(saved) && queued.pending.cardinality()==3);
+        reject(()->DsAchievementQueue.revalidate(queued.checkpoint,"A",new String[]{"one","two","changed"},
+                batch,saved,saved,states));
 
         // First confirmed, second unresolved, third still locked.
         states[0]=3;states[1]=1;
         DsAchievementQueue retry=new DsAchievementQueue(queued.checkpoint,"A",ids,saved,saved,states);
-        sent.clear();
-        DsAchievementQueue.submitVerified(retry.review,saved,sent::add);
-        require(sent.equals(java.util.Collections.singletonList(2)) && retry.pending.cardinality()==2);
+        BitSet remaining=DsAchievementQueue.revalidate(retry.checkpoint,"A",ids,retry.review,saved,saved,states);
+        require(remaining.cardinality()==1 && remaining.get(2) && retry.pending.cardinality()==2);
 
         // The lost acknowledgement was a success. Never replay that request.
         states[1]=3;states[2]=3;
@@ -178,17 +172,18 @@ public class DsSteamAchievementsTest {
         DsAchievementQueue other=new DsAchievementQueue(disk,"B",ids,saved,history,states);
         require(other.reset && other.pending.isEmpty());
         require(new DsAchievementQueue(other.checkpoint,"A",ids,saved,history,states).pending.isEmpty());
-        offline.dispatch(i->{throw new AssertionError("Uploads disabled");});
-        BitSet verified=new BitSet(); verified.set(1);
-        try{
-            DsAchievementQueue.submitVerified(offline.review,verified,i->{throw new java.io.IOException();});
-            throw new AssertionError();
-        }catch(java.io.IOException expected){}
+        require(DsAchievementQueue.revalidate(disk,"A",ids,offline.review,saved,history,states).equals(offline.review));
+        reject(()->DsAchievementQueue.revalidate(disk,"B",ids,offline.review,saved,history,states));
+        reject(()->DsAchievementQueue.revalidate(first.checkpoint,"A",ids,offline.review,saved,history,states));
+        reject(()->DsAchievementQueue.revalidate(disk,"A",ids,offline.review,saved,missing,states));
+        reject(()->DsAchievementQueue.revalidate(disk,"A",ids,offline.review,new BitSet(),history,states));
+        reject(()->DsAchievementQueue.revalidate(disk,"A",ids,offline.pending,saved,history,states));
+        byte[] earned=states.clone();earned[1]=3;
+        require(DsAchievementQueue.revalidate(disk,"A",ids,offline.review,saved,history,earned).isEmpty());
         states[2]=2;
         DsAchievementQueue retry=new DsAchievementQueue(disk,"A",ids,saved,history,states);
-        java.util.List<Integer> sent=new java.util.ArrayList<>();
-        DsAchievementQueue.submitVerified(retry.review,verified,sent::add);
-        require(sent.equals(java.util.Collections.singletonList(1)) && retry.pending.get(1));
+        BitSet sent=DsAchievementQueue.revalidate(disk,"A",ids,offline.review,saved,history,states);
+        require(sent.cardinality()==1 && sent.get(1) && retry.pending.get(1));
         states[1]=3;
         DsAchievementQueue confirmed=new DsAchievementQueue(retry.checkpoint,"A",ids,saved,history,states);
         require(!confirmed.pending.get(1) && confirmed.review.get(2));
@@ -196,5 +191,37 @@ public class DsSteamAchievementsTest {
         require(new DsAchievementQueue(confirmed.checkpoint,"A",ids,saved,history,states).review.isEmpty());
         reject(()->new DsAchievementQueue(disk,"A",ids,saved,null,states));
         reject(()->new DsAchievementQueue(disk,"A",ids,saved,history,new byte[1]));
+    }
+
+    static void checkVerifiedSchema(){
+        DsSteamAchievements data=new DsSteamAchievements();
+        String[] all=DsCatalog.IDS[2];
+        for(int i=0;i<all.length;i++){
+            int position=DsCatalog.POSITIONS[i];
+            if(all[i]==null){require(position==-1);continue;}
+            require(position>=32 && position<=131 && position!=116);
+            data.bit(position/32,position%32,all[i],"Untrusted title");
+        }
+        require(data.verifiedSchema());
+        for(int block=1;block<=4;block++)data.stat(block,block==3?1<<20:0);
+        BitSet one=new BitSet();one.set(1);
+        reject(()->data.verifiedChanges(all,one));
+        data.crc=1;
+        for(String[] ids:DsCatalog.IDS){
+            for(int i=0;i<ids.length;i++){
+                BitSet bit=new BitSet();bit.set(i);
+                if(ids[i]==null){reject(()->data.verifiedChanges(ids,bit));continue;}
+                int pos=DsCatalog.POSITIONS[i],block=pos/32;
+                int mask=(block==3?1<<20:0)|(1<<(pos%32));
+                require(data.verifiedChanges(ids,bit).equals(java.util.Map.of(block,mask)));
+            }
+        }
+        String[] swapped=all.clone();swapped[91]=all[92];swapped[92]=all[91];
+        reject(()->data.verifiedChanges(swapped,one));
+        data.timestamps(2,java.util.List.of(42));
+        reject(()->data.verifiedChanges(all,one));
+        data.bit(3,20,"unexpected",null);
+        require(!data.verifiedSchema());
+        reject(()->data.verifiedChanges(all,one));
     }
 }

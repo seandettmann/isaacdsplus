@@ -93,16 +93,12 @@ final class DsSteamSession {
         newClient();
     }
 
-    private DsSteamStatsWriter writer;
-
     private void newClient() {
         client = new SteamClient(SteamConfiguration.create(builder -> builder
                 .withConnectionFactory(transport).withProtocolTypes(ProtocolTypes.WEB_SOCKET)
                 .withDirectoryFetch(false).withHttpClient(http)), scope);
-        if(DsAchievementQueue.UPLOADS_ENABLED){
-            writer=new DsSteamStatsWriter();
-            client.addHandler(writer);
-        }
+        // Register before connection so packet dispatch never races a handler change.
+        client.addHandler(new DsSteamStatsWriter());
         apps = client.getHandler(SteamApps.class);
     }
 
@@ -229,36 +225,46 @@ final class DsSteamSession {
         for(Stats stat:data.getStats())snapshot.stat(stat.getStatId(),stat.getStatValue());
         for(AchievementBlocks block:data.getAchievementBlocks())
             snapshot.timestamps(block.getAchievementId(),block.getUnlockTime());
-        for(KeyValue block:data.getSchemaKeyValues().get("stats").getChildren()){
-            for(KeyValue bit:block.get("bits").getChildren()){
-                snapshot.bit(Integer.parseInt(block.getName()),Integer.parseInt(bit.get("bit").getValue()),
-                        bit.get("name").getValue(),
-                        bit.get("display").get("name").get("english").getValue());
-            }
-        }
+        readSchema(snapshot,data.getSchemaKeyValues());
         checkActive();
         return snapshot;
     }
 
-    // Separate from readAchievements. A store acknowledgement alone never
-    // retires pending flags. Reconciliation uses the returned snapshot.
-    DsSteamAchievements submitAchievements(DsAchievementQueue queue,java.io.File root,int edition) throws Exception {
+    static void readSchema(DsSteamAchievements snapshot,KeyValue schema){
+        if(!Integer.toString(APP).equals(schema.getName()))throw new IllegalArgumentException();
+        for(KeyValue block:schema.get("stats").getChildren()){
+            for(KeyValue bit:block.get("bits").getChildren()){
+                snapshot.bit(Integer.parseInt(block.getName()),Integer.parseInt(bit.getName()),
+                        bit.get("name").getValue(),
+                        bit.get("display").get("name").get("english").getValue());
+            }
+        }
+    }
+
+    // Manual and background requests share the same read/merge/store/readback transaction.
+    private static final Object AWARDS=new Object();
+    DsSteamAchievements submitAchievements(File root,int edition,String checkpoint,
+            java.util.BitSet requested,String expected) throws Exception {
+        return syncAchievements(root,edition,checkpoint,java.util.Objects.requireNonNull(requested),expected).snapshot;
+    }
+
+    DsAchievementSync.Result syncAchievements(File root,int edition,String checkpoint,
+            java.util.BitSet selection,String expected) throws Exception {
         try {
-            if(!DsAchievementQueue.UPLOADS_ENABLED || account==null || account.expectedId()==null)
+            if(selection==null && (account==null || !expected.equals(account.expectedId())))
                 throw new IllegalStateException();
-            String[] ids=DsCatalog.IDS[edition];
-            java.util.BitSet batch=new java.util.BitSet();
-            queue.dispatch(batch::set);
-            if(batch.isEmpty())throw new IllegalStateException();
             authenticate();
-            if(!queue.matches(DsCloudPull.scope(verifiedId,root,edition),ids))
-                throw new IllegalStateException();
-            DsSteamAchievements current=fetchAchievements();
-            java.util.Map<Integer,Integer> changes=current.changes(ids,batch);
-            if(changes.isEmpty())return current;
-            if(!verifiedId.equals(account.expectedId()))throw new IllegalStateException();
-            writer.store(this,current.crc,changes);
-            return fetchAchievements();
+            if(!verifiedId.equals(expected))throw new IllegalStateException();
+            synchronized(AWARDS){
+                checkActive();
+                return new DsAchievementSync(root,edition,verifiedId).run(checkpoint,selection,new DsAchievementSync.Remote(){
+                    public DsSteamAchievements read() throws Exception {return fetchAchievements();}
+                    public void store(int crc,java.util.Map<Integer,Integer> changes) throws Exception {
+                        view.stage(DsSetupTimer.Stage.CLOUD,"Sending earned achievements…");
+                        client.getHandler(DsSteamStatsWriter.class).store(DsSteamSession.this,crc,changes);
+                    }
+                });
+            }
         } finally {
             close();
         }

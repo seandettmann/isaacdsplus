@@ -11,9 +11,6 @@ import java.util.Set;
  */
 final class DsAchievementQueue {
     private static final char OPEN='0', EXCLUDED='1', WAITING='2';
-    static final boolean UPLOADS_ENABLED=false;
-    private final String scope;
-    private final String[] catalog;
     final String checkpoint;
     final boolean reset;
     final BitSet pending=new BitSet();
@@ -30,8 +27,6 @@ final class DsAchievementQueue {
     DsAchievementQueue(String previous,String scope,String[] ids,BitSet saved,BitSet history,byte[] steam){
         if(scope==null || scope.isEmpty() || saved==null || history==null ||
                 steam==null || steam.length!=ids.length)throw new IllegalArgumentException();
-        this.scope=scope;
-        catalog=ids.clone();
         String prefix=scope+"|"+java.util.Arrays.hashCode(ids)+"|";
         int end=prefix.length()+ids.length;
         String old=previous!=null && previous.startsWith(prefix) && previous.length()>end
@@ -59,22 +54,21 @@ final class DsAchievementQueue {
         checkpoint=seal(next.toString());
     }
 
-    // A schema name is not proof of a gameplay event. No slot is approved yet.
-    // Never retire a request on send. Only a subsequent Steam read can confirm it.
-    interface Sender { void submit(int slot) throws Exception; }
-
-    boolean matches(String accountScope,String[] ids){
-        return scope.equals(accountScope) && java.util.Arrays.equals(catalog,ids);
-    }
-
-    void dispatch(Sender sender) throws Exception {
-        if(!UPLOADS_ENABLED)return;
-        submitVerified(review,new BitSet(),sender);
-    }
-
-    static void submitVerified(BitSet locked,BitSet verified,Sender sender) throws Exception {
-        BitSet batch=(BitSet)locked.clone();
-        batch.and(verified);
-        for(int i=batch.nextSetBit(0);i>=0;i=batch.nextSetBit(i+1))sender.submit(i);
+    // The checkpoint must already mark every requested slot WAITING.
+    // A flag becoming eligible during authentication needs its own review.
+    static BitSet revalidate(String checkpoint,String scope,String[] ids,BitSet requested,
+            BitSet saved,BitSet observed,byte[] states){
+        DsAchievementQueue fresh=new DsAchievementQueue(checkpoint,scope,ids,saved,observed,states);
+        if(fresh.reset || requested.isEmpty() || requested.length()>ids.length)
+            throw new IllegalArgumentException();
+        int start=checkpoint.lastIndexOf('|')-ids.length;
+        BitSet batch=new BitSet();
+        for(int i=requested.nextSetBit(0);i>=0;i=requested.nextSetBit(i+1)){
+            if(checkpoint.charAt(start+i)!=WAITING)throw new IllegalArgumentException();
+            if(states[i]==DsSteamAchievements.EARNED)continue;
+            if(!fresh.review.get(i))throw new IllegalArgumentException();
+            batch.set(i);
+        }
+        return batch;
     }
 }

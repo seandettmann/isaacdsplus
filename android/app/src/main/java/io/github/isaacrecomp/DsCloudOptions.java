@@ -65,6 +65,24 @@ final class DsCloudOptions {
         return time==0?"No checks yet":java.text.DateFormat.getDateTimeInstance().format(new Date(time))+
                 "\n"+prefs.getString("summary","No details available");
     }
+    // Separate consent per edition, cleared with the remembered account.
+    String awards(int edition,String scope){
+        String checkpoint=prefs.getString("awards-"+edition,null);
+        return scope!=null && account()!=null && checkpoint!=null && checkpoint.startsWith(scope+"|")
+                ? checkpoint : null;
+    }
+    boolean updateAwards(int edition,String expected,String previous,String next){
+        synchronized(LOCK){
+            if(expected==null || !expected.equals(account()))return false;
+            String key="awards-"+edition;
+            if(previous!=null && !previous.equals(prefs.getString(key,null)))return false;
+            return prefs.edit().putString(key,next).commit();
+        }
+    }
+    String awardStatus(int edition){return prefs.getString("award-status-"+edition,"");}
+    void awardStatus(int edition,String message){
+        prefs.edit().putString("award-status-"+edition,message).apply();
+    }
     String uploadScope(){return automatic()==null?null:prefs.getString("upload",null);}
     long clientId(){return prefs.getLong("client",0);}
     boolean allowUploads(String scope){

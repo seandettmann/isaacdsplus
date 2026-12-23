@@ -45,6 +45,7 @@ public class DsSetupActivity extends Activity {
     // Only the non-exported activity may return save bytes to its caller.
     public static final class Cloud extends DsSetupActivity {}
     private boolean achievements;
+    private long[] achievementRequest;
     private final boolean cloud = this instanceof Cloud;
     // One active attempt and room for one cancelled library call winding down.
     // Never put Retry behind a blocking network operation.
@@ -176,6 +177,7 @@ public class DsSetupActivity extends Activity {
         if (DsThorKeys.THOR) fly = new DsSetupFly(this, menu);
         options=new DsCloudOptions(this);
         achievements=cloud && getIntent().getBooleanExtra("achievements",false);
+        if(achievements)achievementRequest=getIntent().getLongArrayExtra("requested");
         if (cloud) steamOptions(); else check(false);
     }
 
@@ -233,6 +235,12 @@ public class DsSetupActivity extends Activity {
         if(optionalRead){offline(summary);return;}
         if(achievements){
             stopTimer();
+            if(achievementRequest!=null){
+                new AlertDialog.Builder(this).setTitle("Steam confirmation unavailable")
+                        .setMessage("Check Steam again before retrying. Some achievements may already be unlocked.")
+                        .setPositiveButton("Back",(d,w)->finish()).setOnCancelListener(d->finish()).show();
+                return;
+            }
             new AlertDialog.Builder(this).setTitle("Steam achievements")
                     .setMessage("Couldn’t verify Steam achievements. No progress was changed.")
                     .setPositiveButton("Try again",(d,w)->steamOptions())
@@ -333,6 +341,28 @@ public class DsSetupActivity extends Activity {
         if(cloud)menu.setVisibility(View.INVISIBLE);
         if(achievements){
             String account=options.account();
+            if(achievementRequest!=null){
+                int edition=getIntent().getIntExtra("edition",-1);
+                String expected=getIntent().getStringExtra("expected");
+                java.util.BitSet batch=java.util.BitSet.valueOf(achievementRequest);
+                if(edition<0 || edition>=DsCatalog.IDS.length || batch.isEmpty() ||
+                        batch.length()>DsCatalog.IDS[edition].length || expected==null ||
+                        !expected.matches("[0-9]{17}") || (account!=null && !account.equals(expected))){
+                    finish();
+                    return;
+                }
+                String[] labels=getIntent().getStringArrayExtra("labels");
+                if(labels==null || labels.length!=DsCatalog.IDS[edition].length){finish();return;}
+                StringBuilder list=new StringBuilder();
+                for(int i=batch.nextSetBit(0);i>=0;i=batch.nextSetBit(i+1))
+                    list.append("\n").append(labels[i]);
+                new AlertDialog.Builder(this).setTitle("Unlock on Steam?")
+                        .setMessage(DsProgress.TITLES[edition]+" • Steam ID ending "+expected.substring(13)+
+                                "\nThis will permanently unlock these achievements on your account. Close the PC game first.\n"+list)
+                        .setPositiveButton("Send to Steam",(d,w)->signIn(account,account!=null,false,false))
+                        .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
+                return;
+            }
             new AlertDialog.Builder(this).setTitle("Steam achievements")
                     .setMessage("Read achievements for The Binding of Isaac (2011). No uploads or save changes.")
                     .setPositiveButton(account==null?"Sign in with Steam Guard":"Use remembered account",
@@ -399,8 +429,14 @@ public class DsSetupActivity extends Activity {
                 if(remember)session.account=options.session(expected,pull,session.view);
                 step = DsSetupTimer.Startup.INSTALL;
                 if(achievements){
-                    DsSteamAchievements snapshot=session.readAchievements();
+                    DsSteamAchievements snapshot=achievementRequest==null ? session.readAchievements() :
+                            session.submitAchievements(DsStorage.resolveRootDir(this,false),
+                                    getIntent().getIntExtra("edition",-1),getIntent().getStringExtra("checkpoint"),
+                                    java.util.BitSet.valueOf(achievementRequest),getIntent().getStringExtra("expected"));
                     Intent comparison=new Intent().putExtra("verifiedAccount",session.verifiedId);
+                    comparison.putExtra("verifiedSchema",snapshot.verifiedSchema());
+                    if(achievementRequest!=null)comparison.putExtra("requested",achievementRequest)
+                            .putExtra("edition",getIntent().getIntExtra("edition",-1));
                     boolean matched=false;
                     for(int i=0;i<DsCatalog.IDS.length;i++){
                         byte[] states=snapshot.match(DsCatalog.IDS[i]);

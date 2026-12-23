@@ -42,6 +42,31 @@ final class DsSteamAchievements {
             titles.put(name,title.replace('\n',' ').replace('\r',' ').trim());
     }
 
+    // Compare the complete live schema with the original helper inputs.
+    // Titles can disagree with gameplay, especially in chapter 11.
+    boolean verifiedSchema(){
+        String[] ids=DsCatalog.IDS[2];
+        if(names.size()!=99 || ids.length!=DsCatalog.POSITIONS.length)return false;
+        for(int i=0;i<ids.length;i++){
+            int expected=DsCatalog.POSITIONS[i];
+            if(ids[i]==null ? expected!=-1 : expected<0 || !Long.valueOf(expected).equals(names.get(ids[i])))
+                return false;
+        }
+        return true;
+    }
+
+    Map<Integer,Integer> verifiedChanges(String[] ids,BitSet batch){
+        if(!verifiedSchema() || crc==0 || ids.length>DsCatalog.POSITIONS.length)
+            throw new IllegalArgumentException();
+        for(int i=0;i<ids.length;i++)
+            if(!java.util.Objects.equals(ids[i],DsCatalog.IDS[2][i]))throw new IllegalArgumentException();
+        Map<Integer,Integer> result=changes(ids,batch);
+        for(int block:result.keySet())
+            if((timestampMasks.getOrDefault(block,0)&~masks.get(block))!=0)
+                throw new IllegalArgumentException();
+        return result;
+    }
+
     // A display title is evidence for review only. Never use it as a lookup key.
     String[] details(String[] ids){
         String[] result=new String[ids.length];

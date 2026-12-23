@@ -19,6 +19,8 @@ public final class DsAchievementsActivity extends Activity {
     private boolean reviewing;
     private String verifiedAccount;
     private BitSet preview;
+    private String checkpoint;
+    private boolean verifiedSchema;
     private String previewNote="";
     private LinearLayout rows;
     private TextView summary;
@@ -81,6 +83,18 @@ public final class DsAchievementsActivity extends Activity {
             if(next[i]==null || next[i].length!=DsCatalog.IDS[i].length)return;
         }
         verifiedAccount=data.getStringExtra("verifiedAccount");
+        verifiedSchema=data.getBooleanExtra("verifiedSchema",false);
+        long[] sent=data.getLongArrayExtra("requested");
+        if(sent!=null){
+            BitSet batch=BitSet.valueOf(sent);
+            int confirmed=0;
+            int selected=data.getIntExtra("edition",-1);
+            if(selected<0 || selected>=next.length || batch.length()>next[selected].length)return;
+            for(int i=batch.nextSetBit(0);i>=0;i=batch.nextSetBit(i+1))
+                if(verifiedSchema && next[selected][i]==DsSteamAchievements.EARNED)confirmed++;
+            Toast.makeText(this,"Steam confirmed "+confirmed+" of "+batch.cardinality()+
+                    (confirmed==batch.cardinality()?" achievements.":" achievements. Check Steam again."),Toast.LENGTH_LONG).show();
+        }
         details=labels;
         steam=next;
         load();
@@ -100,6 +114,8 @@ public final class DsAchievementsActivity extends Activity {
     }
     private void compareHistory(int selected,String storage,String scope,BitSet flags,BitSet ledger){
         preview=null;
+        checkpoint=null;
+        if(!verifiedSchema){previewNote=" • Steam mapping changed. Uploads paused.";return;}
         previewNote=" • Preview unavailable";
         if(storage==null || scope==null || flags==null || ledger==null)return;
         try {
@@ -107,11 +123,12 @@ public final class DsAchievementsActivity extends Activity {
             DsAchievementQueue queue=new DsAchievementQueue(prefs.getString(storage,null),scope,
                     DsCatalog.IDS[selected],flags,ledger,steam[selected]);
             prefs.edit().putString(storage,queue.checkpoint).apply();
+            checkpoint=queue.checkpoint;
             preview=queue.review;
             previewNote=queue.reset?" • Baseline set. Check again after playing.":
                     " • "+preview.cardinality()+" for review, "+
                     (queue.pending.cardinality()-preview.cardinality()-queue.missingHistory.cardinality())+
-                    " awaiting Steam data. No uploads.";
+                    " awaiting Steam data.";
             if(!queue.missingHistory.isEmpty())
                 previewNote+=" "+queue.missingHistory.cardinality()+" awaiting local history.";
         } catch(RuntimeException unavailable){
@@ -180,6 +197,18 @@ public final class DsAchievementsActivity extends Activity {
             history.setOnClickListener(v->{reviewing=!reviewing;redraw();});
             rows.addView(history);
         }
+        if(states!=null && !reviewing && checkpoint!=null && preview!=null && !preview.isEmpty()){
+            Button send=new Button(this);
+            send.setText("Send earned achievements to Steam ("+preview.cardinality()+")");
+            send.setOnClickListener(v->{
+                if(verifiedAccount==null || lastEdition!=edition || checkpoint==null)return;
+                startActivityForResult(new android.content.Intent(this,DsSetupActivity.Cloud.class)
+                        .putExtra("achievements",true).putExtra("edition",edition)
+                        .putExtra("expected",verifiedAccount).putExtra("checkpoint",checkpoint)
+                        .putExtra("labels",details[edition]).putExtra("requested",preview.toLongArray()),STEAM);
+            });
+            rows.addView(send);
+        }
         if(reviewing){
             comparison+="\n"+gaps.cardinality()+" saved and Steam-locked. Includes imported progress. No uploads.";
             if(known<total)comparison+=" "+(total-known)+" IDs unresolved for this edition.";
@@ -204,7 +233,7 @@ public final class DsAchievementsActivity extends Activity {
             if(states!=null)status+=" • Steam "+(earnedOnSteam?"earned":
                     states[i]==DsSteamAchievements.LOCKED?"locked":
                     states[i]==DsSteamAchievements.UNKNOWN?"unknown":"ID unmatched");
-            if(states!=null && preview!=null && preview.get(i))status+=" • Review mapping (no upload)";
+            if(states!=null && preview!=null && preview.get(i))status+=" • Eligible to send";
             String description=!mapping&&(set||show)&&meta!=null&&!meta.description.isEmpty()?"\n"+meta.description:"";
             TextView row=text(label+description+"\n"+status,15);row.setTextColor(set?0xffeeeeee:0xffaaaaaa);
             android.graphics.Bitmap icon=set?artwork.get(ids[i]):null;

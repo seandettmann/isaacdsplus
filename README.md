@@ -33,7 +33,17 @@ Automatic downloads use the installation session and check again on later launch
 
 **Experimental two-way sync on Thor** transfers only progress represented in serial.txt. Export a recovery copy and close Isaac on the other device. Start with matching saves or a previous Steam import. With a remembered account, open **Steam Cloud → Sync settings**, enable downloads, then choose **Enable two-way**. Only one edition and storage location can upload at a time. Existing download settings never enable uploads on their own.
 
-DS+ tries to upload when enabled, on title visits and when the game pauses in the background. Android can interrupt these attempts. Before switching devices, use **Sync settings → Sync now** and wait for confirmation. A missing or incompatible remote file, divergent changes, lost unlocks or lower counters block automatic uploads. Use **Check Steam** to review differences. Keeping local does not overwrite Steam. Avoid simultaneous play because Steam changes during a transfer may still race. Suspended rooms and Steam achievement writes are excluded. Keep QR codes, game files, saves, account details and raw logs out of public issues.
+DS+ tries to upload when enabled, on title visits and when the game pauses in the background. Android can interrupt these attempts. Before switching devices, use **Sync settings → Sync now** and wait for confirmation. A missing or incompatible remote file, divergent changes, lost unlocks or lower counters block automatic uploads. Use **Check Steam** to review differences. Keeping local does not overwrite Steam. Avoid simultaneous play because Steam changes during a transfer may still race. Cloud save sync excludes suspended rooms and achievements. Keep QR codes, game files, saves, account details and raw logs out of public issues.
+
+### Steam achievements
+
+**Automatic sync on Thor** is off by default. Close the PC game. At the title screen, open **Save Management → Steam Cloud → Sync settings → Achievements** with a remembered account. Choose **Enable auto sync** for the displayed edition. This is independent of Steam Cloud save transfers. It excludes existing progress and permanently unlocks eligible new achievements on Steam. Sign out to clear automatic consent for all editions.
+
+DS+ checks at the title screen and when the app pauses. Android may interrupt background work. Use **Check now** on the same page for status or **Turn off** to stop. After an interrupted attempt DS+ checks Steam before sending again. If a Steam stat block is absent, the unlock stays pending until Steam reports it.
+
+**Manual review** is available from the launcher’s **Local achievements** shortcut. Select the edition and use **Check Steam** before playing to establish a baseline. After earning and saving an unlock in stock gameplay, check again with the same account. Close the PC game and choose **Send earned achievements to Steam**. Review the account and awards before confirming. Unlocks are permanent.
+
+Only new, locally observed unlocks with matching Steam data qualify. Imported progress alone stays review-only. If confirmation fails, check Steam again before retrying. Missing stats or a changed schema can prevent sending. Live Steam writes still need device testing.
 
 ### Upgrades and saves
 

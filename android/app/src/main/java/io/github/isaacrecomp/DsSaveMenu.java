@@ -26,7 +26,8 @@ final class DsSaveMenu implements ServiceConnection {
     private String summary="No checks yet",last="No checks yet";
     private int token,waiting;
     private String scope;
-    private boolean twoWay;
+    private boolean twoWay,awards;
+    private String awardStatus="";
     private static final int OPEN=1701,CREATE=1702;
     private int picker;
     private DsPortableSave export;
@@ -235,18 +236,28 @@ final class DsSaveMenu implements ServiceConnection {
                 new Row("Sign in once",()->send(CHECK)),new Row("Remember me",()->send(CHECK,true)),
                 new Row("Last check",this::details));
     }
+    private void awardSettings(){
+        if(awards){
+            page("Achievements","Auto sync on. "+awardStatus,this::syncSettings,
+                    new Row("Check now",()->send(AWARD_CHECK)),new Row("Turn off",()->send(AWARD_OFF)));
+        }else{
+            page("Achievements","Permanently unlock new awards on the remembered Steam account at title or pause? Prior progress excluded.",
+                    this::syncSettings,new Row("Keep off",this::syncSettings),new Row("Enable auto sync",()->send(AWARD_ON)));
+        }
+    }
     private void syncSettings(){
+        Row achievementSettings=new Row(awards?"Achievements: on":"Achievements: off",this::awardSettings);
         if(!auto){
-            page("Sync","Downloads on launch required for uploads.",this::cloud,
-                    new Row("Enable downloads",()->send(AUTO)));
+            page("Sync","Save uploads require downloads on launch.",this::cloud,
+                    new Row("Enable downloads",()->send(AUTO)),achievementSettings);
         }else if(twoWay){
             page("Sync","Uploads on title visits and app pause.",this::cloud,
                     new Row("Sync now",()->send(SYNC)),new Row("Stop uploads",()->send(DISABLE)),
-                    new Row("Turn all off",()->send(AUTO)));
+                    new Row("Stop save sync",()->send(AUTO)),achievementSettings);
         }else{
             page("Sync","Allow automatic updates to Steam serial.txt for this edition? Close Isaac on PC first.",this::cloud,
                     new Row("Keep downloads",this::cloud),new Row("Enable two-way",()->send(ENABLE)),
-                    new Row("Turn all off",()->send(AUTO)));
+                    new Row("Stop save sync",()->send(AUTO)),achievementSettings);
         }
     }
     private void details(){notice(summary,this::cloud);}
@@ -296,10 +307,14 @@ final class DsSaveMenu implements ServiceConnection {
         signed=b.getBoolean("signed");auto=b.getBoolean("auto");summary=b.getString("summary");
         scope=b.getString("scope");
         twoWay=b.getBoolean("twoWay");
+        awards=b.getBoolean("awards");
+        awardStatus=b.getString("awardStatus","");
         if(m.what!=ERROR){
+            DsCloudAuto.prefs(owner).edit().putString("awards-"+edition,awards?scope:null).apply();
             DsCloudAuto.prefs(owner).edit().putString("upload-"+edition,twoWay?scope:null).apply();
         }
-        if(m.what==ENABLE)send(SYNC);
+        if(m.what==AWARD_ON || m.what==AWARD_OFF || m.what==AWARD_CHECK)awardSettings();
+        else if(m.what==ENABLE)send(SYNC);
         else if(m.what==SYNCED)details();
         else if(m.what==ERROR)notice(b.getString("error"),this::cloud);
         else if(m.what==RESULT){
