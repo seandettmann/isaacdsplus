@@ -1,13 +1,14 @@
-## 0.0.17-dev
+## 0.1.0
 
-- The lower screen shows a fly on black during the intro and switches to the welcome screen at the title. Try both watching and skipping the intro.
-- Pickup banners now fit the text on the upper screen. The lower HUD rearranges pickups, trinkets and pocket items.
-- Try the revised Options note and controller navigation. Start still pauses the game.
-- Test launching and resuming from Cocoon. Use Check Steam before playing, then check again to review and send newly earned achievements.
-- Optional automatic achievement sync is under Steam Cloud → Sync settings → Achievements. It requires a remembered account and is independent of save transfers. Live unlocks are unverified.
-- Setup includes new animated artwork. Check Steam Guard QR readability and try holding a fire button through a doorway.
-- Save Management offers opt-in two-way Steam Cloud sync. Uploads can change your Steam save. Live sync is unverified. Back up both saves, close the PC game and use disposable progress. Select **Sync now** before switching devices. Suspended runs stay local.
-- Export a recovery copy before testing suspended runs or importing saves.
+Install over your existing DS+ app to keep local progress. Export a recovery copy in **Save Management** before importing or syncing saves.
+
+- **Steam achievements** — Review newly earned achievements and send them to Steam. For automatic uploads, use **Steam Cloud → Sync settings → Achievements** with a remembered account. This is off by default and excludes existing progress. Steam unlocks are permanent.
+- **Two-way Steam Cloud** — Opt in separately for save transfers. Back up both saves and close Isaac on PC first. Use **Sync now** before switching devices. Suspended runs stay local.
+- **Dual screens** — Setup has animated artwork. The lower screen shows a fly during the intro and a welcome screen at the title. Pickup banners fit their text, and the lower HUD groups pickups, trinkets and pocket items.
+- **Controls** — Hold a fire button through doorways to keep shooting. Options has revised controller navigation. Start still pauses the game.
+- **Cocoon** — The launcher integration targets the original 2011 Isaac and supports resuming DS+.
+
+Live Steam uploads, achievement unlocks and Cocoon behavior on Thor still need device testing. Leave uploads off if you prefer to keep progress local.
 
 ## 0.0.16
 
