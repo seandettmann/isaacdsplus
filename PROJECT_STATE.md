@@ -11,19 +11,23 @@ alignment verification. Confirmed prerelease label, tag commit and completed
 
 ## Active objective
 
-Setup artwork `e6ce0d6` implements the final [23 screen choices](docs/thor.md).
-Private art pin `ed34ee7` adds five two-frame loops. Matching screens share
-a 230 ms clock. Steam Guard keeps its QR code. Native dialogs use side
-art in landscape and animated icons in compact windows.
+Steam achievements landed in `ce44809`. Manual review and per-edition
+automatic sync (off by default) share the same account and schema checks.
+Automatic attempts run on title visits and app pause. All 99 IDs matched
+the supplied schema. Keep the original chapter 11 IDs. Missing stat blocks
+stay pending. Offline tests covered first unlock, lost replies and account
+isolation.
 
-Test 29 includes held fire, intro and title changes, Options, HUD and
-banners, Cocoon export, read-only achievements and opt-in two-way Cloud.
-Setup mapping, timing, layouts and private frame checks passed before release.
-A partial local checkout lacked the signer checksum for assembly. GitHub
-completed full assembly and signed verification.
+`896ca1e` fixed the Android fixture compilation failure in run 19.
+[Run 20](https://github.com/seandettmann/isaacdsplus/actions/runs/51247945153)
+passed workflow helpers, assembly, full host suite and unsigned Android
+resources, Java and unit tests. CI covered the missing local javac.
+No new APK or release.
 
 ## Pending device verification
 
+Follow the [achievement checklist](docs/thor.md) on Thor. Verify Steam
+readback, offline retry, sign-out and Cocoon display independently.
 Check setup continuity, QR readability, account paths, dialog controls,
 pause and reduced motion on Thor. Test Cloud opt-in through Save Management
 with backed-up disposable saves and PC game closed. Uploads require an
@@ -38,6 +42,5 @@ from test.25, edition isolation and failed restores.
 
 ## Known blockers
 
-Steam chapter 11 mappings conflict. Verify FlashAchievements.exe and live
-stat bits before enabling any writer. Allowlist empty. Cloud pulls remain
-opt-in, filename discovery unverified. No live uploads tested. Steam achievement writes disabled.
+Cloud pulls remain opt-in, filename discovery unverified. Live achievement
+and save uploads are untested. Missing stats stay unknown.
