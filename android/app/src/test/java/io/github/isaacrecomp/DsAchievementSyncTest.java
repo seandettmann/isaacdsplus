@@ -9,6 +9,7 @@ import in.dragonbra.javasteam.steam.CMClient;
 import in.dragonbra.javasteam.types.JobID;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.*;
 import org.junit.Rule;
@@ -25,10 +26,11 @@ public final class DsAchievementSyncTest {
     private void progress(String slots,String history) throws Exception {
         File dir=temp.getRoot();
         String file=DsProgress.FILES[EDITION];
-        Files.writeString(new File(dir,file).toPath(),"ISAACSO1o1:4:locka"+slots.length()+":"+slots);
+        Files.write(new File(dir,file).toPath(),
+                ("ISAACSO1o1:4:locka"+slots.length()+":"+slots).getBytes(StandardCharsets.US_ASCII));
         String flags=new StringBuilder(history).reverse().toString();
-        Files.writeString(new File(dir,file+".ds-candidates").toPath(),
-                "DSCAND1\neternal\n"+"0".repeat(114-flags.length())+flags+"\n");
+        Files.write(new File(dir,file+".ds-candidates").toPath(),
+                ("DSCAND1\neternal\n"+"0".repeat(114-flags.length())+flags+"\n").getBytes(StandardCharsets.US_ASCII));
     }
     private DsAchievementSync sync() throws Exception {
         return new DsAchievementSync(temp.getRoot(),EDITION,USER);
