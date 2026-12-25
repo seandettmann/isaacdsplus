@@ -6,7 +6,12 @@ Read only the section needed for the current feature. Track results in PROJECT_S
 
 Upgrade from 0.1.0 with a recovery export and uploads off. Confirm the game list
 offers Atlas with a single installed edition. Navigate all five tools by pad and
-touch. Test the editor with disposable progress. Verify old bindings and the new
+touch. Check the lower menu, animated chevron, shoulder paging and X focus
+switch. Verify the upper editor receives only its own inputs. Try an unsaved
+mod change and dismiss the upper prompt. Save Flash Seed and Daily Run,
+reopen and verify both. Check history limits with disposable data only.
+Detach and reconnect during Atlas, then leave and check title input.
+Test the editor with disposable progress. Verify old bindings and the new
 button icons, including Start, and check both touch and held fire through doors,
 floor changes and boss intros.
 

@@ -1,0 +1,235 @@
+--- a/rt/atlas/app.h
++++ b/rt/atlas/app.h
+@@ -23,7 +23,15 @@
+ };
+
+ class App;
++// A transient view of the live editor. No second settings model or file writer.
++struct LowerPage {
++    std::string key, title, icon, action = "Select", note;
++    std::vector<std::string> rows;
++    // row, direction (-1/1 to adjust, 0 to activate). True transfers focus upstairs.
++    std::function<bool(int,int)> choose;
++};
+ struct Section {
++    virtual void lowerMenu(App&, LowerPage&) {}
+     virtual ~Section() {}
+     virtual void enter(App&) {}                  // each time it's opened
+     virtual void frame(App&) = 0;                // draws the whole sheet (header and all)
+@@ -75,6 +83,7 @@
+     bool writeFile(const std::string& path, const std::string& data) const;   // (written beside, then replaces it)
+     std::vector<std::string> listDir(const std::string& dir) const;
+
++    bool lowerBlocked() const { return askS.open || list.open || ui.editId != 0; }
+     int layerSheet = 1, layerList = 2, layerAsk = 3;
+     double now = 0;
+     int leaving = 0;
+--- a/rt/atlas/atlas_run.cpp
++++ b/rt/atlas/atlas_run.cpp
+@@ -4,6 +4,9 @@
+ #include "app.h"
+ #include "../render.h"
+ #include <SDL.h>
++#ifdef __ANDROID__
++#include "../ds_atlas_android.h"
++#endif
+ #include <array>
+ #include <cmath>
+ #include <cstdio>
+@@ -32,6 +35,9 @@
+ bool atlasRun(SDL_Window* win, const Env& env) {
+     App app(env);
+     Ui& ui = app.ui;
++#ifdef __ANDROID__
++    AtlasDisplay display;
++#endif
+ #ifdef __SWITCH__
+     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+     PadState pad; padInitializeDefault(&pad); padUpdate(&pad);
+@@ -157,6 +163,9 @@
+             case SDL_CONTROLLERBUTTONDOWN: {
+                 padMode = true; int b = e.cbutton.button, nav = -1;
+                 if (b == SDL_CONTROLLER_BUTTON_A || b == SDL_CONTROLLER_BUTTON_START) nav = N_OK;
++#ifdef __ANDROID__
++                else if (b == SDL_CONTROLLER_BUTTON_X && !editing) nav = LowerAtlas::swapFocus;
++#endif
+                 else if (b == SDL_CONTROLLER_BUTTON_B || b == SDL_CONTROLLER_BUTTON_BACK) nav = N_BACK;
+                 else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) nav = N_TABL;
+                 else if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) nav = N_TABR;
+@@ -213,6 +222,9 @@
+         rep.tick(in.now, in.nav);
+         if (in.nav.size() != before) any = true;
+         in.mx = mx; in.my = my; in.down = down; in.touch = touch; in.pad = padMode;
++#ifdef __ANDROID__
++        if (display.input(app, in)) changed = true;
++#endif
+         if (any) changed = true;
+         if (changed || app.wantsFrames()) {
+             {   // (at most about 60 pictures a second, vsync or not)
+@@ -222,6 +234,9 @@
+             }
+             app.g.begin(sw, shh, ss);
+             bool stay = app.frame(in);
++#ifdef __ANDROID__
++            if (stay) display.update(app);
++#endif
+             const std::vector<IRect>& d = app.g.end();
+             static std::vector<std::array<int, 4>> rects; rects.clear();
+             for (auto& r : d) rects.push_back({r.x, r.y, r.w, r.h});
+--- a/rt/atlas/sec_challenges.cpp
++++ b/rt/atlas/sec_challenges.cpp
+@@ -469,6 +469,21 @@
+     }
+     Rect lastAddRect;
+
++    void lowerMenu(App& a, LowerPage& p) override {
++        p.title = "Challenge Lab"; p.action = "Edit";
++        for (auto& c : list) p.rows.push_back(c.name);
++        if ((int)list.size() < MAX) p.rows.push_back("Empty slot");
++        p.choose = [this,&a](int i, int dir) {
++            if (dir) return false;
++            if (i == (int)list.size()) {
++                Chal c; c.name = "Challenge " + std::to_string(i + 1);
++                list.push_back(c);
++            }
++            select(a, i); a.ui.setFocus(hid("cl.name"));
++            return true;
++        };
++    }
++
+     void frame(App& a) override {
+         init();
+         Gfx& g = a.g; Ui& u = a.ui;
+--- a/rt/atlas/sec_genesis.cpp
++++ b/rt/atlas/sec_genesis.cpp
+@@ -836,6 +836,18 @@
+         y += richCard(g, x, y, w, "<ul>" + data()["html"]["genesis.know"].str() + "</ul>", 14, true);
+     }
+
++    void lowerMenu(App& a, LowerPage& p) override {
++        p.title = "GenesisConsole";
++        p.rows = {"Practice", "Commands", "Items"};
++        p.choose = [this,&a](int i, int dir) {
++            if (dir) return false;
++            tab = i == 0 ? "console" : i == 1 ? "commands" : "lookup";
++            if (i == 2) { lk = "item"; qLk.clear(); }
++            body = Scroller(); a.ui.setFocus(0);
++            return true;
++        };
++    }
++
+     void frame(App& a) override {
+         app = &a; init(a);
+         Gfx& g = a.g; Ui& u = a.ui;
+--- a/rt/atlas/sec_mods.cpp
++++ b/rt/atlas/sec_mods.cpp
+@@ -632,6 +632,60 @@
+     }
+
+     // ---- the sheet
++    void lowerMenu(App& a, LowerPage& p) override {
++        p.title = "Mods"; p.action = "Open";
++        if (open < 0) p.note = dirty ? "Unsaved changes" : "Mods block Steam unlocks";
++        if (open < 0) {
++            for (auto& m : mods) p.rows.push_back(m.name + (m.on ? "\tON" : "\tOFF"));
++            p.choose = [this,&a](int i, int dir) {
++                if (!dir) openSheet(a, i);
++                return false;
++            };
++            return;
++        }
++        auto& m = mods[open];
++        p.title = m.name; p.key += "/" + m.id; p.action = "Save";
++        p.rows.push_back(m.on ? "Enabled: On" : "Enabled: Off");
++        Opt* option = nullptr;
++        for (auto& o : m.options) {
++            if (m.id == "flashseed" && o.key == "daily") {
++                p.icon = "seed"; option = &o;
++                p.rows.push_back(o.value == "1" ? "Daily Run: On" : "Daily Run: Off");
++                p.note = "Choose a seed or play the Daily Run";
++            }
++            if (m.id == "basementory" && o.key == "max_runs") {
++                p.icon = "journal"; option = &o;
++                p.rows.push_back("Keep: < " + (o.value == "-1" ? "All runs" : o.value) + " >");
++                p.rows.push_back("View history");
++                p.note = "Limits remove older runs";
++            }
++        }
++        if (!option && !m.options.empty()) p.rows.push_back("More options");
++        if (p.note.empty()) p.note = "Mods block Steam unlocks";
++        p.choose = [this,&a,option](int i, int dir) {
++            auto& mod = mods[open];
++            if (!dir) {
++                if (i == 1 && !option) return true;
++                if (i == 2) {
++                    if (dirty) { a.toast(0, "Save changes before viewing history."); return false; }
++                    a.go("runs"); return false;
++                }
++                if (save(a)) closeSheet(a);
++            } else if (!i) setOn(a, open, !mod.on);
++            else if (i == 1 && option) {
++                if (option->key == "daily") option->value = option->value == "1" ? "0" : "1";
++                else {
++                    static const std::vector<std::string> limits = {"-1", "10", "25", "50", "100", "250", "500"};
++                    auto it = std::find(limits.begin(), limits.end(), option->value);
++                    int n = (int)limits.size();
++                    option->value = limits[((int)(it - limits.begin()) + dir + n) % n];
++                }
++                presetState();
++            }
++            return false;
++        };
++    }
++
+     void frame(App& a) override {
+         Gfx& g = a.g; Ui& u = a.ui;
+         int nOn = 0; for (auto& m : mods) nOn += m.on;
+--- a/rt/atlas/sec_runs.cpp
++++ b/rt/atlas/sec_runs.cpp
+@@ -170,6 +170,18 @@
+     }
+     std::vector<int> list; std::string listKey; std::vector<float> rowH; float rowsW = -1;
+
++    void lowerMenu(App& a, LowerPage& p) override {
++        p.title = "Basementory";
++        p.rows = {"Recent runs", "Statistics", "Filters", "Search"};
++        if (!loaded) p.note = "No runs yet";
++        p.choose = [this,&a](int i, int dir) {
++            if (dir) return false;
++            tab = i == 1 ? "overview" : "list"; body = Scroller();
++            a.ui.setFocus(!loaded ? hid("bt.empty") : i == 3 ? hid("bt.ft") : i == 2 ? hid("bt.fg") : 0);
++            return true;
++        };
++    }
++
+     void frame(App& a) override {
+         Gfx& g = a.g; Ui& u = a.ui;
+         // characters for the filter
+--- a/rt/atlas/sec_saves.cpp
++++ b/rt/atlas/sec_saves.cpp
+@@ -311,6 +311,25 @@
+         return y - gap - y0;
+     }
+
++    void lowerMenu(App& a, LowerPage& p) override {
++        p.title = "Save Editor"; p.action = "Open";
++        p.note = cands.empty() ? "No saves found" : "Choose a save";
++        for (auto& c : cands) {
++            int count = 0;
++            for (auto& other : cands) if (other.game == c.game) ++count;
++            p.rows.push_back(count > 1 || c.fmt == "flash" ? c.name :
++                c.game == "og" ? "Original" : c.game == "wotl" ? "Wrath of the Lamb" : "Eternal Edition");
++        }
++        p.choose = [this,&a](int i, int dir) {
++            if (dir) return false;
++            if (dirty || (loaded && path == cands[i].path)) {
++                if (dirty && path != cands[i].path) a.toast(2, "Save or discard changes before switching.");
++                return true;
++            }
++            return open(a, cands[i]);
++        };
++    }
++
+     void frame(App& a) override {
+         Gfx& g = a.g; Ui& u = a.ui;
+         g.fill(Rect(0, 0, g.W, g.H), C::paper);

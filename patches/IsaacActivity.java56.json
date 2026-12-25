@@ -13,6 +13,11 @@
     ],
     [
       29,
+      29,
+      "    public static int dsAtlas(int op, int generation, int arrow, int[] pixels) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller = self == null ? null : self.thor;\n        return controller == null ? -1 : controller.atlas(op, generation, arrow, pixels);\n    }\n\n"
+    ],
+    [
+      29,
       30,
       "    private static volatile IsaacActivity sSelf;\n\n    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {\n        if (thor != null && thor.documentResult(request,result,data)) return;\n        super.onActivityResult(request,result,data);\n    }\n\n    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {\n        if (thor != null && thor.menuMotion(event)) return true;\n        return super.dispatchGenericMotionEvent(event);\n    }\n\n    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {\n        if (thor!=null && thor.menuKey(event)) return true;\n        return super.dispatchKeyEvent(DsThorKeys.translate(event));\n    }\n"
     ],

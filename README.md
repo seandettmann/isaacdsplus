@@ -23,7 +23,9 @@ Steam setup uses the unofficial JavaSteam client. Approve the QR code with Steam
 
 ### Atlas in the 0.2.0 development build
 
-On a normal launch, choose **Atlas** from the game list. It opens on the main display. Choose **Mods**, enable the features you want and save before returning to the list. The game remembers your choices.
+On a normal launch, choose **Atlas** from the game list. On a dual display, the lower screen shows the Atlas menu and the upper screen keeps the full tool open. Tap a row or use the D-pad and **A**. Press **X** to switch screens and **B** to go back. Confirmations and text entry stay on top. With one display, use the regular Atlas interface.
+
+Open **Mods** and page with the shoulders. Tap a setting or press left/right to adjust it. Use **A Save** to write your mod changes. Advanced options open on the upper screen.
 
 - **Flash Seed** adds Daily Runs at character selection. The first attempt counts toward the streak. Later attempts are practice. Daily Runs do not award regular unlocks.
 - **Basementory** records completed runs locally. Browse them in Atlas. Daily records and history stay separate from Steam progress.

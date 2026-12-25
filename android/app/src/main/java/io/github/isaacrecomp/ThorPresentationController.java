@@ -21,7 +21,7 @@ import android.content.SharedPreferences;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 
-/** SDL owns gameplay. Only the title overlay accepts lower-display input. */
+/** SDL owns gameplay. The title and Atlas overlays accept lower-display input. */
 final class ThorPresentationController implements DisplayManager.DisplayListener {
     private static final String TAG = "IsaacFlashThor";
     private final IsaacActivity activity;
@@ -136,6 +136,26 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         titlePrefs = DsThorKeys.THOR ? activity.getSharedPreferences("ds_title_photos", Context.MODE_PRIVATE) : null;
         manager=(DisplayManager)activity.getSystemService(Context.DISPLAY_SERVICE);
     }
+    private final AtomicInteger atlasTap = new AtomicInteger();
+
+    // SDL polls without blocking the main thread. A negative reply requests a
+    // fresh page for the new presentation. -1 means use upstream alone.
+    int atlas(int op, int expected, int arrow, int[] pixels) {
+        int current=generation;
+        if (height==0) return -1;
+        if (expected!=current) return -1-current;
+        if (op==0) return atlasTap.getAndSet(0);
+        ui.post(() -> {
+            if (generation!=expected || presentation==null) return;
+            Window window=presentation.getWindow();
+            if (window==null) return;
+            presentation.atlasView.display(pixels,arrow);
+            if (pixels!=null) window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+            else if (!titleActive) window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
+        });
+        return 1;
+    }
+
     int previewHeight() { return height; }
     int generation() { return generation; }
     boolean frameReady(int expectedGeneration, int token) {
@@ -163,6 +183,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         closeSaves();
         titleActive=false;titleInk=null;
         invalidateFrames();
+        atlasTap.set(0);
         Preview old=presentation;
         presentation=null;
         if(old!=null) {
@@ -240,6 +261,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     }
     private final class Preview extends Presentation {
         private ImageView image, photo;
+        private DsAtlasView atlasView;
         private DsTitleMenu menu;
         private DsSavePanel savePanel;
         private void hideMenu(){
@@ -337,6 +359,8 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             savePanel=new DsSavePanel(getContext());
             savePanel.setVisibility(View.GONE);
             layers.addView(savePanel);
+            atlasView=new DsAtlasView(getContext(),atlasTap);
+            layers.addView(atlasView);
             setContentView(layers);
         }
 
