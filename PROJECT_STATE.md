@@ -8,14 +8,15 @@ alignment and public download checks. This development push published no APK.
 
 ## Development • 0.2.0-dev
 
-Atlas work `8764e96add50cbf18b5c4c1bb048b2a4e6b79830` adds lower-screen
-navigation and mod settings to IsaacRecomp 1.9.0. X switches focus between
-the menu and full upper editors. Confirmations and text entry stay above.
-[Run 24](https://github.com/seandettmann/isaacdsplus/actions/runs/51864305581)
-passed host tests, unsigned Android resources, Java compilation and unit
-tests. Host Atlas checks covered rendering, touch, controller handoff,
-persisted settings, failed writes and modal isolation. Local Android native
-syntax passed. Packaging and device behavior remain unverified.
+Atlas editor work `a6f5751` adjusts mod options, Challenge Lab rules and run filters,
+and opens GenesisConsole categories and Save Editor tabs. X switches focus.
+Text, confirmations and progress writes stay above. Host Atlas tests passed
+on assembled 1.9.0, including draft cancellation and protected writes.
+Local full checks stopped at missing javac.
+[Run 25](https://github.com/seandettmann/isaacdsplus/actions/runs/51867498922)
+passed workflow helpers, assembly and the full host suite. CI skipped
+unsigned Android checks. Android compilation, packaging and Thor testing
+remain pending for these editor changes.
 
 ## Compatibility decisions
 
