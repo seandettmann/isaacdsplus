@@ -3,43 +3,37 @@
 ## Current build
 
 [Stable v0.1.0](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.1.0)
-shipped from `3128cc3`, Android code 223, up from test.30 code 222.
-[Run 10](https://github.com/seandettmann/isaacdsplus/actions/runs/51261305652)
-passed host checks, release unit tests, ARM64 packaging, signer and
-alignment verification. Confirmed latest stable status, tag and main SHA.
-The public APK matched GitHub’s size (29,445,385 bytes) and SHA-256.
+shipped from `3128cc3`, Android code 223. The signed ARM64 APK passed signer,
+alignment and public download checks. This development push published no APK.
 
-## Active objective
+## Development • 0.2.0-dev
 
-Steam achievements landed in `ce44809`. Manual review and per-edition
-automatic sync (off by default) share the same account and schema checks.
-Automatic attempts run on title visits and app pause. All 99 IDs matched
-the supplied schema. Keep the original chapter 11 IDs. Missing stat blocks
-stay pending. Offline tests covered first unlock, lost replies and account
-isolation.
+Work commit `6689592a3729a6c0a2674d26e913835c4d895eeb` integrates IsaacRecomp
+1.9.0 at `fb611815`. [GitHub checks](https://github.com/seandettmann/isaacdsplus/actions/runs/51698070228)
+passed workflow helpers, assembly, host tests, unsigned Android resources,
+Java compilation and unit tests. Local checks covered Android native syntax,
+all Atlas pages, 1,008 daily plans and synthetic upgrades from tagged 0.1.0
+across three editions. Packaging and device behavior remain unverified.
 
-The stable release keeps test.30 gameplay and settings. Only metadata
-and documentation changed. [Run 21](https://github.com/seandettmann/isaacdsplus/actions/runs/51260867480)
-passed the assembled host suite and unsigned Android resources, Java
-and unit tests. CI covered the missing local javac.
+## Compatibility decisions
+
+Atlas appears even with one game. Flash Seed and Basementory are opt-in.
+Keep native Continuum, protected Atlas writes, controller defaults, display
+retries, signing and the private art pin. Custom bindings take priority over
+mod shortcuts. Five HUD mods use the upper display. Active or forced mods
+exclude new Steam achievement candidates. Resuming a modded run keeps that
+exclusion until restart. Daily and custom challenge restores require their
+respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
-Follow the [achievement checklist](docs/thor.md) on Thor. Verify Steam
-readback, offline retry, sign-out and Cocoon display independently.
-Check setup continuity, QR readability, account paths, dialog controls,
-pause and reduced motion on Thor. Test Cloud opt-in through Save Management
-with backed-up disposable saves and PC game closed. Uploads require an
-existing compatible serial.txt and matching baseline. Verify conflicts,
-offline recovery and both directions. Use Sync now before switching devices.
+Follow [Thor checks](docs/thor.md). Export progress before upgrading from
+0.1.0. Test setup, QR and account paths, motion settings, intro, overlays,
+HUD fallback, wake, Options, held fire, charge, remaps and Cocoon resume
+and Rebirth isolation. Check suspension, edition isolation and failed restores.
 
-Check held face buttons through doors (`2f2893d`), charge, release and
-remaps. Right stick unchanged. Verify normal and skipped intros, adaptive
-banners, lower HUD, Options, controller routing, Cocoon resume, overlay
-and Rebirth isolation. Export progress before testing suspension, upgrade
-from test.25, edition isolation and failed restores.
-
-## Known blockers
-
-Cloud pulls remain opt-in, filename discovery unverified. Live achievement
-and save uploads are untested. Missing stats stay unknown.
+Live Steam uploads and filename discovery remain unverified. Check achievement
+readback, retries, sign-out and Cocoon separately. Test opt-in Cloud sync with
+disposable backed-up saves and PC game closed. Verify an existing compatible
+serial.txt, matching baseline, conflicts and offline recovery in both
+directions. Use Sync now before switching devices.
