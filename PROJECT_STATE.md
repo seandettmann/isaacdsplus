@@ -8,12 +8,14 @@ alignment and public download checks. This development push published no APK.
 
 ## Development • 0.2.0-dev
 
-Work commit `6689592a3729a6c0a2674d26e913835c4d895eeb` integrates IsaacRecomp
-1.9.0 at `fb611815`. [GitHub checks](https://github.com/seandettmann/isaacdsplus/actions/runs/51698070228)
-passed workflow helpers, assembly, host tests, unsigned Android resources,
-Java compilation and unit tests. Local checks covered Android native syntax,
-all Atlas pages, 1,008 daily plans and synthetic upgrades from tagged 0.1.0
-across three editions. Packaging and device behavior remain unverified.
+Atlas work `8764e96add50cbf18b5c4c1bb048b2a4e6b79830` adds lower-screen
+navigation and mod settings to IsaacRecomp 1.9.0. X switches focus between
+the menu and full upper editors. Confirmations and text entry stay above.
+[Run 24](https://github.com/seandettmann/isaacdsplus/actions/runs/51864305581)
+passed host tests, unsigned Android resources, Java compilation and unit
+tests. Host Atlas checks covered rendering, touch, controller handoff,
+persisted settings, failed writes and modal isolation. Local Android native
+syntax passed. Packaging and device behavior remain unverified.
 
 ## Compatibility decisions
 
@@ -27,7 +29,8 @@ respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
-Follow [Thor checks](docs/thor.md). Export progress before upgrading from
+Follow [Thor checks](docs/thor.md). Verify Atlas focus, paging, save
+confirmation, touch and display reconnection. Export progress before upgrading from
 0.1.0. Test setup, QR and account paths, motion settings, intro, overlays,
 HUD fallback, wake, Options, held fire, charge, remaps and Cocoon resume
 and Rebirth isolation. Check suspension, edition isolation and failed restores.
