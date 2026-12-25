@@ -1,6 +1,6 @@
 --- a/rt/atlas/app.h
 +++ b/rt/atlas/app.h
-@@ -23,7 +23,15 @@
+@@ -23,7 +23,23 @@
  };
 
  class App;
@@ -8,6 +8,14 @@
 +struct LowerPage {
 +    std::string key, title, icon, action = "Select", note;
 +    std::vector<std::string> rows;
++    std::map<int,std::string> actions;
++    std::map<int,std::function<void(int)>> adjust;
++    bool acceptAdjusts = true;
++    std::function<void()> back;
++    void option(std::string label, std::function<void(int)> change) {
++        adjust[(int)rows.size()] = change;
++        rows.push_back(label);
++    }
 +    // row, direction (-1/1 to adjust, 0 to activate). True transfers focus upstairs.
 +    std::function<bool(int,int)> choose;
 +};
@@ -16,7 +24,7 @@
      virtual ~Section() {}
      virtual void enter(App&) {}                  // each time it's opened
      virtual void frame(App&) = 0;                // draws the whole sheet (header and all)
-@@ -75,6 +83,7 @@
+@@ -75,6 +91,7 @@
      bool writeFile(const std::string& path, const std::string& data) const;   // (written beside, then replaces it)
      std::vector<std::string> listDir(const std::string& dir) const;
 
@@ -78,12 +86,56 @@
              for (auto& r : d) rects.push_back({r.x, r.y, r.w, r.h});
 --- a/rt/atlas/sec_challenges.cpp
 +++ b/rt/atlas/sec_challenges.cpp
-@@ -469,6 +469,21 @@
+@@ -39,7 +39,7 @@
+ class Challenges : public Section {
+ public:
+     std::vector<Chal> list; int sel = -1;
+-    bool advOpen = false;
++    bool advOpen = false, lowerDetail = false;
+     std::string itemText, savedSig;
+     Scroller body; float headerH = 120;
+     int MAX = 8, MAXNAME = 20;
+@@ -175,7 +175,7 @@
+     // ---- Section
+     void enter(App& a) override {
+         init();
+-        list.clear(); sel = -1; itemText.clear(); body = Scroller();
++        lowerDetail = false; list.clear(); sel = -1; itemText.clear(); body = Scroller();
+         std::string t;
+         if (a.readFile(a.env.modsDir + "customchallenges.txt", t)) {
+             auto got = parse(t);
+@@ -469,6 +469,48 @@
      }
      Rect lastAddRect;
 
 +    void lowerMenu(App& a, LowerPage& p) override {
 +        p.title = "Challenge Lab"; p.action = "Edit";
++        if (dirty()) p.note = "Unsaved changes";
++        if (lowerDetail && sel >= 0 && sel < (int)list.size()) {
++            auto& c = list[sel];
++            p.key += "/edit"; p.title = c.name;
++            p.back = [this]{ lowerDetail = false; };
++            auto cycle = [&p](std::string label, std::string& value, const auto& choices) {
++                int n = (int)choices.size();
++                if (!n) return;
++                int i = 0;
++                while (i < n && choices[i].first != value) ++i;
++                p.option(label + (i < n ? choices[i].second : value),
++                    [&value,&choices,i,n](int d){ value = choices[(i+n+d)%n].first; });
++            };
++            cycle("Ends at: ", c.goal, GOALS);
++            cycle("Character: ", c.character, CHARS);
++            static const std::vector<std::pair<std::string,std::string>> rooms = {
++                {"normal","As usual"},{"fewer","Fewer"},{"none","None"}};
++            cycle("Treasure: ", c.treasure, rooms);
++            p.option(c.hard ? "Hard mode: On" : "Hard mode: Off", [&c](int){ c.hard = !c.hard; });
++            p.rows.push_back("Name, items & rules");
++            p.actions[4] = "Edit";
++            p.action = "Change";
++            p.choose = [&a](int,int){ a.ui.setFocus(hid("cl.name")); return true; };
++            return;
++        }
++        lowerDetail = false;
 +        for (auto& c : list) p.rows.push_back(c.name);
 +        if ((int)list.size() < MAX) p.rows.push_back("Empty slot");
 +        p.choose = [this,&a](int i, int dir) {
@@ -92,8 +144,9 @@
 +                Chal c; c.name = "Challenge " + std::to_string(i + 1);
 +                list.push_back(c);
 +            }
-+            select(a, i); a.ui.setFocus(hid("cl.name"));
-+            return true;
++            select(a, i); lowerDetail = true;
++            a.ui.setFocus(hid("cl.name"));
++            return false;
 +        };
 +    }
 +
@@ -102,17 +155,24 @@
          Gfx& g = a.g; Ui& u = a.ui;
 --- a/rt/atlas/sec_genesis.cpp
 +++ b/rt/atlas/sec_genesis.cpp
-@@ -836,6 +836,18 @@
+@@ -836,6 +836,25 @@
          y += richCard(g, x, y, w, "<ul>" + data()["html"]["genesis.know"].str() + "</ul>", 14, true);
      }
 
 +    void lowerMenu(App& a, LowerPage& p) override {
 +        p.title = "GenesisConsole";
-+        p.rows = {"Practice", "Commands", "Items"};
++        p.rows = {"Practice", "Commands", "Items", "Rooms & floors", "Settings",
++                  "Enemies", "Pickups", "Trinkets", "Cards"};
 +        p.choose = [this,&a](int i, int dir) {
 +            if (dir) return false;
-+            tab = i == 0 ? "console" : i == 1 ? "commands" : "lookup";
-+            if (i == 2) { lk = "item"; qLk.clear(); }
++            static const char* tabs[] = {"console","commands","lookup","world","settings"};
++            static const char* kinds[] = {"enemy","pickup","trinket","card"};
++            tab = i < 5 ? tabs[i] : "lookup";
++            if (tab == "lookup") {
++                std::string kind = i == 2 ? "item" : kinds[i-5];
++                if (lk != kind) qLk.clear();
++                lk = kind;
++            }
 +            body = Scroller(); a.ui.setFocus(0);
 +            return true;
 +        };
@@ -123,7 +183,7 @@
          Gfx& g = a.g; Ui& u = a.ui;
 --- a/rt/atlas/sec_mods.cpp
 +++ b/rt/atlas/sec_mods.cpp
-@@ -632,6 +632,60 @@
+@@ -632,6 +632,74 @@
      }
 
      // ---- the sheet
@@ -140,43 +200,57 @@
 +        }
 +        auto& m = mods[open];
 +        p.title = m.name; p.key += "/" + m.id; p.action = "Save";
-+        p.rows.push_back(m.on ? "Enabled: On" : "Enabled: Off");
-+        Opt* option = nullptr;
++        p.acceptAdjusts = false;
++        p.option(m.on ? "Enabled: On" : "Enabled: Off", [this,&a](int){ setOn(a,open,!mods[open].on); });
 +        for (auto& o : m.options) {
++            Ctl c = control(o);
 +            if (m.id == "flashseed" && o.key == "daily") {
-+                p.icon = "seed"; option = &o;
-+                p.rows.push_back(o.value == "1" ? "Daily Run: On" : "Daily Run: Off");
++                p.icon = "seed"; c.name = "Daily Run"; c.kind = Ctl::TICK;
 +                p.note = "Choose a seed or play the Daily Run";
 +            }
 +            if (m.id == "basementory" && o.key == "max_runs") {
-+                p.icon = "journal"; option = &o;
-+                p.rows.push_back("Keep: < " + (o.value == "-1" ? "All runs" : o.value) + " >");
-+                p.rows.push_back("View history");
-+                p.note = "Limits remove older runs";
++                p.icon = "journal"; p.note = "Limits remove older runs";
++                c.kind = Ctl::PICK;
++                c.choices = {"-1","10","25","50","100","250","500"};
++                c.name = "Keep";
 +            }
-+        }
-+        if (!option && !m.options.empty()) p.rows.push_back("More options");
-+        if (p.note.empty()) p.note = "Mods block Steam unlocks";
-+        p.choose = [this,&a,option](int i, int dir) {
-+            auto& mod = mods[open];
-+            if (!dir) {
-+                if (i == 1 && !option) return true;
-+                if (i == 2) {
-+                    if (dirty) { a.toast(0, "Save changes before viewing history."); return false; }
-+                    a.go("runs"); return false;
-+                }
-+                if (save(a)) closeSheet(a);
-+            } else if (!i) setOn(a, open, !mod.on);
-+            else if (i == 1 && option) {
-+                if (option->key == "daily") option->value = option->value == "1" ? "0" : "1";
++            if (c.kind == Ctl::NUM || c.kind == Ctl::TXT) {
++                p.actions[(int)p.rows.size()] = "Edit";
++                p.rows.push_back(c.name);
++                continue;
++            }
++            std::string value = c.kind == Ctl::TICK ? (o.value == "1" ? "On" : "Off") : o.value+c.unit;
++            if (p.icon == "journal" && o.key == "max_runs")
++                value = "< " + (o.value == "-1" ? "All runs" : value) + " >";
++            p.option(c.name + ": " + value, [this,&o,c](int d){
++                if (c.kind == Ctl::TICK) o.value = o.value == "1" ? "0" : "1";
++                else if (c.kind == Ctl::RNG)
++                    o.value = fmtNum(std::max(c.lo,std::min(c.hi,atof(o.value.c_str())+d*c.step)),c.step);
 +                else {
-+                    static const std::vector<std::string> limits = {"-1", "10", "25", "50", "100", "250", "500"};
-+                    auto it = std::find(limits.begin(), limits.end(), option->value);
-+                    int n = (int)limits.size();
-+                    option->value = limits[((int)(it - limits.begin()) + dir + n) % n];
++                    int n = (int)c.choices.size();
++                    int i = (int)(std::find(c.choices.begin(),c.choices.end(),o.value)-c.choices.begin());
++                    o.value = c.choices[(i+n+d)%n];
 +                }
 +                presetState();
++            });
++        }
++        int history = -1;
++        if (p.icon == "journal") {
++            history = (int)p.rows.size(); p.actions[history] = "Open";
++            p.rows.push_back("View history");
++        }
++        if (p.note.empty()) p.note = "Mods block Steam unlocks";
++        p.choose = [this,&a,history,actions=p.actions](int i,int) {
++            if (i == history) {
++                if (dirty) a.toast(0, "Save changes before viewing history.");
++                else a.go("runs");
++                return false;
 +            }
++            if (actions.count(i)) {
++                a.ui.setFocus(hid("md.o"+std::to_string(open)+"."+std::to_string(i-1)));
++                return true;
++            }
++            if (save(a)) closeSheet(a);
 +            return false;
 +        };
 +    }
@@ -186,33 +260,84 @@
          int nOn = 0; for (auto& m : mods) nOn += m.on;
 --- a/rt/atlas/sec_runs.cpp
 +++ b/rt/atlas/sec_runs.cpp
-@@ -170,6 +170,18 @@
+@@ -169,6 +169,38 @@
+         return h;
      }
      std::vector<int> list; std::string listKey; std::vector<float> rowH; float rowsW = -1;
-
++
++    inline static const std::vector<std::string> games = {"All games", "Original", "Wrath of the Lamb", "Eternal Edition"},
++        results = {"Any result", "Wins", "Deaths", "Quit"},
++        flags = {"Any run", "Normal runs", "Daily Runs", "Challenge Lab", "The game's challenges", "Chosen seed", "Hard mode", "GenesisConsole", "Continued"};
 +    void lowerMenu(App& a, LowerPage& p) override {
 +        p.title = "Basementory";
-+        p.rows = {"Recent runs", "Statistics", "Filters", "Search"};
-+        if (!loaded) p.note = "No runs yet";
-+        p.choose = [this,&a](int i, int dir) {
-+            if (dir) return false;
-+            tab = i == 1 ? "overview" : "list"; body = Scroller();
-+            a.ui.setFocus(!loaded ? hid("bt.empty") : i == 3 ? hid("bt.ft") : i == 2 ? hid("bt.fg") : 0);
++        if (!loaded) {
++            p.note = "No runs yet"; p.rows = {"Set up Basementory"};
++            p.choose = [&a](int,int){ a.go("mods","basementory"); return false; };
++            return;
++        }
++        p.rows = {"Recent runs", "Statistics", "Search", "History file", "Reset filters"};
++        auto filter = [this,&p](int& index, const std::vector<std::string>& values) {
++            int n = (int)values.size();
++            if (n) p.option(values[index], [this,&index,n](int d){
++                index = (index+n+d)%n;
++                tab = "list"; shown = 60; body = Scroller();
++            });
++        };
++        filter(fGame,games); filter(fResult,results); filter(fFlag,flags); filter(fChar,charOpts);
++        p.note = "Page 2: filters";
++        p.choose = [this,&a](int i, int) {
++            tab = i == 1 ? "overview" : i == 3 ? "file" : "list";
++            body = Scroller();
++            if (i == 4) {
++                fGame = fResult = fFlag = fChar = 0; fText.clear(); shown = 60;
++                return false;
++            }
++            a.ui.setFocus(i == 2 ? hid("bt.ft") : 0);
 +            return true;
 +        };
 +    }
-+
+
      void frame(App& a) override {
          Gfx& g = a.g; Ui& u = a.ui;
-         // characters for the filter
+@@ -242,11 +274,8 @@
+             }
+         } else if (tab == "list") {
+             // .filters
+-            static const std::vector<std::string> games = {"All games", "Original", "Wrath of the Lamb", "Eternal Edition"},
+-                res = {"Any result", "Wins", "Deaths", "Quit"},
+-                flags = {"Any run", "Normal runs", "Daily Runs", "Challenge Lab", "The game's challenges", "Chosen seed", "Hard mode", "GenesisConsole", "Continued"};
+             struct F { const std::vector<std::string>* o; int* v; const char* id; };
+-            F fs[] = {{&games, &fGame, "bt.fg"}, {&res, &fResult, "bt.fr"}, {&charOpts, &fChar, "bt.fc"}, {&flags, &fFlag, "bt.ff"}};
++            F fs[] = {{&games, &fGame, "bt.fg"}, {&results, &fResult, "bt.fr"}, {&charOpts, &fChar, "bt.fc"}, {&flags, &fFlag, "bt.ff"}};
+             float fx = wr.x, fh = 15 * 1.4f + 10;
+             for (auto& f : fs) {
+                 float fw = textsW(g, *f.o, HAND, 16) + 12 + 34;
 --- a/rt/atlas/sec_saves.cpp
 +++ b/rt/atlas/sec_saves.cpp
-@@ -311,6 +311,25 @@
+@@ -311,11 +311,44 @@
          return y - gap - y0;
      }
 
++    std::vector<std::pair<std::string, std::string>> tabs = {{"overview", "Overview"}, {"chars", "Characters"}, {"secrets", "Secrets"}, {"items", "Items"}, {"bosses", "Bosses"}, {"stats", "Stats"}, {"settings", "Settings"}};
++    void chooseFile(App& a) {
++        auto back = [this, &a]() { loaded = false; dirty = false; scan(a); choosing = true; body = Scroller(); };
++        if (loaded && dirty) a.ask("Open another save? The changes to this one are lost unless you saved them.", "Open another", true, [back](bool ok) { if (ok) back(); });
++        else back();
++    }
 +    void lowerMenu(App& a, LowerPage& p) override {
 +        p.title = "Save Editor"; p.action = "Open";
++        if (loaded) {
++            p.key += "/tabs";
++            p.note = dirty ? "Unsaved changes" : file;
++            for (auto& t : tabs) p.rows.push_back(t.second + (tab == t.first ? "\tHere" : ""));
++            if (cands.size() > 1) p.rows.push_back("Another save");
++            p.choose = [this,&a](int i,int) {
++                if (i == (int)tabs.size()) { chooseFile(a); return false; }
++                tab = tabs[i].first; body = Scroller(); a.ui.setFocus(0);
++                return true;
++            };
++            return;
++        }
 +        p.note = cands.empty() ? "No saves found" : "Choose a save";
 +        for (auto& c : cands) {
 +            int count = 0;
@@ -222,14 +347,29 @@
 +        }
 +        p.choose = [this,&a](int i, int dir) {
 +            if (dir) return false;
-+            if (dirty || (loaded && path == cands[i].path)) {
-+                if (dirty && path != cands[i].path) a.toast(2, "Save or discard changes before switching.");
-+                return true;
-+            }
-+            return open(a, cands[i]);
++            open(a, cands[i]);
++            return false;
 +        };
 +    }
 +
      void frame(App& a) override {
          Gfx& g = a.g; Ui& u = a.ui;
          g.fill(Rect(0, 0, g.W, g.H), C::paper);
+         Counts cn = loaded ? counts() : Counts{};
+-        std::vector<std::pair<std::string, std::string>> tabs = {{"overview", "Overview"}, {"chars", "Characters"}, {"secrets", "Secrets"}, {"items", "Items"}, {"bosses", "Bosses"}, {"stats", "Stats"}, {"settings", "Settings"}};
+         std::vector<std::string> tcounts = {"", std::to_string(cn.ch) + "/" + std::to_string(cn.chN), std::to_string(cn.sec) + "/" + std::to_string(cn.secN),
+                                             std::to_string(cn.it) + "/" + std::to_string(cn.itN), std::to_string(cn.boss) + "/" + std::to_string(cn.bossN), "", ""};
+         std::string before = tab;
+@@ -566,11 +599,7 @@
+         if (std::fabs(hh - headerH) > 0.5f) { headerH = hh; u.anim(); }
+         if (tab != before) u.scrollTo(body, 0);
+         if (clicked == 0) { a.helpOpen = !a.helpOpen; u.anim(); }
+-        if (clicked == 1) {
+-            auto back = [this, &a]() { loaded = false; dirty = false; scan(a); choosing = true; body = Scroller(); };
+-            if (loaded && dirty) a.ask("Open another save? The changes to this one are lost unless you saved them.", "Open another", true, [back](bool ok) { if (ok) back(); });
+-            else back();
+-        }
++        if (clicked == 1) chooseFile(a);
+         if (clicked == 2) save(a, true);
+         if (clicked == 3) save(a, false);
+         if (loaded && u.topLayer == 0) {

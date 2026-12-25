@@ -67,15 +67,67 @@ static void testLower(const atlas::Env& env) {
     openMod("Basementory");
     assert(lower.page(app).rows[1]=="Keep: < 10 >");
     assert(key(atlas::N_DOWN) && key(atlas::N_OK) && app.current=="runs");
-    for(auto id:{"runs","challenges","genesis","saves"}) {
-        app.go(id);
-        render();
-        if (app.current!="saves") {
-            assert(key(atlas::N_OK) && lower.upper);
-            assert(!key(atlas::N_DOWN));
-            assert(key(atlas::LowerAtlas::swapFocus) && !lower.upper);
-        } else assert(lower.page(app).rows.empty());
-    }
+    assert(lower.page(app).note=="No runs yet");
+    assert(key(atlas::N_OK) && lower.page(app).key=="mods/basementory");
+    assert(key(atlas::N_BACK));
+    openMod("StatOn");
+    render();
+    assert(key(atlas::N_DOWN) && key(atlas::N_RIGHT));
+    assert(lower.page(app).rows[1]=="Show changes: Off");
+    assert(key(atlas::N_DOWN) && key(atlas::N_DOWN) && key(atlas::N_RIGHT));
+    assert(lower.page(app).rows[3]=="Opacity: 95%");
+    assert(key(atlas::N_OK) && !lower.upper);
+
+    assert(app.writeFile("saves/basementory.txt", R"({"result":"win","game":"og","char":"Isaac"})"));
+    app.go("runs");
+    assert(key(atlas::N_TABR) && key(atlas::N_RIGHT));
+    assert(lower.page(app).rows[5]=="Original");
+    assert(key(atlas::N_UP) && key(atlas::N_OK));
+    assert(lower.page(app).rows[5]=="All games");
+    render();
+
+    app.go("challenges");
+    assert(key(atlas::N_OK) && !lower.upper);
+    auto initial = lower.page(app);
+    assert(initial.rows.size()==5 && initial.note=="Unsaved changes");
+    assert(tap(480,139) && lower.page(app).rows[0]!=initial.rows[0]);
+    assert(key(atlas::N_LEFT) && lower.page(app).rows==initial.rows);
+    assert(key(atlas::N_UP) && key(atlas::N_OK) && lower.upper);
+    assert(!key(atlas::N_DOWN));
+    assert(key(atlas::LowerAtlas::swapFocus) && key(atlas::N_BACK));
+    assert(lower.page(app).key=="challenges");
+    assert(key(atlas::N_BACK) && app.lowerBlocked());
+    assert(!tap(410,267) && !key(atlas::N_OK));
+    auto cancel = [&] {
+        atlas::Input in; in.now=now++; in.pad=true; in.nav={atlas::N_BACK};
+        app.g.begin(1280,720,1);
+        assert(app.frame(in));
+        app.g.end();
+        assert(!app.lowerBlocked());
+    };
+    cancel();
+    assert(app.current=="challenges" && lower.page(app).note=="Unsaved changes");
+
+    app.go("genesis");
+    assert(lower.page(app).rows.size()==9);
+    assert(key(atlas::N_TABR) && key(atlas::N_OK) && lower.upper);
+    assert(key(atlas::LowerAtlas::swapFocus));
+    app.go("saves");
+    assert(lower.page(app).rows.empty());
+    auto data=atlas::conv::writeRecomp(atlas::conv::V::obj());
+    assert(app.writeFile("saves/one.sol",data) && app.writeFile("saves/two.sol",data));
+    app.go("saves");
+    assert(lower.page(app).rows.size()==2);
+    assert(key(atlas::N_OK) && lower.page(app).rows.size()==8);
+    auto& editor=static_cast<atlas::Saves&>(*app.secs.at("saves"));
+    assert(key(atlas::N_DOWN) && key(atlas::N_OK) && lower.upper && editor.tab=="chars");
+    assert(key(atlas::LowerAtlas::swapFocus));
+    editor.dirty=true;
+    assert(key(atlas::N_TABR) && key(atlas::N_DOWN) && key(atlas::N_OK));
+    assert(app.lowerBlocked() && editor.loaded && editor.dirty);
+    cancel();
+    assert(editor.loaded && editor.dirty);
+    for(auto f:{"one.sol","two.sol","basementory.txt"}) std::filesystem::remove(std::string("saves/")+f);
     app.go("mods");
     openMod("Flash Seed");
     assert(key(atlas::N_LEFT));

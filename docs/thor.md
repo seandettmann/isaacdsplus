@@ -11,7 +11,22 @@ switch. Verify the upper editor receives only its own inputs. Try an unsaved
 mod change and dismiss the upper prompt. Save Flash Seed and Daily Run,
 reopen and verify both. Check history limits with disposable data only.
 Detach and reconnect during Atlas, then leave and check title input.
-Test the editor with disposable progress. Verify old bindings and the new
+Check the lower editors with disposable progress and uploads off.
+
+- Mods — adjust a toggle, range and choice with left/right or tap either half
+  of a row. A saves the sheet. Check StatOn opacity limits and reopen.
+- Challenge Lab — select a slot, change goal, character, treasure and hard
+  mode. Open name/items/rules above. X returns focus below. B returns to
+  slots, then B prompts for unsaved changes. Cancel and check the draft.
+- Basementory — page right, filter runs and verify the upper list updates.
+  Reset filters and check Search, Statistics and History file.
+- GenesisConsole — open all five lookup categories, Rooms & floors and
+  Settings. Switching categories should clear the previous search.
+- Save Editor — check all seven tabs. Edit disposable progress above, press
+  X and choose Another save with two files present. Cancel the prompt and
+  check the original draft remains. File writes stay on the upper screen.
+
+Verify old bindings and the new
 button icons, including Start, and check both touch and held fire through doors,
 floor changes and boss intros.
 

@@ -77,8 +77,7 @@ public:
             else {
                 for (int r=0;r<count;r++) if (std::abs(y-center(count,r))<32 && x>=180) {
                     i=first+r;
-                    bool adjust=p.key.find("mods/")==0 && (i==0 || p.rows[i].find(':')!=std::string::npos);
-                    k=adjust ? (x<410 ? N_LEFT : N_RIGHT) : N_OK;
+                    k=p.adjust.count(i) ? (x<410 ? N_LEFT : N_RIGHT) : N_OK;
                 }
             }
             if (k<0) return false;
@@ -88,15 +87,17 @@ public:
         if (upper) return false;
         in.nav.clear(); in.pad=false;
         if (k==N_BACK) {
-            if (a.current.empty()) a.leaving=1;
+            if (p.back) p.back();
+            else if (a.current.empty()) a.leaving=1;
             else if (!a.secs.at(a.current)->back(a)) a.close();
         } else if (n) {
             if (k==N_UP || k==N_DOWN) i=(i+n+(k==N_DOWN ? 1 : -1))%n;
             else if (k==N_TABL || k==N_TABR) {
                 int pages=(n+rows-1)/rows;
                 i=std::min(n-1,((i/rows+pages+(k==N_TABR ? 1 : -1))%pages)*rows+i%rows);
-            } else if (k==N_OK || k==N_LEFT || k==N_RIGHT)
-                upper=p.choose(i,k==N_OK ? 0 : k==N_LEFT ? -1 : 1);
+            } else if (p.adjust.count(i) && (k==N_LEFT || k==N_RIGHT || (k==N_OK && p.acceptAdjusts)))
+                p.adjust.at(i)(k==N_LEFT ? -1 : 1);
+            else if (k==N_OK) upper=p.choose(i,0);
         }
         in.pad=upper;
         return true;
@@ -108,7 +109,7 @@ public:
         bool blocked=a.lowerBlocked();
         int n=(int)p.rows.size(), i=std::clamp(cursor[p.key],0,std::max(0,n-1));
         int first=i/rows*rows, count=std::min(rows,n-first);
-        std::string sig=p.key+"|"+std::to_string(i)+(upper?"U":"L")+(blocked?"!":"")+p.note;
+        std::string sig=p.key+"|"+p.title+"|"+std::to_string(i)+(upper?"U":"L")+(blocked?"!":"")+p.note;
         for (auto& r:p.rows) sig+="\n"+r;
         if (!force && sig==last) return nullptr;
         last=sig;
@@ -136,10 +137,9 @@ public:
         label("B Back",25,518,25,132,0);
         label(blocked?"Use top screen":upper?"X Lower":"X Upper",320,518,23,255);
         if (!upper && !blocked && n) {
-            bool detail=p.key.find("mods/")==0;
-            bool open=detail && (p.rows[i]=="More options" || p.rows[i]=="View history");
-            if (detail && !open) label("< > Adjust",104,440,21,152);
-            label(open ? "A Open" : "A "+p.action,615,518,25,135,2);
+            if (p.adjust.count(i)) label("< > Adjust",104,440,21,152);
+            auto action = p.actions.count(i) ? p.actions.at(i) : p.action;
+            label("A "+action,615,518,25,135,2);
         }
         canvas.end();
         return canvas.pixels();
