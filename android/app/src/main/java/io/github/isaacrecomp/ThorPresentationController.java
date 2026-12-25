@@ -44,9 +44,10 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
 
     void labels(int frameGeneration,int edition,int[] pixels){
         if(frameGeneration!=generation)return;
-        titleActive=edition>=0;
+        if(edition<0) titleActive=false;
         ui.post(()->{
             if(frameGeneration!=generation)return;
+            titleActive=edition>=0;
             titleInk=pixels;
             if(edition>=0 && titleEdition!=edition){
                 syncEdition=edition;
@@ -95,7 +96,6 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     private final DisplayManager manager;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Preview presentation;
-    private boolean started;
     private volatile int height;
     private static final AtomicInteger NEXT_GENERATION = new AtomicInteger();
     private volatile int generation = NEXT_GENERATION.incrementAndGet();
@@ -106,11 +106,13 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     private final Object lock = new Object();
     private Frame pending;
     private final DsFrameBuffer buffers = new DsFrameBuffer();
-    private int retries;
+    private final DsDisplayRetry retry = new DsDisplayRetry();
+    private final Runnable drainFrame = this::drain;
     private final Runnable reconnect = this::refresh;
     private void retryDisplay() {
         ui.removeCallbacks(reconnect);
-        if (started && retries < 3) ui.postDelayed(reconnect, 250L << retries++);
+        int delay = retry.nextDelayMs();
+        if (delay > 0) ui.postDelayed(reconnect, delay);
     }
     int[] acquire(int expectedGeneration, int h) {
         synchronized(lock) {
@@ -146,15 +148,15 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         synchronized(lock) { height=0; generation=NEXT_GENERATION.incrementAndGet(); pending=null; buffers.clear(); clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
     }
     void start() {
-        if (started || manager == null) return;
-        started=true; retries=0;
+        if (retry.active() || manager == null) return;
+        retry.start();
         manager.registerDisplayListener(this, ui);
         refresh();
     }
     void stop() {
-        if(started && saves==null)DsCloudAuto.start(activity,syncEdition);
-        if (started && manager != null) manager.unregisterDisplayListener(this);
-        started=false; ui.removeCallbacks(reconnect);
+        if(retry.active() && saves==null)DsCloudAuto.start(activity,syncEdition);
+        if (retry.active() && manager != null) manager.unregisterDisplayListener(this);
+        retry.stop(); ui.removeCallbacks(reconnect);
         close();
     }
     private void close() {
@@ -173,13 +175,9 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     @Override public void onDisplayChanged(int id) { refresh(); }
     @SuppressWarnings("deprecation")
     private void refresh() {
-        if(!started) return;
+        if(!retry.active()) return;
         ui.removeCallbacks(reconnect);
         int primary=activity.getWindowManager().getDefaultDisplay().getDisplayId();
-        for(Display d:manager.getDisplays()) {
-            DisplayMetrics m=new DisplayMetrics(); d.getRealMetrics(m);
-            Log.i(TAG,"display id="+d.getDisplayId()+" name="+d.getName()+" flags="+d.getFlags()+" size="+m.widthPixels+"x"+m.heightPixels+" state="+d.getState());
-        }
         Display target=null;
         for(Display d:manager.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)) {
             if(!d.isValid() || d.getDisplayId()==primary || d.getState()!=Display.STATE_ON) continue;
@@ -187,9 +185,15 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             if(target!=null) { Log.w(TAG,"Multiple eligible displays; preview disabled"); close(); return; }
             target=d;
         }
-        if(target==null) { Log.i(TAG,"No eligible secondary presentation display"); close(); return; }
+        if(target==null) {
+            // During wake the panel can lag the Activity without a second callback.
+            boolean expected = DsThorKeys.THOR || presentation!=null;
+            close();
+            if(expected) retryDisplay();
+            return;
+        }
         DisplayMetrics metrics=new DisplayMetrics(); target.getRealMetrics(metrics);
-        if(metrics.widthPixels<=0 || metrics.heightPixels<=0) { close(); return; }
+        if(metrics.widthPixels<=0 || metrics.heightPixels<=0) { close(); retryDisplay(); return; }
         int h=Math.round(640f*metrics.heightPixels/metrics.widthPixels);
         if(h<240 || h>960) { Log.w(TAG,"Unsupported preview aspect ratio"); close(); return; }
         if(presentation!=null && presentation.getDisplay().getDisplayId()==target.getDisplayId() && height==h && presentation.isShowing()) return;
@@ -197,7 +201,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         try {
             Preview next=new Preview(activity,target);
             next.setOnDismissListener(dialog -> {
-                if(presentation==next) { closeSaves(); presentation=null; invalidateFrames(); retryDisplay(); }
+                if(presentation==next) { close(); retryDisplay(); }
             });
             next.show();
             presentation=next;
@@ -216,7 +220,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             if(posted) return;
             posted=true;
         }
-        ui.post(this::drain);
+        ui.post(drainFrame);
     }
     private void drain() {
         Frame f;
@@ -258,7 +262,6 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                 if(presentation==this && drawGeneration==generation && drawSerial==clearSerial
                         && height>0 && drawToken>0) {
                     acknowledgedToken=drawToken;
-                    retries=0;
                     acknowledgedAt=SystemClock.elapsedRealtime();
                 }
                 drawToken=0; // Unrelated redraws must not renew a stale frame.
@@ -288,6 +291,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                     super.onDetachedFromWindow();
                 }
                 @Override protected void onDraw(android.graphics.Canvas canvas) {
+                    if (presentation==Preview.this && (introFly!=null || getDrawable()!=null)) retry.drawn();
                     if (introFly != null) {
                         DsSetupFly.drawFly(canvas, ink, introFly, getWidth(), getHeight());
                         removeCallbacks(tick);
@@ -299,7 +303,12 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                 }
             };
             image.setBackgroundColor(Color.BLACK); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            photo = new ImageView(getContext());
+            photo = new ImageView(getContext()) {
+                @Override protected void onDraw(android.graphics.Canvas canvas) {
+                    super.onDraw(canvas);
+                    if (presentation==Preview.this && showingPhoto && getDrawable()!=null) retry.drawn();
+                }
+            };
             photo.setScaleType(ImageView.ScaleType.FIT_CENTER);
             photo.setVisibility(View.GONE);
             FrameLayout layers = new FrameLayout(getContext());

@@ -24,7 +24,12 @@ int main(){
     assert(retainSave(p,a)==BackupResult::Failed);expect(1,d);expect(2,c);expect(3,b);
     fs::remove(backupPath(p,3)+".tmp");
     // A corrupt newest backup must never be copied into a valid older slot.
-    assert(writeBackup(backupPath(p,1),"bad"));assert(retainSave(p,a)==BackupResult::Written);expect(1,a);expect(2,c);
+    assert(writeBackup(backupPath(p,1),"bad"));assert(retainSave(p,a)==BackupResult::Written);expect(1,a);expect(2,c);expect(3,b);
+    // Interrupted last step of rotation. Retry must retain the third generation.
+    fs::create_directory(backupPath(p,1)+".tmp");
+    assert(retainSave(p,d)==BackupResult::Failed);expect(1,a);expect(3,c);
+    fs::remove(backupPath(p,1)+".tmp");
+    assert(retainSave(p,d)==BackupResult::Written);expect(1,d);expect(2,a);expect(3,c);
     assert(validSaveWire("ISAACSO1o0:"));
     assert(validSaveWire("ISAACSO1o1:1:xa5:n-1.23e+7;n1.#INF;nnan(ind);nInfinity;s3:abc"));
     for(auto bad:{"","ISAACSO1a0:","ISAACSO1o0:extra","ISAACSO1o1:1:xn1z;","ISAACSO1o1:1:xn1e;","ISAACSO1o1:1:xnnotinf;","ISAACSO1o1:1:xn;","ISAACSO1o999999999999:","ISAACSO1o1:1:xs5:a"})assert(!validSaveWire(bad));

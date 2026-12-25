@@ -2,6 +2,25 @@
 
 Read only the section needed for the current feature. Track results in PROJECT_STATE.md.
 
+## IsaacRecomp 1.9.0
+
+Upgrade from 0.1.0 with a recovery export and uploads off. Confirm the game list
+offers Atlas with a single installed edition. Navigate all five tools by pad and
+touch. Test the editor with disposable progress. Verify old bindings and the new
+button icons, including Start, and check both touch and held fire through doors,
+floor changes and boss intros.
+
+Enable Flash Seed and Basementory in Atlas. Suspend a Daily Run in a cleared
+room, relaunch and continue. Confirm one history entry and one streak decision,
+then replay for practice. Check normal unlocks remain unchanged. Check flash
+reduction, LAQ with local files, and split HUD with each selected mod. Check full upper HUD fallback with WideSaac, StatOn, BaseTime, PillLog and
+Itemnomicon individually, then disable them and verify split returns. Check
+held fire through doors in both layouts. Bind Pause to Back and left-stick
+click and test against GenesisConsole and Minimap+ shortcuts. Disable Flash
+Seed or Challenge Lab after suspending the corresponding run, confirm the
+restore fails safely, then re-enable it and continue. Keep uploads disabled
+for these tests.
+
 ## Setup and Options
 
 Setup picker selections (screen IDs): Warning 01, 03–05 and 07–10;

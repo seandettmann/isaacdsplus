@@ -1,7 +1,12 @@
 --- a/rt/main.cpp
 +++ b/rt/main.cpp
-@@ -13,6 +13,13 @@
+@@ -11,10 +11,18 @@
+ #include "controls.h"
+ #include "menuui.h"
  #include "mods.h"
++#include "ds_mod_policy.h"
+ #include "atlas/app.h"
+ #include "atlas/atlas_run.h"
  #ifdef __ANDROID__
  #include <jni.h>
 +#include "thor_split_policy.h"
@@ -14,7 +19,7 @@
  #include <sys/stat.h>
  #endif
  #ifdef _WIN32
-@@ -119,6 +126,9 @@
+@@ -121,6 +129,9 @@
  #else
      bool touchControls = false;      // (PC: for testing, with a touch screen or mouse-generated touches)
  #endif
@@ -24,16 +29,16 @@
      bool performance = false;        // performance diagnostics on from the start (overlay + performance.txt)
      bool joystickAcceleration = true;   // analog sticks / touch: movement speed follows how far the stick is pushed
      int renderHeight = 0;            // (Android) render resolution (height in pixels); 0 = automatic
-@@ -132,6 +142,8 @@
+@@ -134,6 +145,8 @@
  static const char* kLateSettings[][3] = {
      {"gc_after_tick", "; gc_after_tick = 1 frees memory after each game tick has been sent to the screen, so it doesn't delay the\n;   image; 0 = inside the tick, as in 1.3", nullptr},
      {"max_margin", "; max_margin = how far behind the game the image may be shown, in ms (it follows how long the game's ticks take,\n;   to keep motion smooth); a cap keeps the delay constant (late ticks are extrapolated); 0 = automatic (4-30 ms)", nullptr},
 +    {"thor_split", "; thor_split = 1 enables experimental controller-only split (Android; touch_controls = 0, mods empty)", "0"},
 +    {"thor_fps", "; thor_fps = lower screen update cap (5-30 Hz; automatically reduces under load)", "15"},
-     {"mods", "; mods = the mods that are on: ids of the files in the mods folder, separated by commas (empty: none). The easy\n;   way to change it: open tools/mod_manager.html in a browser", ""},
+     {"mods", "; mods = the mods that are on: ids of the files in the mods folder, separated by commas (empty: none). The easy\n;   way to change it: open tools/atlas.html#mods in a browser", ""},
  };
  static std::string trim(std::string s) { while (!s.empty() && isspace((unsigned char)s.back())) s.pop_back(); size_t i = 0; while (i < s.size() && isspace((unsigned char)s[i])) i++; return s.substr(i); }
-@@ -156,7 +168,7 @@
+@@ -158,7 +171,7 @@
               ";   it is pushed, for small precise moves (top speed unchanged); 0 = always full speed, as on the keyboard\n"
               "joystick_acceleration = 1\n"
               << kLateSettings[0][1] << "\ngc_after_tick = 1\n" << kLateSettings[1][1] << "\nmax_margin = " << c.maxMarginMs << "\n"
@@ -42,7 +47,7 @@
  #if defined(__ANDROID__) || defined(__SWITCH__)
               "; touch_controls = 0 turns off the touch joysticks, HUD taps and pause button (touch then only works in menus)\n"
               "touch_controls = 1\n"
-@@ -189,6 +201,8 @@
+@@ -191,6 +204,8 @@
          else if (k == "joystick_acceleration") c.joystickAcceleration = n;
          else if (k == "render_height") c.renderHeight = n; else if (k == "auto_height") c.autoHeight = n;
          else if (k == "gc_after_tick") c.gcAfterTick = n; else if (k == "max_margin") c.maxMarginMs = std::max(0, std::min(30, n));
@@ -51,9 +56,9 @@
          else if (k == "mods") c.mods = v;
      }
      f.close();
-@@ -256,6 +270,27 @@
+@@ -258,6 +273,27 @@
  static bool fileExists(const std::string& p) { FILE* f = fopen(p.c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
- 
+
  #ifdef __ANDROID__
 +// Setup checks Steam's staged file with the exact same probe as the game.
 +// Never execute or dynamically load the Windows binary.
@@ -79,11 +84,10 @@
  // ---- Android: static helpers of the Java activity (android/app/src/main/java/.../IsaacActivity.java)
  static jclass activityClass(JNIEnv* env) {
      jobject act = (jobject)SDL_AndroidGetActivity();
-@@ -284,6 +319,51 @@
-     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
+@@ -287,6 +323,51 @@
      jmethodID m = env->GetStaticMethodID(c, method, "(I)V");
      if (m) env->CallStaticVoidMethod(c, m, (jint)arg);
-+    env->DeleteLocalRef(c);
+     env->DeleteLocalRef(c);
 +}
 +static bool javaThorCanAccept(int generation) {
 +    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
@@ -127,11 +131,24 @@
 +    submitted = submitted && !env->ExceptionCheck();
 +    if (env->ExceptionCheck()) { env->ExceptionDescribe(); env->ExceptionClear(); }
 +    if (a) env->DeleteLocalRef(a);
-     env->DeleteLocalRef(c);
++    env->DeleteLocalRef(c);
 +    return submitted;
  }
  static void javaVoid(const char* method, const char* arg = nullptr) {
-@@ -507,9 +587,7 @@
+     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
+@@ -474,7 +555,10 @@
+         std::string a = from + f, b = to + f;
+         if (a == b || !platformFileExists(a)) continue;
+         bool have = platformFileExists(b);
+-        if (!have && platformCopyFile(a, b)) { have = true; fprintf(stderr, "%s moved from %s to the saves folder\n", f, from.c_str()); }
++        // Keep an interrupted copy out of the live slot and preserve any existing backup.
++        if (platformFileExists(a + ".moved")) continue;
++        if (!have && !platformFileExists(b + ".tmp") && platformCopyFile(a, b + ".tmp") &&
++            platformReplaceFile(b + ".tmp", b)) { have = true; fprintf(stderr, "%s moved from %s to the saves folder\n", f, from.c_str()); }
+         if (have && platformReplaceFile(a, a + ".moved")) fprintf(stderr, "%s%s: the old copy is now %s.moved\n", from.c_str(), f, f);
+     }
+ }
+@@ -521,9 +605,7 @@
          }
      }
  #elif defined(__ANDROID__)
@@ -142,7 +159,7 @@
      SDL_Init(SDL_INIT_VIDEO);
      if (!javaBool("hasStorageAccess")) {
          javaVoid("requestStorageAccess");
-@@ -519,14 +597,19 @@
+@@ -533,14 +615,19 @@
          }
      }
      std::string base = javaString("rootDir");
@@ -154,7 +171,7 @@
 +    }
      base += "/";
      // saves (and the learned preload lists, screenshots, performance.txt) in IsaacRecomp/saves/, as on PC and Switch.
-     // Up to 1.3.1 they were in IsaacRecomp/ itself: copied over the first time.
+     // Up to 1.3.1 they were in IsaacRecomp/ itself: moved over the first time (moveOldSaves).
      std::string pref = base + "saves/";
      bool prefOk = mkdir((base + "saves").c_str(), 0777) == 0 || errno == EEXIST;
 -    if (!prefOk) pref = base;
@@ -164,8 +181,8 @@
 +    }
      freopen((base + "log.txt").c_str(), "w", stderr);
      setvbuf(stderr, nullptr, _IONBF, 0);
-     if (prefOk)
-@@ -564,6 +647,10 @@
+     if (prefOk) moveOldSaves(base, pref);
+@@ -576,6 +663,10 @@
      fl::g_leanSwf = getenv("ISAAC_NOLEAN") == nullptr; fl::g_leanCacheDir = pref;   // (lean loading: PSP / tests)
  #endif
      loadConfig(base + "isaac.ini", cfg);
@@ -173,10 +190,10 @@
 +    ds::applyDisplaySettings(javaInt("dsStartupDisplaySettings"),cfg.thorSplit,cfg.touchControls,cfg.thorFps);
 +    cfg.thorMapAppearance=javaInt("dsStartupMapSettings");
 +#endif
-     {   // mods: the "mods" folder next to the program (mods.h), turned on with `mods =` in isaac.ini
+     // mods: the "mods" folder next to the program (mods.h), turned on with `mods =` in isaac.ini
  #ifdef _WIN32
-         std::string modsDir = base + "mods\\";
-@@ -675,7 +762,7 @@
+     const std::string modsDir = base + "mods\\";
+@@ -702,7 +793,7 @@
      if (found.empty()) {
  #if defined(__ANDROID__)
          showError("The Binding of Isaac",
@@ -185,7 +202,7 @@
               "device's internal storage:\n\n" + base + "\n\nThe original, Wrath of the Lamb and Eternal Edition all work; if you "
               "have several, give them different names (for example Isaac-Eternal.exe).").c_str());
  #elif defined(__SWITCH__)
-@@ -1007,9 +1094,9 @@
+@@ -1041,9 +1132,9 @@
          auto navOff = [&]() { if (navActive) { pushIn({5, NAV_OFF, 0, false, 0, 0}); navActive = false; } };
          struct Ctx { bool play, inGame, frog, lefty; };
          auto ctxNow = [&]() { const Snapshot* cs = renderCurrent(); return Ctx{cs && cs->gameplay, cs && cs->inGame, cs && cs->frog, cs && cs->lefty}; };
@@ -197,7 +214,7 @@
              int a = padActionOf(input); if (a < 0) return 0;
              Ctx c = ctxNow(); return gameCode(a, c.frog, c.lefty);
          };
-@@ -1017,7 +1104,7 @@
+@@ -1051,7 +1142,7 @@
          auto dirCode = [&](bool shoot, int k) {
              static const int wasd[4] = {'A', 'W', 'D', 'S'}, arrows[4] = {37, 38, 39, 40};
              static const int act[4] = {A_MOVE_LEFT, A_MOVE_UP, A_MOVE_RIGHT, A_MOVE_DOWN};
@@ -206,7 +223,7 @@
              Ctx c = ctxNow(); return gameCode(act[k] + (shoot ? A_SHOOT_UP - A_MOVE_UP : 0), c.frog, c.lefty);
          };
          std::string iniPath = base + "isaac.ini";
-@@ -1099,7 +1186,13 @@
+@@ -1133,7 +1224,13 @@
                  menuUiFill(*snap);
                  snap->time = target; snap->logicMs = (nowSec() - t0) * 1000.0;
                  snap->entities = entityCount(); snap->mouseHidden = g_mouseHidden; snap->gameplay = recompInGameplay(&snap->inGame);
@@ -221,7 +238,7 @@
                  bool lastTick = maxFrames >= 0 && (int)g_player.tick >= maxFrames;
                  snap->quit = g_player.quit || lastTick;
                  snap->pubDelay = nowSec() - target;
-@@ -1409,6 +1502,11 @@
+@@ -1444,6 +1541,11 @@
          int lsX = 0, lsY = 0, rsX = 0, rsY = 0, mvHeld[4] = {0, 0, 0, 0}, shHeld[4] = {0, 0, 0, 0};
          bool lsPlay = false;                     // mode the sticks' keys were chosen for
          std::map<int, int> padBtnHeld;           // controller button -> key sent on press (released with it)
@@ -233,7 +250,7 @@
          bool navDpad[4] = {false, false, false, false};   // D-pad held in a menu (U D L R)
          int trigSent[2] = {0, 0}; bool trigOn[2] = {false, false};
          std::map<int, int> kbSent;               // keyboard scancode -> key sent on press
-@@ -1705,8 +1803,8 @@
+@@ -1746,8 +1848,8 @@
                              {SDL_CONTROLLER_BUTTON_A, {40, 32, 32}}, {SDL_CONTROLLER_BUTTON_B, {39, 27, 27}},
                              {SDL_CONTROLLER_BUTTON_X, {37, 37, 37}}, {SDL_CONTROLLER_BUTTON_Y, {38, 38, 38}},
                              {SDL_CONTROLLER_BUTTON_LEFTSHOULDER, {'E', 0, 0}}, {SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, {32, 0, 0}},
@@ -244,7 +261,25 @@
                              {SDL_CONTROLLER_BUTTON_DPAD_UP, {'W', 38, 38}}, {SDL_CONTROLLER_BUTTON_DPAD_DOWN, {'S', 40, 40}},
                              {SDL_CONTROLLER_BUTTON_DPAD_LEFT, {'A', 37, 37}}, {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, {'D', 39, 39}},
                          };
-@@ -1772,6 +1870,17 @@
+@@ -1771,7 +1873,7 @@
+                             }
+                             break;
+                         }
+-                        if (conOn && d && btn == SDL_CONTROLLER_BUTTON_BACK && conCanOpen()) { conOpen(); break; }
++                        if (conOn && d && btn == SDL_CONTROLLER_BUTTON_BACK && conCanOpen() && isaac_ds::modShortcut(g_bind.padCustom, padActionOf(btn))) { conOpen(); break; }
+                         if (fl::seedEntryOpen()) {   // Flash Seed's note: D-pad / stick the wheel, A OK, B back, X (the left button) clear
+                             if (!d) { if (dpad >= 0) { navDpad[dpad] = false; if (dpadDir == dpad) dpadDir = -1; } }
+                             else if (dpad >= 0) { navDpad[dpad] = true; dpadDir = dpad; }
+@@ -1812,7 +1914,7 @@
+                             if (btn == SDL_CONTROLLER_BUTTON_B) { navSink(NAV_BACK); break; }
+                         }
+                         if (btn == SDL_CONTROLLER_BUTTON_LEFTSTICK && cx.play && fl::wideMinimapAvailable() &&
+-                            (!g_bind.padCustom || padActionOf(btn) < 0 || padActionOf(btn) == A_PAUSE)) { fl::wideToggleMinimap(); break; }   // (Minimap+)
++                            isaac_ds::modShortcut(g_bind.padCustom, padActionOf(btn))) { fl::wideToggleMinimap(); break; }   // (Minimap+)
+                         auto it = kMap.find(btn);
+                         int code;
+                         if (cx.play) code = padGameCode(btn, it == kMap.end() ? 0 : it->second.game);
+@@ -1820,6 +1922,17 @@
                          else code = it == kMap.end() ? 0 : it->second.menu;
                          if (!code || padBtnHeld.count(btn)) break;
                          padBtnHeld[btn] = code;
@@ -262,7 +297,7 @@
                          keySrc(SRC_BUTTONS, code, true, (code == 32 || code == 13 || code == 27) ? code : 0);
                          break;
                      }
-@@ -1807,6 +1916,31 @@
+@@ -1859,6 +1972,31 @@
              {   // the game switched between playing and a menu (boss "VS" screen, pause, death...): held sticks and
                  // D-pad directions change meaning (movement keys <-> the outline in menus)
                  Ctx cx = ctxNow(); bool play = cx.play && !wiz.isOpen();
@@ -294,7 +329,7 @@
                  if (play != lsPlay) {
                      updateSticks(play);
                      static const int kDpadBtn[4] = {SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT};
-@@ -1841,6 +1975,9 @@
+@@ -1893,6 +2031,9 @@
              { int rq = g_fullscreenRequest.exchange(-1); if (rq >= 0) setFullscreen(rq == 1); }   // menu option or F key
  #endif
          };
@@ -304,7 +339,7 @@
          while (running) {
              double paceMs = 0;
              if (pace) {   // at most one frame queued (less input-to-image latency); input keeps being read meanwhile
-@@ -1974,6 +2111,84 @@
+@@ -2026,6 +2167,84 @@
              if (alpha > 1.35) alpha = 1.35;
              int dw, dh; renderSizeFor(win, cfg.renderHeight, dw, dh);
              double r0 = nowSec();
@@ -389,7 +424,7 @@
              renderFrame(dw, dh, alpha);
              if (touchUI && !wiz.isOpen()) {
                  TouchStick ts[2]; if (touch.sticks(ts)) renderTouchSticks(ts, 2);
-@@ -1993,6 +2208,11 @@
+@@ -2045,6 +2264,11 @@
                  renderHint("LOADING " + std::to_string((int)(100 * (preloadTotal - left) / preloadTotal)) + "%");
              }
              if (perfOn) renderOverlay(perfLines);
@@ -401,7 +436,7 @@
              renderEndFrame();
              if (!injectShot.empty()) { renderScreenshot(injectShot.c_str()); injectShot.clear(); }
              double r1 = nowSec();
-@@ -2010,6 +2230,15 @@
+@@ -2062,6 +2286,15 @@
              double r2 = nowSec();
              double frameInterval = r2 - lastSwap; lastSwap = r2; renderedFrames++;
  #ifdef __ANDROID__

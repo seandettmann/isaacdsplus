@@ -140,28 +140,28 @@ index aab06a2..be06e1e 100644
      // the mouse over something clickable: the hand cursor (main.cpp)
  #ifdef __PSP__
 diff --git a/rt/mod_continuum.cpp b/rt/mod_continuum.cpp
-index 49c3a40..268c2df 100644
 --- a/rt/mod_continuum.cpp
 +++ b/rt/mod_continuum.cpp
-@@ -19,6 +19,9 @@
+@@ -19,6 +19,10 @@
  // menu has them. Other mods with a run of their own carry on with it (The Gone's run, BaseTime's clocks).
  // Kept in saves/continuum_<game>.txt, removed when the run is resumed.
  #include "mods.h"
 +#ifdef __ANDROID__
 +#include "ds_suspend.h"
++#include "ds_mod_policy.h"
 +#endif
  #include "core.h"
  #include "display.h"
  #include "platform.h"
-@@ -75,6 +78,7 @@ const std::set<std::string> kNotRun = {
- 
+@@ -75,6 +79,7 @@
+
  std::set<std::string> s_sysKeys;   // _root's variables when the main menu first showed, before any run: the program's, not a run's
  bool notRun(Str* k) {
-+    if (k->s == "levz" || k->s == "lev" || k->s == "chaps") return false;
++    if (k->s == "clabRun" || k->s == "levz" || k->s == "lev" || k->s == "chaps") return false;
      if (k->s == "hardmode") return false;   // (Eternal: read from the save at start, but set for the run on the character select)
      if (k->s == "skiner") return false;     // (the run's character: set on the menu, but the run's own - the ring may show
                                              //  another one by then, and his hearts are worked out from it every image)
-@@ -139,6 +143,7 @@ struct Reader {
+@@ -139,6 +144,7 @@
      long integer(char end) {
          size_t q = in.find(end, p);
          if (q == std::string::npos) { bad = true; return 0; }
@@ -169,7 +169,7 @@ index 49c3a40..268c2df 100644
          long v = strtol(in.c_str() + p, nullptr, 10); p = q + 1; return v;
      }
      std::string str() {
-@@ -149,11 +154,18 @@ struct Reader {
+@@ -149,11 +155,18 @@
      void props(Object* o) {
          long n = integer(';');
          for (long i = 0; i < n && !bad; i++) {
@@ -189,7 +189,7 @@ index 49c3a40..268c2df 100644
          switch (ch()) {
              case 'u': return VUNDEF;
              case 'h': { Value v; v.t = T_HOLE; return v; }
-@@ -163,20 +175,30 @@ struct Reader {
+@@ -163,20 +176,30 @@
              case 'd': {
                  size_t q = in.find(';', p);
                  if (q == std::string::npos) { bad = true; return VUNDEF; }
@@ -223,7 +223,7 @@ index 49c3a40..268c2df 100644
                      a->customOrd = true;
                  } else if (c != '-') bad = true;
                  props(a);
-@@ -231,6 +253,21 @@ void spawnPoint(const Value& a, double& sx, double& sy) {
+@@ -231,6 +254,21 @@
              if (d < best) { best = d; sx = tx * 40.0; sy = ty * 40.0; }
          }
  }
@@ -245,9 +245,18 @@ index 49c3a40..268c2df 100644
  bool saveRun(const Value& a) {
      Value R = root();
      Writer w;
-@@ -250,11 +287,18 @@ bool saveRun(const Value& a) {
+@@ -245,17 +283,27 @@
+     }
+     double sx, sy; spawnPoint(a, sx, sy);
+     std::string head = "continuum 1\ngame " + game() + "\ngone " + (goneRunActive() ? "1" : "0") + "\n";
++#ifdef __ANDROID__
++    if (isaac_ds::resumedModded || isaac_ds::anyMod(modsAll())) head += "dsmod 1\n";
++#endif
+     if (modActive("bumba") && bumbaRunActive()) head += "bumba 1\n";
+     char b[64]; snprintf(b, sizeof b, "spawn %.0f %.0f\n", sx, sy); head += b;
      if (modActive("basetime")) head += "basetime " + basetimeSuspend() + "\n";
      if (!seedCurrent().empty()) head += "seed " + seedCurrent() + "\n";   // (Flash Seed: the run's seed)
+     if (modActive("basementory")) { std::string b = basementorySuspend(); if (!b.empty()) head += "basementory " + b + "\n"; }   // (its record of the run)
      head += "vars " + std::to_string(n) + " " + std::to_string(w.out.size()) + "\n";
 +#ifdef __ANDROID__
 +    // Never leave the live run if its data cannot pass the restore checks.
@@ -261,14 +270,16 @@ index 49c3a40..268c2df 100644
      ok = fclose(f) == 0 && ok;
      if (!ok) { platformRemove(savePath()); logf("continuum: can't write %s\n", savePath().c_str()); return false; }
 +#endif
+     dailySuspend();   // (Flash Seed's Daily Run: its streak goes on)
      std::string sk; for (auto& s : skipped) sk += " " + s;
      logf("continuum: run saved (floor %g, room %g, %d variables, %zu bytes; spawn %.0f,%.0f)%s%s\n", num(V(R, "chaps")), num(V(R, "lev")), n, w.out.size(), sx, sy,
-          sk.empty() ? "" : "; not saved:", sk.c_str());
-@@ -271,13 +315,17 @@ void toMenu(const Value& a) {
- 
+@@ -272,37 +320,52 @@
+ }
+
  // ============================================================ the run coming back
- struct Saved { bool ok = false, gone = false, bumba = false; double sx = 320, sy = 280; std::string basetime, seed, vars; int nvars = 0; };
+-struct Saved { bool ok = false, gone = false, bumba = false; double sx = 320, sy = 280; std::string basetime, seed, basementory, vars; int nvars = 0; };
 -Saved readSave() {
++struct Saved { bool ok = false, modded = false, gone = false, bumba = false; double sx = 320, sy = 280; std::string basetime, seed, basementory, vars; int nvars = 0; };
 +Saved readSave(const std::string& path) {
      Saved s;
 -    FILE* f = platformFopen(savePath(), "rb");
@@ -284,8 +295,20 @@ index 49c3a40..268c2df 100644
      size_t p = 0; bool vars = false;
      while (p < all.size() && !vars) {
          size_t e = all.find('\n', p); if (e == std::string::npos) break;
-@@ -290,11 +338,11 @@ Saved readSave() {
+         std::string line = all.substr(p, e - p); p = e + 1;
+         if (line.compare(0, 5, "game ") == 0 && line.substr(5) != game()) return s;
++        else if (line == "dsmod 1") s.modded = true;
+         else if (line.compare(0, 5, "gone ") == 0) s.gone = line[5] == '1';
+         else if (line.compare(0, 6, "bumba ") == 0) s.bumba = line[6] == '1';
+-        else if (line.compare(0, 6, "spawn ") == 0) sscanf(line.c_str() + 6, "%lf %lf", &s.sx, &s.sy);
++        else if (line.compare(0, 6, "spawn ") == 0) {
++            char extra;
++            if (line.find('\0') != std::string::npos ||
++                sscanf(line.c_str() + 6, "%lf %lf %c", &s.sx, &s.sy, &extra) != 2) return s;
++        }
+         else if (line.compare(0, 9, "basetime ") == 0) s.basetime = line.substr(9);
          else if (line.compare(0, 5, "seed ") == 0) s.seed = line.substr(5);
+         else if (line.compare(0, 12, "basementory ") == 0) s.basementory = line.substr(12);
          else if (line.compare(0, 5, "vars ") == 0) {
              size_t len = 0; sscanf(line.c_str() + 5, "%d %zu", &s.nvars, &len);
 -            if (p + len > all.size()) return s;
@@ -298,7 +321,19 @@ index 49c3a40..268c2df 100644
      return s;
  }
  bool hasSave() { FILE* f = platformFopen(savePath(), "rb"); if (!f) return false; fclose(f); return true; }
-@@ -316,20 +364,16 @@ void keepCharacter() {
+ }  // namespace
+-bool continuumHasSave() { return hasSave(); }   // (Flash Seed's Daily Run: a run left to be resumed)
++bool continuumHasSave() {
++#ifdef __ANDROID__
++    return suspend::occupied(savePath());
++#else
++    return hasSave();
++#endif
++}   // (Flash Seed's Daily Run: a run left to be resumed)
+ namespace {
+
+ uint32_t s_resumes = 0;   // runs resumed so far (Challenge Lab: the run's restart that follows is not a new start)
+@@ -322,20 +385,29 @@
      S(R, "skiner", Value((double)s_skiner));
  }   // 1: resumed on the menu, waiting for the game's frame; 2: waiting for the run to be playable
  Saved s_saved;
@@ -314,6 +349,19 @@ index 49c3a40..268c2df 100644
 +    // Decode before changing the menu. GC runs only between frames.
 +    RunValues vals;
 +    if (!decodeRun(s.vars, s.nvars, vals)) return false;
++#ifdef __ANDROID__
++    // Never start a challenge in stock mode without its save lock and rules.
++    bool challenge = false;
++    for (const auto& kv : vals) if (kv.first->s == "clabRun" && kv.second.t == T_STR) {
++        if (!isaac_ds::canRestoreChallenge(kv.second.s->s, modActive("flashseed") != nullptr,
++                                          modActive("challengelab") != nullptr)) return false;
++        challenge = true;
++    }
++    if ((!s.seed.empty() && !modActive("flashseed")) ||
++        (!challenge && ((s.gone && !modActive("thegone")) || (s.bumba && !modActive("bumba"))))) return false;
++    if (s.modded || challenge || s.gone || s.bumba || !s.seed.empty() ||
++        !s.basetime.empty() || !s.basementory.empty()) isaac_ds::resumedModded = true;
++#endif
      S(R, "chala", VUNDEF);
      call(R, "darky", {Value(150.0)});
 -    Reader rd(s.vars);
@@ -326,7 +374,7 @@ index 49c3a40..268c2df 100644
      for (auto& kv : vals) setMemK(R, kv.first, kv.second);   // (no collection can run before they are in _root)
      s_skiner = V(R, "skiner").t == T_NUM ? (int)num(V(R, "skiner")) : -1;
      keepCharacter();
-@@ -337,8 +381,13 @@ bool resumeRun() {
+@@ -343,8 +415,13 @@
      S(R, "playerx", Value(s.sx)); S(R, "playery", Value(s.sy));
      S(R, "newstartt", VFALSE);
      if (modActive("flashseed")) seedResume(s.seed);   // (its seed again, or none: saved without the mod)
@@ -340,10 +388,10 @@ index 49c3a40..268c2df 100644
      s_saved = s;
      s_resumes++;
      return true;
-@@ -389,6 +438,59 @@ bool onRelease(ButtonObj* b) {   // (display.cpp: a click on a button, before it
+@@ -395,9 +472,69 @@
  }
  }  // namespace
- 
+
 +#ifdef __ANDROID__
 +namespace {
 +bool occupied = false, checked = false;
@@ -398,9 +446,20 @@ index 49c3a40..268c2df 100644
 +#endif
 +
  uint32_t continuumResumes() { return s_resumes; }
+ // (The Gone, Bumba) a saved run is coming back: its start isn't a new run's (their start must not be given again)
+-bool continuumResuming() { return modActive("continuum") && s_resume != 0; }
++bool continuumResuming() {
++#ifdef __ANDROID__
++    // DS+ runs Continuum natively even when the optional mod is off.
++    return s_resume != 0;
++#else
++    return modActive("continuum") && s_resume != 0;
++#endif
++}
  void continuumDebug(const std::string& cmd) {
-     if (cmd == "keys") {   // _root's variables: what would be saved
-@@ -426,28 +528,45 @@ void continuumDebug(const std::string& cmd) {
+     if (cmd == "save") {   // (tests) "No" on the pause screen: the run saved, to the main menu
+         Value a = V(root(), "a");
+@@ -439,28 +576,45 @@
      }
  }
  void continuumTick(const ModInfo&) {
@@ -447,4 +506,4 @@ index 49c3a40..268c2df 100644
 +#endif
          s_resume = 0;
          if (modActive("basetime") && !s_saved.basetime.empty()) basetimeResume(s_saved.basetime);
-     }
+         if (modActive("basementory")) basementoryResume(s_saved.basementory);

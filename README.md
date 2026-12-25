@@ -21,6 +21,21 @@ DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy
 
 Steam setup uses the unofficial JavaSteam client. Approve the QR code with Steam Guard. DS+ never asks for your password. **Remember me on this device** is optional. It encrypts the session credentials using Android Keystore. **Download Steam progress automatically** also enables remembering the account.
 
+### Atlas in the 0.2.0 development build
+
+On a normal launch, choose **Atlas** from the game list. It opens on the main display. Choose **Mods**, enable the features you want and save before returning to the list. The game remembers your choices.
+
+- **Flash Seed** adds Daily Runs at character selection. The first attempt counts toward the streak. Later attempts are practice. Daily Runs do not award regular unlocks.
+- **Basementory** records completed runs locally. Browse them in Atlas. Daily records and history stay separate from Steam progress.
+- **RainbowVision** offers flash and blink controls. **LAQ** uses your own soundtrack files in the game folder under `mods/LAQ/`.
+- Atlas also includes Challenge Lab, GenesisConsole practice and the save editor. Export a recovery copy in DS+ and turn off automatic sync before experimenting with edits. Atlas can change the same progress that DS+ syncs.
+
+**Mod compatibility in 0.2.0** — WideSaac, StatOn, BaseTime, PillLog and Itemnomicon use the full upper HUD because their overlays or layout do not fit the lower strip. Your display setting stays saved. Custom bindings take priority over the GenesisConsole Back and Minimap+ left-stick shortcuts.
+
+For Steam achievements, play with mods off. All enabled mods count, including cosmetic ones. Atlas save edits alone cannot earn an achievement. Continuing a modded suspension excludes new Steam achievement candidates for the rest of that app session. Previously queued awards can still sync. Steam Cloud saves have separate controls.
+
+If Continue fails after a mod change, re-enable the original mods and relaunch. Daily Runs require Flash Seed and custom challenges require Challenge Lab. DS+ keeps the suspended run when a required mod is missing.
+
 ### Suspend a run
 
 Clear the room and choose **Suspend Run** on the pause screen. Wait for the main menu before closing DS+. Select **Continue** to return to the saved room. Each edition has one local slot. Starting another run leaves the slot occupied until you resume the saved run. Chosen seeds are excluded. Suspension is separate from Steam Cloud and save exports.
@@ -64,7 +79,7 @@ The package ID is `io.github.isaacrecomp.thorpreview`. Test releases use a dedic
 4d60669c4cc16ea15c72d4e10a8e1e48a0941577f7d9485eaaf195eb8fecbc25
 ```
 
-DS+ builds on [IsaacRecomp v1.8.0](https://github.com/whylurking/IsaacRecomp/tree/40fa1534bf1f83e9546dbabfc5245782c8056db8) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. The [development branch](https://github.com/seandettmann/isaacdsplus/tree/develop) contains DS+ sources and patches. See [current project state](PROJECT_STATE.md) and the [Thor playtest reference](docs/thor.md).
+DS+ builds on [IsaacRecomp v1.9.0](https://github.com/whylurking/IsaacRecomp/tree/fb611815bed706a7d11072a5e524e70cb90c482f) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. The [development branch](https://github.com/seandettmann/isaacdsplus/tree/develop) contains DS+ sources and patches. See [current project state](PROJECT_STATE.md) and the [Thor playtest reference](docs/thor.md).
 
 ## Rights and takedowns
 

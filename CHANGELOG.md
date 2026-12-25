@@ -1,3 +1,14 @@
+## 0.2.0-dev
+
+- Controller bindings take priority over conflicting mod shortcuts. Five HUD mods use the upper screen to keep their overlays visible.
+- Modded suspensions stay excluded from new Steam achievement candidates. Re-enable Flash Seed for suspended Daily Runs or Challenge Lab for custom challenges before continuing.
+
+- The launch list now includes **Atlas**, even with one game installed. Manage mods, browse runs, build challenges, practice GenesisConsole commands or edit a save.
+- In **Atlas → Mods**, enable **Flash Seed** for Daily Runs and streaks, **Basementory** for run history, **RainbowVision** for flash and blink controls, or **LAQ** for your own soundtrack files. Save your choices before launching the game.
+- Controller rebinding shows button icons. Existing DS+ bindings remain supported. Both touch shooting through transitions and held face buttons through doorways have dedicated fixes.
+- Suspend/Continue preserves run history when enabled. Save recovery protects older backups and rejects malformed spawn coordinates. Atlas stops if a pending save or failed backup prevents replacement.
+- The lower display retries attachment after wake. Export progress before testing, especially before editing or syncing saves.
+
 ## 0.1.0
 
 Install over your existing DS+ app to keep local progress. Export a recovery copy in **Save Management** before importing or syncing saves.

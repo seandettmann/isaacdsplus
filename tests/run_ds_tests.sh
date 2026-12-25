@@ -6,7 +6,7 @@ bin=$(mktemp -d)
 bin=$(cd "$bin" && pwd -P)
 trap 'rm -rf "$bin"' EXIT
 run_policies() {
-    for t in ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy thor_title_visit ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
+    for t in ds_mod_policy ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy thor_title_visit ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
         "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Irt "tests/${t}_test.cpp" -o "$bin/$t"
         "$bin/$t"
     done
@@ -19,6 +19,9 @@ gc_sections=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then gc_sections=-Wl,-dead_strip; fi
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/ds_suspend"
 "$bin/ds_suspend"
+"${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_daily_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/daily"
+"$bin/daily"
+bash tests/check_atlas.sh
 "${CXX:-c++}" -std=c++17 -D__ANDROID__ -Irt -fsyntax-only rt/menuui.cpp rt/display.cpp rt/mod_continuum.cpp
 printf 'PASS: DS+ suspension codec, storage and Android menu syntax\n'
 run_policies
@@ -70,6 +73,8 @@ javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSav
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsFrameBuffer.java" tests/DsFrameBufferTest.java
 java -cp "$bin" io.github.isaacrecomp.DsFrameBufferTest
+javac --release 17 -d "$bin" "$java_src/DsDisplayRetry.java" tests/DsDisplayRetryTest.java
+java -cp "$bin" io.github.isaacrecomp.DsDisplayRetryTest
 javac --release 17 -d "$bin" "$java_src/DsCocoonPackage.java" tests/DsCocoonPackageTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCocoonPackageTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTitlePhotos.java" tests/DsTitlePhotosTest.java

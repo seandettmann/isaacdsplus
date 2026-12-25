@@ -1,11 +1,12 @@
 --- a/rt/builtins.cpp
 +++ b/rt/builtins.cpp
-@@ -2,6 +2,12 @@
+@@ -2,6 +2,13 @@
  #include "display.h"
  #include "platform.h"
  #include "snapshot.h"
 +#ifdef __ANDROID__
 +#include "ds_achievement_observer.h"
++#include "ds_mod_policy.h"
 +#include "ds_save_backup.h"
 +#include "ds_feedback.h"
 +#include "mods.h"
@@ -13,7 +14,7 @@
  #include <algorithm>
  #include <cstdio>
  #include <functional>
-@@ -716,9 +722,16 @@
+@@ -716,9 +723,16 @@
  }
  // 0 = no such file (or empty), 1 = read into `out`, -1 = there is a file but it is not a whole save
  static int readSaveFile(const std::string& path, Value& out) {
@@ -30,7 +31,7 @@
      if (s.empty()) return 0;
      if (s.compare(0, 8, "ISAACSO1") != 0) return -1;
      size_t i = 8; bool bad = false; Value d = deser(s, i, 0, bad);
-@@ -728,19 +741,131 @@
+@@ -728,19 +742,130 @@
  static Object* g_so = nullptr;
  bool g_saveLocked = false;
  void (*g_soSaveHook)(const Value& data, bool before) = nullptr;   // (GenesisConsole: nothing is written to the save while it is on)
@@ -43,8 +44,7 @@
 +static std::optional<std::string> g_dsQuarantined;
 +static bool dsStock() {
 +    if(!g_gameExact || !g_game || !isaac_ds::slotsFor(g_game->tag) || genesisActive() || seedRunApart()) return false;
-+    for(const auto& mod:modsAll()) if(mod.enabled) return false;
-+    return true;
++    return !isaac_ds::resumedModded && !isaac_ds::anyMod(modsAll());
 +}
 +static std::optional<isaac_ds::SecretSnapshot> dsFlags(const Value& data) {
 +    if(!data.isObj()) return {};
@@ -207,4 +207,4 @@
 +#endif
      g_so = so; return Value(so);
  }
- 
+

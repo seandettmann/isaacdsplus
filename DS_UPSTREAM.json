@@ -1,13 +1,13 @@
 {
-  "ds_version": "0.1.0",
+  "ds_version": "0.2.0-dev",
   "android_version_code": 192,
   "android_run_offset": 21,
   "upstream": {
     "repository": "https://github.com/whylurking/IsaacRecomp",
-    "release": "1.8.0",
-    "commit": "40fa1534bf1f83e9546dbabfc5245782c8056db8",
-    "archive_sha256": "74fdff0fd03ae89045ed487c09cfaf7736aec734e519b857b36fd1e723f71352",
-    "tree_sha256": "a5a460f4007659e2ecd87e40238382d9dc0209e165a0b41b0130992688b5b67b"
+    "release": "1.9.0",
+    "commit": "fb611815bed706a7d11072a5e524e70cb90c482f",
+    "archive_sha256": "65bdd2c45efedd8ecac06361faca0e6f0076f5dd030c7fede1c6c48d6501f0f6",
+    "tree_sha256": "fd8c04ab3a4e5cf46d68efd4dce1dcd2fe981d7d46858e501c980ac9ff23774b"
   },
   "art": {
     "commit": "ed34ee732516bef04fc93574c93b5d86c46ba28d",

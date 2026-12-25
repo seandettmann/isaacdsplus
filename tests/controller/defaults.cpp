@@ -16,10 +16,10 @@ int main(){
     RebindScreen menu;
     auto defaults=[&]{
         assert(!g_bind.padCustom && g_bind.padMoveStick==0);
-        const char* names[A_COUNT]={"D-PAD UP","D-PAD DOWN","D-PAD LEFT","D-PAD RIGHT",
-                                     "X","B","Y","A","LB","LT","RB","START"};
-        for(int a=0;a<A_COUNT;++a){
-            assert(screen.rows.at(a+2).value==names[a]);
+        // 1.9 uses icon tokens. Fullscreen has no mobile row.
+        const int icons[A_FULLSCREEN]={11,12,13,14,2,1,3,0,9,15,10,6};
+        for(int a=0;a<A_FULLSCREEN;++a){
+            assert(screen.rows.at(a+2).value==std::string(1,'\1')+char(32+icons[a]));
             assert(padActionOf(g_bind.pad[a][0])==a);
             for(int k=1;k<kMaxBind;k++)assert(g_bind.pad[a][k]==-1);
         }
@@ -35,9 +35,11 @@ int main(){
     load();
     assert(g_bind.padCustom && g_bind.padMoveStick==1 && padActionOf(PAD_RT)==A_BOMB);
     save();
-    assert(ini["bind_controller"]==custom && ini["controller_move_stick"]=="right");
+    assert(ini["bind_controller"]==custom+";" && ini["controller_move_stick"]=="right");
+    load();
+    assert(g_bind.padCustom && padActionOf(PAD_RT)==A_BOMB && g_bind.pad[A_FULLSCREEN][0]==-1);
     menu.open(devices,DEV_PAD,0);
-    for(int i=0;i<A_COUNT+1;++i)menu.nav(NAV_DOWN);
+    for(int i=0;i<A_FULLSCREEN+1;++i)menu.nav(NAV_DOWN);
     assert(screen.rows.at(screen.sel).label=="RESET TO DEFAULTS");
     menu.nav(NAV_CONFIRM);
     defaults();

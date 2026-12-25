@@ -1,27 +1,36 @@
 --- a/rt/snapshot.cpp
 +++ b/rt/snapshot.cpp
-@@ -1,5 +1,9 @@
+@@ -1,5 +1,10 @@
  // Building the display list snapshot (logic thread, at the end of each tick).
  #include "snapshot.h"
 +#ifdef __ANDROID__
 +#include "mods.h"
 +#include "thor_split_policy.h"
++#include "ds_mod_policy.h"
 +#endif
  #include <unordered_set>
  #include <algorithm>
  #include <cstring>
-@@ -161,6 +165,228 @@
+@@ -162,6 +167,231 @@
      static size_t lastN = 256; s->nodes.reserve(lastN + lastN / 4);
      if (vm.root) addNode(*s, vm.root, -1);
      lastN = s->nodes.size();
 +#ifdef __ANDROID__
 +    const int rootFrame = vm.root && vm.root->kind == OK_CLIP ? static_cast<MovieClip*>(vm.root)->cur : 0;
 +    s->thor.titleMenu = rootFrame == 5;
-+    s->thor.gameFrame = rootFrame == 2;
-+    // The preview deliberately supports unmodified HUD geometry first. If WideSaac is active,
-+    // do not mirror a rearranged HUD. Never expose unrevealed rooms or modify the VM.
-+    if (vm.root && !modActive("widesaac")) {
-+        auto prop = [](const Value& o, const char* k) { return o.isObj() ? getMemK(o, intern(k)) : VUNDEF; };
++    const bool originalHud = isaac_ds::nativeHud(modsAll());
++    s->thor.gameFrame = rootFrame == 2 && !originalHud;
++    auto prop = [](const Value& o, const char* k) { return o.isObj() ? getMemK(o, intern(k)) : VUNDEF; };
++    // Held fire needs room identity even when the unmodified display owns the HUD.
++    if (vm.root) {
++        Value root((Object*)vm.root);
++        s->thor.run = modsRunSerial();
++        const Value lev = prop(root, "lev");
++        if (lev.isNum()) s->thor.roomId = isaac_ds::checkedRoomId(toNum(lev));
++        double floor = toNum(prop(root, "chaps"));
++        if (std::isfinite(floor) && floor >= 0 && floor < 1000) s->thor.floor = (int)floor;
++    }
++    if (vm.root && !originalHud) {
 +        auto display = [](const Value& v) -> DisplayObject* {
 +            return v.isObj() && v.o->isDisplay() ? static_cast<DisplayObject*>(v.o) : nullptr;
 +        };
@@ -205,12 +214,7 @@
 +            }
 +            const auto& room=s->thor.room;
 +            isaac_ds::placeOverlays(s->thor.contextual,boxes,{room[0],room[1],room[2],room[3]});
-+            s->thor.run = modsRunSerial();
 +        }
-+        const Value lev = prop(root, "lev");
-+        if (lev.isNum()) s->thor.roomId = isaac_ds::checkedRoomId(toNum(lev));
-+        double floor = toNum(prop(root, "chaps"));
-+        if (std::isfinite(floor) && floor >= 0 && floor < 1000) s->thor.floor = (int)floor;
 +        double x0 = toNum(prop(a, "minx")), y0 = toNum(prop(a, "miny"));
 +        double x1 = toNum(prop(a, "maxxx")), y1 = toNum(prop(a, "maxy"));
 +        double k = toNum(prop(root, "_xscale")) / 100.0;

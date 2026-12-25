@@ -7,6 +7,7 @@
 namespace fl {
 namespace protos { Object *array = nullptr, *object = nullptr; }
 const KnownGame* g_game = nullptr;
+std::string g_modsSaveDir;
 }
 int main() {
     using namespace fl;
@@ -27,10 +28,31 @@ int main() {
         RunValues out;
         assert(!decodeRun(bad, 3, out));
     }
+    for (size_t n = 0; n < w.out.size(); ++n) {
+        RunValues partial;
+        assert(!decodeRun(w.out.substr(0,n), 3, partial));
+    }
+    for (auto bad : {"3:levdnan;", "5:chapsdinf;", "4:levzu"}) {
+        RunValues out;
+        assert(!decodeRun(w.out + bad, 4, out));
+    }
     for (auto tag : {"og","wotl","eternal"}) {
         KnownGame edition{nullptr,tag,0,0,nullptr};
         g_game = &edition;
-        auto path = dir + "/" + tag;
+        g_modsSaveDir=dir+"/";
+        auto path=savePath();
+        // The tagged 0.1.0 writer emitted these synthetic cyclic room fixtures.
+        auto checksum=game()=="og"?"3764352154":game()=="wotl"?"3869950802":"1878724427";
+        std::ofstream(path)<<"dsplus 1 "<<checksum<<"\ncontinuum 1\ngame "<<game()
+            <<"\ngone 0\nspawn 320 280\nvars 3 37\n4:levzA2;d7;r0;-0;3:levd42;5:chapsd2;";
+        auto legacy=readSave(path);
+        RunValues old;
+        assert(legacy.ok && !legacy.modded && decodeRun(legacy.vars,legacy.nvars,old));
+        assert(old[1].second.n==42 && old[2].second.n==2);
+        assert(suspend::consume(path));
+        assert(!continuumHasSave());
+        s_resume=1; assert(continuumResuming());
+        s_resume=0; assert(!continuumResuming());
         auto data = "continuum 1\ngame " + game() + "\nspawn 320 280\nvars 3 " + std::to_string(w.out.size()) + "\n" + w.out;
         assert(!suspend::save(dir+"/missing/run",data));
         std::ofstream(path+".tmp") << "interrupted";
@@ -43,6 +65,22 @@ int main() {
         assert(!readSave(path).ok && readSave(path+".bak").ok);
         assert(suspend::occupied(path));
         assert(suspend::consume(path) && !suspend::occupied(path));
+        // Damaged legacy primary must not prevent fallback to a valid backup.
+        std::ofstream(path+".bak") << data;
+        for (auto spawn : {"bad", "320", "320 280 extra", "nan 280", "320 inf"}) {
+            auto broken = data;
+            broken.replace(broken.find("320 280"), 7, spawn);
+            std::ofstream(path) << broken;
+            assert(!readSave(path).ok && readSave(path+".bak").ok);
+        }
+        std::filesystem::remove(path);
+        assert(continuumHasSave() && suspend::occupied(path) && !suspend::save(path,data));
+        assert(suspend::consume(path));
+        auto history=data;
+        history.insert(history.find("vars "), "dsmod 1\nbasementory sample-record\n");
+        assert(suspend::save(path,history));
+        assert(readSave(path).modded && readSave(path).basementory=="sample-record" && readSave(path).vars==w.out);
+        assert(suspend::consume(path));
         std::ofstream(path) << data;
         assert(readSave(path).ok);
         assert(suspend::consume(path));

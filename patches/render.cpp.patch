@@ -135,7 +135,7 @@
 +    int hi = g_curSnap->findUid(t.hudUid);
 +    if (hi < 0) return false;
 +    const int mi = t.mapState==isaac_ds::MapState::Visible ? g_curSnap->findUid(t.mapBitmapUid) : -1;
-+    // Do not capture a potentially nested map twice. Upstream 1.8.0 places it next to the HUD.
++    // Do not capture a potentially nested map twice. Upstream 1.9.0 places it next to the HUD.
 +    if (mi >= 0 && mi > hi && (uint32_t)mi < g_curSnap->nodes[hi].end) return false;
 +    if (g_frameOpen) renderEndFrame();
 +    if (!fbo || w != lastW || h != lastH) {

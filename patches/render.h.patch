@@ -1,9 +1,9 @@
 --- a/rt/render.h
 +++ b/rt/render.h
-@@ -52,6 +52,13 @@
- // game selection screen when several are available (rects: area of each option, for mouse and touch)
- void renderChooser(int winW, int winH, const std::string& title, const std::vector<std::string>& items, int sel,
-                    const std::string& hint, std::vector<std::array<int, 4>>* rects);
+@@ -55,6 +55,13 @@
+ // a whole-window picture drawn on the CPU (the Atlas): premultiplied 0xAARRGGBB, w x h; rects ({x, y, w, h}): the
+ // parts that changed, uploaded again (all of it when the texture is new)
+ void renderSurface(int winW, int winH, const uint32_t* px, int w, int h, const std::vector<std::array<int, 4>>& rects);
 +#ifdef __ANDROID__
 +// Experimental secondary-display mirror; the separate opt-in split gate changes primary rendering.
 +// Returns top-down opaque Android ARGB pixels, or false if no valid gameplay HUD.

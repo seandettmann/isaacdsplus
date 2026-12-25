@@ -78,6 +78,18 @@ public class DsCloudPullTest {
             check(new DsCloudPull(root,e,later,"different").decision==REVIEW);
             DsCloudPull next=new DsCloudPull(root,e,later,baseline);
             check(next.decision==INSTALL);
+            // Progress changed after preview. A stale pull must preserve it.
+            File target=new File(root,"saves/"+DsProgress.FILES[e]);
+            Files.write(target.toPath(),earned);
+            reject(()->next.plan.commit(root));
+            check(Arrays.equals(earned,DsCloudSync.snapshot(root,e)));
+            check(new DsCloudPull(root,e,later,baseline).decision==REVIEW);
+            Files.write(target.toPath(),current);
+            File undo=DsRestore.undo(root,e);
+            check(undo.mkdir());
+            reject(()->new DsCloudPull(root,e,later,baseline).plan.commit(root));
+            check(Arrays.equals(current,DsCloudSync.snapshot(root,e)));
+            check(undo.delete());
             Object game=new Object();
             DsRestore.started(game);
             reject(()->next.plan.commit(root));

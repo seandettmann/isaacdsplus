@@ -20,6 +20,8 @@ NOTICES = {
     'STEAM-LICENSES.txt': ROOT/'android/STEAM-LICENSES.txt',
     'PlutoVG.txt': ROOT/'third_party/plutovg/LICENSE',
     'FTL.TXT': ROOT/'third_party/plutovg/source/FTL.TXT',
+    'Kalam-OFL.txt': ROOT/'third_party/fonts/Kalam-OFL.txt',
+    'DejaVu-LICENSE.txt': ROOT/'third_party/fonts/DejaVu-LICENSE.txt',
     'LICENSE-SDL.txt': ROOT/'android/app/src/main/java/org/libsdl/app/LICENSE-SDL.txt',
 }
 NDK_NOTICES = ('NOTICE', 'NOTICE.toolchain')

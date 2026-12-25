@@ -95,7 +95,8 @@ inline BackupResult retainSave(const std::string& path,std::string_view data) {
     if(a==SaveRead::Valid&&latest==data)return BackupResult::Unchanged;
     auto b=readSaveBytes(backupPath(path,2),previous);
     if(b==SaveRead::Error||b==SaveRead::TooLarge)return BackupResult::Failed;
-    if(b==SaveRead::Valid&&previous!=latest&&!writeBackup(backupPath(path,3),previous))return BackupResult::Failed;
+    // Only displace slot 3 when slot 2 will actually be replaced.
+    if(a==SaveRead::Valid&&b==SaveRead::Valid&&previous!=latest&&!writeBackup(backupPath(path,3),previous))return BackupResult::Failed;
     if(a==SaveRead::Valid&&!writeBackup(backupPath(path,2),latest))return BackupResult::Failed;
     return writeBackup(backupPath(path,1),data)?BackupResult::Written:BackupResult::Failed;
 }

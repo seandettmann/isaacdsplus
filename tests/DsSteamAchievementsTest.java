@@ -34,7 +34,20 @@ public class DsSteamAchievementsTest {
         checkQueue();
         checkVerifiedSchema();
         checkInterruptedBatch();
-        // IsaacRecomp 40fa1534, gen/{og,wotl,eternal}/gen_0.cpp. Hash the
+        // Atlas edits save flags directly. Neither auto nor manual review may
+        // infer an award from those flags without a native stock transition.
+        for(String[] ids:DsCatalog.IDS){
+            BitSet edited=new BitSet(),none=new BitSet();
+            byte[] locked=new byte[ids.length];
+            Arrays.fill(locked,DsSteamAchievements.LOCKED);
+            String baseline=new DsAchievementQueue(null,"atlas",ids,none,none,locked).checkpoint;
+            edited.set(0,ids.length);
+            DsAchievementQueue after=new DsAchievementQueue(baseline,"atlas",ids,edited,none,locked);
+            require(after.pending.isEmpty() && after.review.isEmpty());
+            reject(()->DsAchievementQueue.revalidate(baseline,"atlas",ids,edited,edited,none,locked));
+            require(new DsAchievementQueue(after.checkpoint,"atlas",ids,edited,edited,locked).review.isEmpty());
+        }
+        // IsaacRecomp fb611815, gen/{og,wotl,eternal}/gen_0.cpp. Hash the
         // acnam initializer and pushes in slot order, including zero placeholders.
         // These are helper inputs, not evidence of the remote award semantics.
         String[] fingerprints={

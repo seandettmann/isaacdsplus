@@ -9,6 +9,6 @@ enum {
 };
 using SDL_Keycode = int;
 enum { SDLK_UNKNOWN=0, SDLK_ESCAPE=27, SDLK_SPACE=32, SDLK_w='w', SDLK_s='s', SDLK_a='a', SDLK_d='d',
-       SDLK_e='e', SDLK_q='q', SDLK_p='p', SDLK_UP=1001, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT };
+       SDLK_e='e', SDLK_q='q', SDLK_p='p', SDLK_F11=1000, SDLK_BACKSPACE=8, SDLK_DELETE=127, SDLK_UP=1001, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT };
 inline const char* SDL_GetKeyName(int){return "";}
 inline int SDL_GetKeyFromName(const char*){return SDLK_UNKNOWN;}
