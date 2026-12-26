@@ -11,22 +11,20 @@ Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
-Work 8834ab5 documents Cocoon extraction, scraping and artwork selection.
-[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/51984049167)
-passed host tests and unsigned Android resources, Java and unit tests.
-Local assembly was unavailable in the partial checkout. No APK published.
+Work `76345fc91833b2b748f5c76c1710c1c33d41b333` uses setup lettering
+for edition choices and Steam Cloud. The original game displays as The
+Binding of Isaac. Download progress draws the percent sign separately.
+[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/51987307507)
+passed assembly, host tests and unsigned Android resources, Java and unit tests.
+Local tests covered seven viewports and digits for 0–100. No APK published.
 
 Work `ed4c8b8dc6b5c2741fff08319e645f776089e156` prepares IsaacRecomp 1.9.0
 for DS+ prerelease testing. Lower Atlas adds presets and editor navigation.
 X switches focus. Save Management → Mod files handles character recovery
 and LAQ import after game shutdown. Preserve recovery filenames.
 
-[Run 26](https://github.com/seandettmann/isaacdsplus/actions/runs/51898142909)
-passed workflow tests, assembly, host tests, unsigned Android resources,
-Java compilation and unit tests. CI covered the local Gradle download failure.
-Simulated 0.1.0 upgrade and legacy suspensions passed. Linux tests covered
-Bumba, The Gone, Daily resume, failed suspension, 145k ticks, 43 additional
-deaths and 500 Atlas visits. Confirm frame times and memory on Thor.
+Simulated upgrades and legacy suspensions passed. Confirm frame times
+and memory on Thor.
 
 Atlas checks directory sync before grouped edits. Keep saves/.ds-group
 intact for startup recovery. Partial edits roll back and conflicts block
@@ -45,6 +43,7 @@ respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
+Verify edition lettering, arrow alignment and the percent sign on Thor.
 Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress
 and uploads disabled. Verify the in-place upgrade, physical power loss,
 shared storage, playback and display recovery. Thor playtesting confirmed the existing
