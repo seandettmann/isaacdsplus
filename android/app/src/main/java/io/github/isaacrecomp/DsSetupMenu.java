@@ -360,12 +360,20 @@ public final class DsSetupMenu extends ViewGroup {
             drawBundled(canvas, sheet, !replaceFigure);
         }
         if (replaceFigure) drawLoop(canvas, loop);
-        if (scene == Scene.CLOUD) line(canvas, "Reading Steam Cloud…", 894, 380, 48, 605, true);
+        if (scene == Scene.CLOUD && (ink.getWidth() != 2048 ||
+                !DsMenuArt.lettering(sheet, "Reading Steam Cloud…", 894, 380, 1f, true)))
+            line(canvas, "Reading Steam Cloud…", 894, 380, 48, 605, true);
         if (scene == Scene.EDITION) {
-            line(canvas, "Choose an edition", 894, Math.round(353 * layout.headerScale),
-                    Math.round(42 * layout.headerScale), 570, true);
-            for (int i = 0; i < rows; i++)
-                line(canvas, buttons[i].getContentDescription().toString(), 686, center(i), 43, 548, false);
+            int heading = Math.round(353 * layout.headerScale);
+            boolean originalInk = ink.getWidth() == 2048;
+            if (!originalInk || !DsMenuArt.lettering(sheet, "Choose an edition", 894, heading,
+                    layout.headerScale, true))
+                line(canvas, "Choose an edition", 894, heading, Math.round(42 * layout.headerScale), 570, true);
+            for (int i = 0; i < rows; i++) {
+                String name = buttons[i].getContentDescription().toString();
+                if (!originalInk || !DsMenuArt.lettering(sheet, name, 686, center(i), .94f, false))
+                    line(canvas, name, 686, center(i), 43, 548, false);
+            }
         }
         if (qr != null) {
             dest.set(76, 126, 544, 594);
@@ -373,6 +381,14 @@ public final class DsSetupMenu extends ViewGroup {
         }
         if (scene == Scene.DOWNLOAD && percent >= 0) {
             paint.setColor(Color.WHITE);
+            if (ink.getWidth() == 2048) {
+                int x = 1102 + Integer.toString(percent).length() * 16 + 19;
+                paint.setStyle(Paint.Style.FILL);
+                canvas.drawCircle(x - 9, 468, 5, paint);
+                canvas.drawCircle(x + 9, 488, 5, paint);
+                paint.setStrokeWidth(5);
+                canvas.drawLine(x - 11, 491, x + 11, 465, paint);
+            }
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(5);
             canvas.drawRoundRect(636, 460, 1020, 496, 6, 6, paint);

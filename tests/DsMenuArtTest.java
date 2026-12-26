@@ -47,9 +47,18 @@ public final class DsMenuArtTest {
             check(seen, "empty tile");
             g.drawImage(part, x, y, w, h, null);
         };
-        int row = scene == Scene.HOME ? 430 : scene == Scene.START_FAILED ? 470 : 568;
+        int row = scene == Scene.EDITION ? 450 : scene == Scene.HOME ? 430 : scene == Scene.START_FAILED ? 470 : 568;
         DsMenuArt.draw(sheet, scene, frame, row, scene == Scene.CONNECT ? 28 : 102, 42);
-        DsMenuArt.label(sheet, scene == Scene.HOME ? Label.STEAM :
+        if (scene == Scene.EDITION) {
+            check(DsMenuArt.lettering(sheet, "Choose an edition", 894, 353, 1f, true), "heading");
+            int y = 450;
+            for (String title : new String[]{"The Binding of Isaac", "Wrath of the Lamb", "Eternal Edition", "Cancel"}) {
+                check(DsMenuArt.lettering(sheet, title, 686, y, .94f, false), title);
+                y += 76;
+            }
+        } else if (scene == Scene.CLOUD) {
+            check(DsMenuArt.lettering(sheet, "Reading Steam Cloud…", 894, 380, 1f, true), "cloud");
+        } else DsMenuArt.label(sheet, scene == Scene.HOME ? Label.STEAM :
                 scene == Scene.START_FAILED ? Label.RETRY : Label.CANCEL, 654, row);
         if (scene == Scene.HOME) DsMenuArt.label(sheet, Label.LOCAL, 654, row + 104);
         if (scene == Scene.START_FAILED) {
@@ -104,6 +113,15 @@ public final class DsMenuArtTest {
 
     public static void main(String[] args) throws Exception {
         loops();
+        for (int p = 0; p <= 100; p++) {
+            int[] digits = {0};
+            DsMenuArt.draw((sx, sy, sw, sh, x, y, w, h) -> {
+                if (sy != 1980) return;
+                check(sx >= 0 && sx + sw <= 600, "non-digit in download");
+                digits[0]++;
+            }, Scene.DOWNLOAD, 0, 568, -1, p);
+            check(digits[0] == Integer.toString(p).length(), "download " + p);
+        }
         layout(1920,1080,2.5f); layout(1280,720,2); layout(844,390,1);
         layout(2340,1080,3.5f); layout(960,540,2); layout(800,480,1); layout(720,1280,2);
         for (DsSetupTimer.Stage stage : DsSetupTimer.Stage.values()) {

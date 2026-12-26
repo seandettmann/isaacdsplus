@@ -320,7 +320,7 @@ public class DsSetupActivity extends Activity {
             stopTimer();
             show(Scene.EDITION, "Choose an edition", "", null, true);
             for (DsEdition edition : choices) {
-                menu.action(null, edition.title, () -> {
+                menu.action(null, edition == DsEdition.ORIGINAL ? "The Binding of Isaac" : edition.title, () -> {
                     if (generation != id || !selected.complete(edition)) return;
                     watch(DsSetupTimer.Stage.DOWNLOAD);
                     show(Scene.DOWNLOAD, "Downloading " + edition.title, "", null, true);

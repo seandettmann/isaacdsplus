@@ -128,8 +128,41 @@ final class DsMenuArt {
         } else if (scene == Scene.LICENSE || scene == Scene.CHECK || scene == Scene.VERIFY) {
             caption(sheet, scene == Scene.LICENSE ? 2 : 3, 890, 465);
         } else if (scene == Scene.DOWNLOAD && percent >= 0) {
-            number(sheet, percent + "%", 1120, 478);
+            // The percent tile overlaps LOGIN. The view draws the mark beside the digits.
+            number(sheet, Integer.toString(percent), 1102, 478);
         }
+    }
+
+    // Trimmed letters from the pinned setup labels (x, label row, width).
+    // Preserve the 64px line box so the hand-drawn baselines stay intact.
+    private static final String LETTERS = "ABCDEFGHILMNORSTUW…";
+    private static final int[][] GLYPHS = {
+        {754,2,21}, {1906,15,21}, {715,2,35}, {920,4,36}, {863,2,32},
+        {1009,1,44}, {767,0,28}, {1024,0,25}, {754,0,10}, {899,2,21},
+        {1205,0,36}, {798,0,39}, {865,1,36}, {754,3,38}, {713,0,39},
+        {713,3,37}, {714,1,29}, {923,0,47}, {1944,11,34}
+    };
+
+    static boolean lettering(Sheet sheet, String text, int x, int y, float scale, boolean centered) {
+        int width = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = Character.toUpperCase(text.charAt(i));
+            int index = LETTERS.indexOf(c);
+            if (index < 0 && c != ' ') return false;
+            width += index < 0 ? 14 : GLYPHS[index][2] + 4;
+        }
+        scale = Math.min(scale, (centered ? 605f : 554f) / Math.max(1, width));
+        float left = centered ? x - width * scale / 2 : x;
+        int half = Math.round(32 * scale);
+        for (int i = 0; i < text.length(); i++) {
+            int index = LETTERS.indexOf(Character.toUpperCase(text.charAt(i)));
+            if (index < 0) { left += 14 * scale; continue; }
+            int[] glyph = GLYPHS[index];
+            sheet.draw(glyph[0], 1380 + glyph[1] % 10 * 64, glyph[2], 64,
+                    Math.round(left), y - half, Math.round(glyph[2] * scale), half * 2);
+            left += (glyph[2] + 4) * scale;
+        }
+        return true;
     }
 
     private static void caption(Sheet sheet, int row, int x, int y) {
@@ -141,7 +174,7 @@ final class DsMenuArt {
     private static void number(Sheet sheet, String value, int x, int y) {
         int left = x - value.length() * 16;
         for (int i = 0; i < value.length(); i++) {
-            int glyph = "0123456789:%".indexOf(value.charAt(i));
+            int glyph = "0123456789:".indexOf(value.charAt(i));
             sheet.draw(glyph * 60, 1980, 60, 60, left + i * 32 - 5, y - 21, 42, 42);
         }
     }
