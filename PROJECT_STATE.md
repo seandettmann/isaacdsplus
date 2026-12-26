@@ -2,9 +2,12 @@
 
 ## Current build
 
-[Stable v0.1.0](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.1.0)
-shipped from `3128cc3`, Android code 223. The signed ARM64 APK passed signer,
-alignment and public download checks. This development push published no APK.
+[v0.2.0-test.32](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0-test.32/isaacdsplus-0.2.0-test.32.apk)
+is published from `8d21a6c9851299af611bdfcf7fc8c24589322ae6`, Android code 224.
+[Run 11](https://github.com/seandettmann/isaacdsplus/actions/runs/51899336719)
+passed host checks, release unit tests, signing, alignment and package checks.
+The public APK download matched GitHub’s SHA-256. The tag matches main.
+Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
@@ -38,7 +41,6 @@ respective engines. Missing Steam stats stay unknown.
 ## Pending device verification
 
 Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress
-and uploads disabled. APK packaging, signing, in-place upgrade, physical
-power loss, shared storage, playback, display recovery and Cocoon remain
-unverified for this work. Test Steam separately. Filename discovery
-and real uploads remain unverified. No new APK was published.
+and uploads disabled. Verify the in-place upgrade, physical power loss,
+shared storage, playback, display recovery and Cocoon on Thor. Test Steam
+separately. Filename discovery and real uploads remain unverified.
