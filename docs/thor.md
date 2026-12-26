@@ -76,7 +76,12 @@ waits for playable floor and room agreement. Chosen seeds are excluded.
 
 ## Cocoon and Steam
 
-Assign the Steam 113200 export manually. Approved private art uses #33 OLED
+Follow the [export instructions](../android/app/src/main/assets/cocoon/README.txt)
+for Steam 113200. On Thor, select the files inside the ZIP to extract them.
+Add the scanned game to Home, scrape it, then choose the supplied artwork
+or a connected source. Check the selection after relaunching Cocoon.
+
+Approved private art uses #33 OLED
 launcher/icon, G7468 OLED hero, DS+ white at 100%. Reference routing is
 CocoonFE 2691e5e on Windows. Check Thor resume, hero overlay and Rebirth isolation.
 
