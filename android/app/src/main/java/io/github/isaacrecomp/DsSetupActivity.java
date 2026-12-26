@@ -236,12 +236,12 @@ public class DsSetupActivity extends Activity {
         if(achievements){
             stopTimer();
             if(achievementRequest!=null){
-                new AlertDialog.Builder(this).setTitle("Steam confirmation unavailable")
+                DsType.dialog(this).setTitle("Steam confirmation unavailable")
                         .setMessage("Check Steam again before retrying. Some achievements may already be unlocked.")
                         .setPositiveButton("Back",(d,w)->finish()).setOnCancelListener(d->finish()).show();
                 return;
             }
-            new AlertDialog.Builder(this).setTitle("Steam achievements")
+            DsType.dialog(this).setTitle("Steam achievements")
                     .setMessage("Couldn’t verify Steam achievements. No progress was changed.")
                     .setPositiveButton("Try again",(d,w)->steamOptions())
                     .setNegativeButton("Back",(d,w)->finish())
@@ -251,7 +251,7 @@ public class DsSetupActivity extends Activity {
         if(cloud){
             options.checked(summary);
             show(Scene.CLOUD,"Steam Cloud","",null,false);
-            menu.beside(new AlertDialog.Builder(this).setTitle("Steam Cloud").setMessage(summary+"\nYour local save is unchanged.")
+            menu.beside(DsType.dialog(this).setTitle("Steam Cloud").setMessage(summary+"\nYour local save is unchanged.")
                     .setPositiveButton("Try again",(dialog,which)->steamOptions())
                     .setNegativeButton("Back",(dialog,which)->finish())
                     .setOnCancelListener(dialog->finish()).create(), Loop.DAZED);
@@ -260,7 +260,7 @@ public class DsSetupActivity extends Activity {
         String report = getString(R.string.ds_build_identity) + "\n" +
                 timer.report(reason, SystemClock.elapsedRealtime(), Build.VERSION.SDK_INT) + timer.startupDetails(details);
         prompt(message);
-        menu.action(Label.DETAILS, "Setup details", () -> menu.beside(new AlertDialog.Builder(this)
+        menu.action(Label.DETAILS, "Setup details", () -> menu.beside(DsType.dialog(this)
                 .setTitle("Setup details")
                 .setMessage(report)
                 .setNegativeButton("Close", null)
@@ -356,14 +356,14 @@ public class DsSetupActivity extends Activity {
                 StringBuilder list=new StringBuilder();
                 for(int i=batch.nextSetBit(0);i>=0;i=batch.nextSetBit(i+1))
                     list.append("\n").append(labels[i]);
-                new AlertDialog.Builder(this).setTitle("Unlock on Steam?")
+                DsType.dialog(this).setTitle("Unlock on Steam?")
                         .setMessage(DsProgress.TITLES[edition]+" • Steam ID ending "+expected.substring(13)+
                                 "\nThis will permanently unlock these achievements on your account. Close the PC game first.\n"+list)
                         .setPositiveButton("Send to Steam",(d,w)->signIn(account,account!=null,false,false))
                         .setNegativeButton("Cancel",(d,w)->finish()).setOnCancelListener(d->finish()).show();
                 return;
             }
-            new AlertDialog.Builder(this).setTitle("Steam achievements")
+            DsType.dialog(this).setTitle("Steam achievements")
                     .setMessage("Read achievements for The Binding of Isaac (2011). No uploads or save changes.")
                     .setPositiveButton(account==null?"Sign in with Steam Guard":"Use remembered account",
                             (d,w)->signIn(account,account!=null,false,false))

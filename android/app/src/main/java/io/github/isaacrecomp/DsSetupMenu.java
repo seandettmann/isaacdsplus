@@ -57,7 +57,7 @@ public final class DsSetupMenu extends ViewGroup {
         setBackgroundColor(Color.BLACK);
         setLayoutDirection(LAYOUT_DIRECTION_LTR);
         sharp.setFilterBitmap(false);
-        fallback.setTypeface(android.graphics.Typeface.create("casual", android.graphics.Typeface.BOLD));
+        fallback.setTypeface(DsType.face(context,true));
         fallback.setColor(Color.WHITE);
         title = new View(context);
         title.setContentDescription(context.getString(R.string.menu_pause));
@@ -68,7 +68,7 @@ public final class DsSetupMenu extends ViewGroup {
         });
         title.setFocusable(false);
         addView(title);
-        detail = new TextView(context);
+        detail = DsType.style(new TextView(context));
         detail.setGravity(Gravity.CENTER);
         detail.setTextColor(Color.WHITE);
         detail.setIncludeFontPadding(false);

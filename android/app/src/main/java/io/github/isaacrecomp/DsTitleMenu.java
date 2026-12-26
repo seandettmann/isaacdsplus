@@ -19,15 +19,21 @@ import android.widget.TextView;
 
 /** Lower-display touch layer. Hidden and non-interactive outside the title. */
 final class DsTitleMenu extends FrameLayout {
-    private static final String[] LABELS={"Settings","Save Management","Display & Map","Cocoon Integration","Back"};
+    interface Launch { void request(int action); }
+    private final Launch launch;
+    private int count;
+    private final String[] labels={"Settings","Atlas","Save Management","Display & Map","Cocoon Integration","Switch Edition","Back"};
     private final ImageView options;
     private final LinearLayout panel;
     private final Runnable saves, display, cocoon;
+    private final android.graphics.Path arrow=new android.graphics.Path();
+    private final Paint arrowInk=new Paint(Paint.ANTI_ALIAS_FLAG);
     private int selection;
     private boolean open;
 
-    DsTitleMenu(Context context,Runnable saves,Runnable display,Runnable cocoon){
+    DsTitleMenu(Context context,Launch launch,Runnable saves,Runnable display,Runnable cocoon){
         super(context);
+        this.launch=launch;
         this.saves=saves;
         this.display=display;
         this.cocoon=cocoon;
@@ -68,6 +74,7 @@ final class DsTitleMenu extends FrameLayout {
         }else{
             paint.setColor(0xff45332b);
             paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(DsType.face(getContext(),true));
             paint.setTextSize(48);
             canvas.drawText("OPTIONS",175,102,paint);
         }
@@ -78,7 +85,8 @@ final class DsTitleMenu extends FrameLayout {
         TextView view=new TextView(getContext());
         view.setGravity(Gravity.CENTER);
         view.setTextColor(0xff453736);
-        view.setText(value);
+        view.setTypeface(DsType.face(getContext(),true));
+        view.setText(value.toUpperCase(java.util.Locale.ROOT));
         return view;
     }
     @Override protected void onMeasure(int ws,int hs){
@@ -96,48 +104,44 @@ final class DsTitleMenu extends FrameLayout {
         panel.getLayoutParams().width=width;
         panel.getLayoutParams().height=width*4/5;
         panel.setPadding(width/25,width/25,width/25,width/25);
+        for(int i=1;i<panel.getChildCount();i++){
+            TextView row=(TextView)panel.getChildAt(i);
+            row.setPadding(width/11,0,width/11,0);
+            row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,width*(count>6?.055f:.062f));
+            float measured=row.getPaint().measureText(row.getText().toString());
+            if(measured>width*.72f)row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                    row.getTextSize()*width*.72f/measured);
+        }
         super.onMeasure(ws,hs);
     }
-    // The native atlas retains its four original strips. Compose the extra
-    // label from its existing ASCII glyphs without moving the save artwork.
-    private Bitmap cocoonLabel(int[] pixels){
-        if(pixels==null || pixels.length<640*832)return null;
-        String label=LABELS[3].toUpperCase(java.util.Locale.ROOT);
-        Bitmap row=Bitmap.createBitmap(640,96,Bitmap.Config.ARGB_8888);
-        Canvas canvas=new Canvas(row);
-        Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
-        int step=600/label.length(), left=(640-step*label.length())/2;
-        for(int i=0;i<label.length();i++,left+=step){
-            int cell=label.charAt(i)-32;
-            if(cell==0)continue;
-            int offset=(384+cell/10*64)*640+cell%10*64;
-            Bitmap glyph=Bitmap.createBitmap(pixels,offset,640,64,64,Bitmap.Config.ARGB_8888);
-            canvas.drawBitmap(glyph,null,new Rect(left,22,left+step,74),paint);
-        }
-        return row;
-    }
-    void show(int[] pixels){
+    // The heading uses the native display face. All actions use Atlas handwriting.
+    void show(int[] pixels,boolean multiple){
         panel.removeAllViews();
-        for(int i=0;i<LABELS.length;i++){
+        count=multiple?labels.length:labels.length-1;
+        for(int i=0;i<count;i++){
+            String value=labels[i==count-1?labels.length-1:i];
             View row;
             Bitmap strip=null;
-            if(i==3)strip=cocoonLabel(pixels);
-            else if(pixels!=null && pixels.length>=640*384)
-                strip=Bitmap.createBitmap(pixels,Math.min(i,3)*640*96,640,640,96,Bitmap.Config.ARGB_8888);
+            if(i==0 && pixels!=null && pixels.length>=640*96)
+                strip=Bitmap.createBitmap(pixels,0,640,640,96,Bitmap.Config.ARGB_8888);
             if(strip!=null){
                 ImageView image=new ImageView(getContext());
                 image.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 image.setImageBitmap(strip);
                 row=image;
             }else{
-                TextView label=text(LABELS[i]);
+                TextView label=text(value);
                 label.setSingleLine();
-                if(android.os.Build.VERSION.SDK_INT>=26)label.setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM);
+                label.setIncludeFontPadding(false);
                 row=label;
             }
-            row.setContentDescription(LABELS[i]);
+            row.setContentDescription(value);
+            if(android.os.Build.VERSION.SDK_INT>=26)row.setDefaultFocusHighlightEnabled(false);
             final int index=i;
-            if(i>0)row.setOnClickListener(v->activate(index));
+            if(i>0){
+                row.setOnClickListener(v->activate(index));
+                row.setOnFocusChangeListener((v,focused)->{if(focused && open)select(index);});
+            }
             panel.addView(row,new LinearLayout.LayoutParams(-1,0,1));
         }
         toggle(open);
@@ -151,21 +155,37 @@ final class DsTitleMenu extends FrameLayout {
         setBackgroundColor(open?0x60261b18:Color.TRANSPARENT);
         if(open)select(1);
     }
+    @Override protected void dispatchDraw(Canvas canvas){
+        super.dispatchDraw(canvas);
+        if(!open || selection<1 || selection>=panel.getChildCount())return;
+        View row=panel.getChildAt(selection);
+        float x=panel.getLeft()+row.getLeft()+row.getWidth()*.04f;
+        float y=panel.getTop()+row.getTop()+row.getHeight()*.5f;
+        float r=row.getHeight()*.18f;
+        arrow.reset();
+        arrow.moveTo(x-r,y-r);arrow.lineTo(x+r,y);arrow.lineTo(x-r,y+r);
+        arrow.lineTo(x-r*.5f,y);arrow.close();
+        arrowInk.setColor(0xff453736);
+        canvas.drawPath(arrow,arrowInk);
+    }
     private void select(int index){
         selection=index;
-        for(int i=1;i<LABELS.length;i++)panel.getChildAt(i).setBackgroundColor(i==index?0x19453736:Color.TRANSPARENT);
+        invalidate();
     }
     private void activate(int index){
         if(!open)return;
         toggle(false);
-        if(index==1)saves.run();
-        if(index==2)display.run();
-        if(index==3)cocoon.run();
+        if(index==count-1)return;
+        if(index==1)launch.request(1);
+        if(index==2)saves.run();
+        if(index==3)display.run();
+        if(index==4)cocoon.run();
+        if(index==5)launch.request(2);
     }
     boolean isOpen(){return open && getVisibility()==VISIBLE;}
     void move(int step){
-        int count=LABELS.length-1;
-        if(isOpen())select(1+Math.floorMod(selection-1+step,count));
+        int actions=count-1;
+        if(isOpen())select(1+Math.floorMod(selection-1+step,actions));
     }
     boolean key(KeyEvent e){
         if(getVisibility()!=VISIBLE)return false;

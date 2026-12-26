@@ -22,7 +22,7 @@ public final class DsCocoonActivity extends Activity {
     }
 
     private void prompt(){
-        new AlertDialog.Builder(this).setTitle("Cocoon integration")
+        DsType.dialog(this).setTitle("Cocoon integration")
                 .setMessage("Save the ZIP for The Binding of Isaac (2011) to Downloads.\n\n"
                         + "In Files, open the ZIP. Long-press a file inside it. Choose ⋮ → Select all, then ⋮ → Extract to or Copy to → Downloads.\n\n"
                         + "Open the extracted README.txt to set up Isaac DS+. Add the game to Home and scrape it before choosing artwork.")

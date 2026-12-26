@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -20,6 +21,22 @@ def digest(folder):
         if f.is_file():
             h.update(f.relative_to(folder).as_posix().encode() + b'\0' + hashlib.sha256(f.read_bytes()).digest())
     return h.hexdigest()
+
+
+def install_atlas_fonts(out):
+    """Reuse the exact verified Atlas subsets without adding font binaries to Git."""
+    source = (out/'rt/atlas/atlas_fonts.inc').read_text()
+    assets = out/'android/app/src/main/assets/ds'
+    assets.mkdir(parents=True, exist_ok=True)
+    for symbol, weight in [('kFontHand', 'Regular'), ('kFontHandBold', 'Bold')]:
+        match = re.search(symbol + r'\[(\d+)\] = \{([^}]+)\}', source)
+        if not match:
+            raise ValueError('Missing Atlas font ' + symbol)
+        data = bytes(int(n) for n in match[2].split(',') if n.strip())
+        if len(data) != int(match[1]) or not data.startswith(b'\x00\x01\x00\x00'):
+            raise ValueError('Invalid Atlas font ' + symbol)
+        (assets/('Kalam-' + weight + '.ttf')).write_bytes(data)
+    shutil.copyfile(out/'third_party/fonts/Kalam-OFL.txt', assets/'Kalam-OFL.txt')
 
 
 def assemble(out, archive, art):
@@ -46,6 +63,7 @@ def assemble(out, archive, art):
         shutil.copytree(root/name, out/name, dirs_exist_ok=True)
     for name in ('DS_UPSTREAM.json','ANDROID_SIGNER_SHA256.txt','THIRD-PARTY-LICENSES.txt','CHANGELOG.md'):
         shutil.copyfile(root/name, out/name)
+    install_atlas_fonts(out)
     if art:
         install_art(out, art)
 

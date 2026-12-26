@@ -3,7 +3,6 @@ package io.github.isaacrecomp;
 import android.app.Activity;
 import android.os.Bundle;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.view.View;
 import android.widget.*;
 import java.io.File;
@@ -41,27 +40,27 @@ public final class DsAchievementsActivity extends Activity {
         if(requested>=0 && requested<DsCatalog.IDS.length)edition=requested;
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(16),dp(12),dp(16),dp(12));
-        TextView title=text("LOCAL ACHIEVEMENTS",22);title.setTypeface(Typeface.DEFAULT,Typeface.BOLD);page.addView(title);
+        TextView title=text("LOCAL ACHIEVEMENTS",22);title.setTypeface(DsType.face(this,true));page.addView(title);
         page.addView(text(getString(R.string.ds_build_identity),12));
-        Spinner spin=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,DsProgress.TITLES);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spin.setAdapter(adapter);
+        Spinner spin=new Spinner(this);ArrayAdapter<String> adapter=DsType.choices(this,DsProgress.TITLES);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);DsType.arrowFocus(spin);spin.setAdapter(adapter);
         page.addView(spin);spin.setSelection(edition);
         summary=text("",15);page.addView(summary);
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);page.addView(progress);
-        reveal=new CheckBox(this);reveal.setText("Reveal unearned IDs and Steam mapping details");page.addView(reveal);
-        onlySaved=new CheckBox(this);onlySaved.setText("Show saved unlocks only");page.addView(onlySaved);
+        reveal=DsType.style(new CheckBox(this));reveal.setText("Reveal unearned IDs and Steam mapping details");page.addView(reveal);
+        onlySaved=DsType.style(new CheckBox(this));onlySaved.setText("Show saved unlocks only");page.addView(onlySaved);
         LinearLayout actions=new LinearLayout(this);page.addView(actions);
-        Button compare=new Button(this);compare.setText("Check Steam");actions.addView(compare);
+        Button compare=DsType.action(this);compare.setText("Check Steam");actions.addView(compare);
         compare.setOnClickListener(v->{
             steam=null;details=null;reviewing=false;verifiedAccount=null;redraw();
             startActivityForResult(new android.content.Intent(this,DsSetupActivity.Cloud.class)
                     .putExtra("achievements",true),STEAM);
         });
-        Button refresh=new Button(this);refresh.setText("Refresh from save");actions.addView(refresh);
-        Button saves=new Button(this);saves.setText("Save management");if(!getIntent().getBooleanExtra("fromSaves",false))actions.addView(saves);
+        Button refresh=DsType.action(this);refresh.setText("Refresh from save");actions.addView(refresh);
+        Button saves=DsType.action(this);saves.setText("Save management");if(!getIntent().getBooleanExtra("fromSaves",false))actions.addView(saves);
         saves.setOnClickListener(v->startActivity(new android.content.Intent(this,DsSaveActivity.class)));
-        Button settings=new Button(this);settings.setText("Display settings");page.addView(settings);settings.setOnClickListener(v->startActivity(new android.content.Intent(this,DsSettingsActivity.class)));
-        Button diagnostics=new Button(this);diagnostics.setText("Display diagnostics");page.addView(diagnostics);diagnostics.setOnClickListener(v->startActivity(new android.content.Intent(this,DsDiagnosticsActivity.class)));
+        Button settings=DsType.action(this);settings.setText("Display settings");page.addView(settings);settings.setOnClickListener(v->startActivity(new android.content.Intent(this,DsSettingsActivity.class)));
+        Button diagnostics=DsType.action(this);diagnostics.setText("Display diagnostics");page.addView(diagnostics);diagnostics.setOnClickListener(v->startActivity(new android.content.Intent(this,DsDiagnosticsActivity.class)));
         rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);page.addView(rows);
         ScrollView scroll=new ScrollView(this);scroll.addView(page);setContentView(scroll);
         spin.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
@@ -107,7 +106,7 @@ public final class DsAchievementsActivity extends Activity {
     }
     @Override protected void onDestroy(){closed=true;request++;reader.shutdownNow();super.onDestroy();}
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
-    private TextView text(String s,int sp){TextView v=new TextView(this);v.setText(s);v.setTextSize(sp);v.setTextColor(0xffeeeeee);v.setPadding(0,dp(5),0,dp(5));return v;}
+    private TextView text(String s,int sp){TextView v=DsType.style(new TextView(this));v.setText(s);v.setTextSize(sp);v.setTextColor(0xffeeeeee);v.setPadding(0,dp(5),0,dp(5));return v;}
     private void redraw(){
         if(lastEdition!=edition)return;
         rows.removeAllViews();display(lastEdition,lastFlags,lastLedger,lastError,lastNote,lastMetadata,lastArtwork,reveal.isChecked(),onlySaved.isChecked());
@@ -192,13 +191,13 @@ public final class DsAchievementsActivity extends Activity {
         String comparison=states==null?"Steam not checked":("Steam • "+mapped+"/"+total+" IDs matched • "+earned+" earned • "+(known-earned)+" locked • "+(mapped-known)+" unknown");
         BitSet gaps=DsSteamAchievements.savedGaps(ids,error==null?flags:null,states);
         if(states!=null && flags!=null && error==null){
-            Button history=new Button(this);
+            Button history=DsType.action(this);
             history.setText(reviewing?"Back to all achievements":"Review saved unlocks missing on Steam");
             history.setOnClickListener(v->{reviewing=!reviewing;redraw();});
             rows.addView(history);
         }
         if(states!=null && !reviewing && checkpoint!=null && preview!=null && !preview.isEmpty()){
-            Button send=new Button(this);
+            Button send=DsType.action(this);
             send.setText("Send earned achievements to Steam ("+preview.cardinality()+")");
             send.setOnClickListener(v->{
                 if(verifiedAccount==null || lastEdition!=edition || checkpoint==null)return;

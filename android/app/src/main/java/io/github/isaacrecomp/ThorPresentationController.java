@@ -38,13 +38,19 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         titlePrefs.edit().putInt("bag", state).apply();
         return 1 + DsTitlePhotos.index(state);
     }
+    volatile boolean multipleEditions;
+    private final AtomicInteger titleAction = new AtomicInteger();
+    int takeTitleAction() {
+        int action = titleAction.getAndSet(0);
+        return titleActive ? action : 0;
+    }
     private volatile boolean titleActive;
     private int[] titleInk;
     private int titleEdition=-1, syncEdition=-1;
 
     void labels(int frameGeneration,int edition,int[] pixels){
         if(frameGeneration!=generation)return;
-        if(edition<0) titleActive=false;
+        if(edition<0) { titleActive=false; titleAction.set(0); }
         ui.post(()->{
             if(frameGeneration!=generation)return;
             titleActive=edition>=0;
@@ -186,7 +192,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     }
     private void close() {
         closeSaves();
-        titleActive=false;titleInk=null;
+        titleActive=false;titleAction.set(0);titleInk=null;
         invalidateFrames();
         // Old views may receive a final ACTION_UP after a display swap.
         atlasTap=new AtomicInteger();
@@ -343,22 +349,25 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             FrameLayout layers = new FrameLayout(getContext());
             layers.addView(image);
             layers.addView(photo);
-            menu=new DsTitleMenu(getContext(),()->{
+            menu=new DsTitleMenu(getContext(),action->{
+                if(canOpen() && saves==null)titleAction.compareAndSet(0,action);
+            },()->{
                 if(!canOpen() || saves!=null)return;
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
                 savePanel.setVisibility(View.VISIBLE);
                 saves=new DsSaveMenu(activity,savePanel,titleEdition,()->{
                     closeSaves();
                     menu.settings();
+                    menu.move(1);
                 });
             },()->{
                 if(canOpen()){
-                    returnToSettings=1;
+                    returnToSettings=2;
                     activity.startActivity(new android.content.Intent(activity,DsSettingsActivity.class));
                 }
             },()->{
                 if(canOpen()){
-                    returnToSettings=2;
+                    returnToSettings=3;
                     activity.startActivity(new android.content.Intent(activity,DsCocoonActivity.class));
                 }
             });
@@ -393,7 +402,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         private void showMenu(){
             if(canOpen() && getWindow()!=null){
                 savePanel.art(titleInk);
-                menu.show(titleInk);
+                menu.show(titleInk,multipleEditions);
                 if(returnToSettings!=0){
                     menu.settings();
                     menu.move(returnToSettings);

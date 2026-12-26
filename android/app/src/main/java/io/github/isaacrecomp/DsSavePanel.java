@@ -24,7 +24,7 @@ final class DsSavePanel extends View {
         super(context);
         paint.setColor(0xff342e2e);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTypeface(Typeface.DEFAULT_BOLD);
+        paint.setTypeface(DsType.face(context,false));
         setBackgroundColor(0xffe0dad1);
         setClickable(true);
     }
@@ -167,7 +167,12 @@ final class DsSavePanel extends View {
                 arrow.moveTo(284,y-12);arrow.lineTo(305,y);arrow.lineTo(284,y+12);
                 arrow.lineTo(290,y);arrow.close();c.drawPath(arrow,paint);
             }
-            line(c,rows[i].label,446,y,21,263);
+            String label=rows[i].label.toUpperCase(Locale.ROOT);
+            paint.setTypeface(DsType.face(getContext(),true));
+            paint.setTextSize(27);
+            paint.setTextSize(27*Math.min(1,263/Math.max(1,paint.measureText(label))));
+            c.drawText(label,446,y-(paint.ascent()+paint.descent())/2,paint);
+            paint.setTypeface(DsType.face(getContext(),false));
         }
         if(back!=null)line(c,"B  Back",70,530,16,120);
         if(rows.length>0)line(c,"A  Select",548,530,16,154);

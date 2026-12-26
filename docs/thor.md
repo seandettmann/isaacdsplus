@@ -10,6 +10,9 @@ Use disposable progress and turn off automatic Cloud and achievement uploads. Re
 
 - [ ] On a disposable 0.1.0 installation, suspend in a cleared room before upgrading. Compare edition, floor, room, character, pickups and items after Continue. Close and reopen to confirm successful consumption.
 - [ ] Export progress on 0.1.0. Install over it without uninstalling. Launch offline and check each installed edition, backups, undo, suspended rooms, controller remaps, display settings and map preferences.
+- [ ] Cold start with one edition and then several. Expect the intro and title without a chooser. With multiple editions use Options → Switch Edition, then verify the choice survives a cold start.
+- [ ] From title Options open Atlas. Close Atlas and check that the same edition loads with any approved changes. Repeat with no changes. Verify no title shortcut during a run.
+- [ ] Check Options, save details, Display & Map, Cocoon, achievements and setup dialogs for clipped handwriting, legible counts and arrow focus. Test long filenames and non-Latin account names.
 - [ ] Verify Atlas is available with one edition. Visit all five tools with the D-pad and touch. Check the chevron, shoulder paging, X focus and B back. Confirm dialogs block lower input and the upper screen receives each press once.
 - [ ] Detach and reconnect the lower display in Atlas and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
 - [ ] Compare the same room with split HUD, upper HUD and several mods enabled. Record FPS, p95/p99 frame times and visible stalls. Repeat after wake.

@@ -121,7 +121,7 @@ final class DsCloudOptions {
         long time=prefs.getLong("checked",0);
         String last=time==0?"":("Last check • "+java.text.DateFormat.getDateTimeInstance().format(new Date(time))+
                 "\n"+prefs.getString("summary","No details available")+"\n");
-        AlertDialog.Builder dialog=new AlertDialog.Builder(owner).setTitle("Steam Cloud")
+        AlertDialog.Builder dialog=DsType.dialog(owner).setTitle("Steam Cloud")
                 .setMessage(last+(uploadScope()==null?"Downloads only.":"Uploads enabled in Save Management.")+" Play offline anytime. Local changes get a review before replacement.")
                 .setView(options).setOnCancelListener(d->cancel.run())
                 .setNegativeButton(id==null?"Cancel":"Done",(d,w)->{

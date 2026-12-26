@@ -77,10 +77,10 @@ public final class DsSaveActivity extends Activity {
         page.addView(text(getIntent().getBooleanExtra("returnToGame",false)
                 ?"Choose the target edition. Back reopens the game."
                 :"Choose the target edition. Close the game before importing or restoring.",14));
-        edition=new Spinner(this);ArrayAdapter<String> a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,DsProgress.TITLES);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);edition.setAdapter(a);
+        edition=new Spinner(this);ArrayAdapter<String> a=DsType.choices(this,DsProgress.TITLES);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);DsType.arrowFocus(edition);edition.setAdapter(a);
         page.addView(edition);edition.setSelection(state==null?getIntent().getIntExtra("edition",2):state.getInt("edition",2));
-        refresh=new Button(this);refresh.setText("Refresh saves");page.addView(refresh);
+        refresh=DsType.action(this);refresh.setText("Refresh saves");page.addView(refresh);
         status=text("",14);page.addView(status);
         ScrollView scroll=new ScrollView(this);rows=new LinearLayout(this);rows.setOrientation(LinearLayout.VERTICAL);scroll.addView(rows);
         page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(page);
@@ -119,7 +119,7 @@ public final class DsSaveActivity extends Activity {
     }
     @Override protected void onDestroy(){closed=true;generation++;if(pendingLoad!=null)pendingLoad.cancel(false);pendingExport=null;worker.shutdown();super.onDestroy();}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private TextView text(String s,int sp){TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(0xffeeeeee);t.setPadding(0,dp(4),0,dp(4));return t;}
+    private TextView text(String s,int sp){TextView t=DsType.style(new TextView(this));t.setText(s);t.setTextSize(sp);t.setTextColor(0xffeeeeee);t.setPadding(0,dp(4),0,dp(4));return t;}
     private void controls(boolean enabled){edition.setEnabled(enabled);refresh.setEnabled(enabled);for(int i=0;i<rows.getChildCount();i++)if(rows.getChildAt(i) instanceof Button)rows.getChildAt(i).setEnabled(enabled);}
     private void load(){
         if(busy||closed)return;
@@ -174,7 +174,7 @@ public final class DsSaveActivity extends Activity {
         View line=new View(this);line.setBackgroundColor(0xff333333);rows.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));
     }
     private void action(String label,Runnable run){
-        Button button=new Button(this);
+        Button button=DsType.action(this);
         button.setText(label);
         rows.addView(button);
         button.setOnClickListener(v->{if(!busy && !closed)run.run();});
@@ -282,7 +282,7 @@ public final class DsSaveActivity extends Activity {
                     if(closed || isFinishing())return;
                     pendingScope=scope;
                     if(automatic){
-                        new android.app.AlertDialog.Builder(this).setTitle("Steam and local saves differ")
+                        DsType.dialog(this).setTitle("Steam and local saves differ")
                             .setMessage(DsProgress.TITLES[selected]+" • Your local save is still active.")
                             .setNegativeButton("Keep local",(dialog,w)->{
                                 baselines().edit().putString("keep-"+scope,plan.fingerprint).apply();
@@ -308,7 +308,7 @@ public final class DsSaveActivity extends Activity {
         boolean exists=plan.previous.status==DsSaveInventory.Status.PARSEABLE;
         String change=exists ? "Current save "+plan.previous.sha256.substring(0,12)+"… will become the previous save, replacing any older undo copy." :
                 "This will create the first active save for this edition.";
-        new android.app.AlertDialog.Builder(this)
+        DsType.dialog(this)
                 .setTitle((exists?"Replace ":"Import into ")+DsProgress.TITLES[plan.edition]+"?")
                 .setMessage(source+"\nNew save "+plan.fingerprint.substring(0,12)+"…\n\nNamed unlocks gained "+plan.gained+
                         " • lost "+plan.lost+"\nOther progress and settings may change too. No merging.\n\n"+change+
@@ -338,7 +338,7 @@ public final class DsSaveActivity extends Activity {
         DsPortableSave.Format[] formats=DsPortableSave.Format.values();
         String[] labels=new String[formats.length];
         for(int i=0;i<labels.length;i++)labels[i]=formats[i].label;
-        new android.app.AlertDialog.Builder(this).setTitle("Export a copy")
+        DsType.dialog(this).setTitle("Export a copy")
                 .setItems(labels,(dialog,index)->prepare(e,formats[index]))
                 .setNegativeButton("Cancel",null).show();
     }
@@ -375,7 +375,7 @@ public final class DsSaveActivity extends Activity {
         if(modFiles)action("Import character recovery",()->choose(selected));
     }
     private void characterOptions(DsModRecovery.Character c,int selected){
-        new android.app.AlertDialog.Builder(this).setTitle(c.title+" • "+DsProgress.TITLES[selected])
+        DsType.dialog(this).setTitle(c.title+" • "+DsProgress.TITLES[selected])
                 .setItems(new String[]{"Export current progress","Export previous backup","Review previous backup"},
                 (d,index)->{
                     busy=true; generation++; controls(false);
@@ -393,7 +393,7 @@ public final class DsSaveActivity extends Activity {
                 }).setNegativeButton("Cancel",null).show();
     }
     private void confirmCharacter(DsModRecovery plan){
-        new android.app.AlertDialog.Builder(this)
+        DsType.dialog(this)
                 .setTitle(plan.character.title+" • "+DsProgress.TITLES[plan.edition])
                 .setMessage((plan.before<0?"No local progress":plan.before+" local flags")+" → "+plan.after+
                         " recovered flags. Only this character changes. Current progress becomes the previous backup.")
