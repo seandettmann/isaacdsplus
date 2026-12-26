@@ -70,7 +70,7 @@
 +        const Mat rm = worldMatrix(vm.root);
 +        if (s->thor.gameFrame && !genesisOpen()) {
 +            double x0,y0,x1,y1;
-+            rm.apply(0,77.5,x0,y0); rm.apply(640,480,x1,y1);
++            rm.apply(0,isaac_ds::LowerHud::originalHeight,x0,y0); rm.apply(640,480,x1,y1);
 +            if (std::isfinite(x0) && std::isfinite(y0) && std::isfinite(x1) && std::isfinite(y1) &&
 +                std::fabs(rm.b)<1e-6 && std::fabs(rm.c)<1e-6 && x1>x0 && y1>y0) {
 +                s->thor.roomValid = true;
@@ -118,7 +118,9 @@
 +                if (d->removed || d->clipDepth) continue;
 +                std::string_view name;
 +                if (d->name) name=d->name->s;
-+                if (name=="cacher" && d->kind==OK_CLIP) {
++                if (d->kind==OK_SHAPE && isaac_ds::LowerHud::backdrop(bounds(d)))
++                    strip.place(d->uid,0); // retain the lower pass's black clear
++                else if (name=="cacher" && d->kind==OK_CLIP) {
 +                    strip.cacher=d->uid;
 +                    strip.place(d->uid,1,-d->m.tx,-d->m.ty);
 +                    for (auto* icon:static_cast<MovieClip*>(d)->kids) {
@@ -134,15 +136,13 @@
 +                    const auto& var=static_cast<EditTextObj*>(d)->def->variable;
 +                    int col=var=="coins"?0:var=="bombs"?1:var=="keys"?2:-1;
 +                    if (col>=0) strip.pickup(d->uid,bounds(d),col,true);
-+                    else if (var=="ups") strip.center(d->uid,bounds(d),121,15,22,15);
-+                    else if (d->m.ty>=isaac_ds::LowerHud::height) strip.place(d->uid,0);
++                    else if (var=="ups") strip.center(d->uid,bounds(d),207,27,32,22);
++                    else if (d->m.ty>=isaac_ds::LowerHud::originalHeight) strip.place(d->uid,0);
 +                } else if (d->kind==OK_TEXT && d->m.ty<25) {
-+                    strip.center(d->uid,bounds(d),74,15,82,18); // LIFE
-+                } else if (d==life) strip.place(d->uid,.8,10-.8*d->m.tx,31-.8*d->m.ty);
++                    strip.center(d->uid,bounds(d),128,27,123,27); // LIFE
++                } else if (d==life) strip.place(d->uid,1,3-d->m.tx,43-d->m.ty);
 +                else if (name=="weap" || name=="it") {
-+                    // Keep charge segments and changing weapon frames anchored.
-+                    double x=name=="weap"?339:410;
-+                    strip.place(d->uid,1,x-d->m.tx,41-d->m.ty);
++                    strip.panel(d->uid,name=="weap",d->m.tx,d->m.ty);
 +                } else if (name=="pilll" || name=="plix" || name=="plix2" ||
 +                           name=="black" || name=="black2") strip.place(d->uid,0);
 +            }
@@ -153,9 +153,9 @@
 +            };
 +            auto* first=item("extra2");
 +            auto* second=item("extra3");
-+            if (first) strip.inventory(first->uid,bounds(first),false,second!=nullptr,false);
-+            if (second) strip.inventory(second->uid,bounds(second),false,first!=nullptr,first!=nullptr);
-+            if (auto* pocket=item("extra")) strip.inventory(pocket->uid,bounds(pocket),true,false,false);
++            if (first) strip.inventory(first->uid,bounds(first),false,false);
++            if (second) strip.inventory(second->uid,bounds(second),false,first!=nullptr);
++            if (auto* pocket=item("extra")) strip.inventory(pocket->uid,bounds(pocket),true,false);
 +            std::array<isaac_ds::Bounds,4> boxes{};
 +            DisplayObject* context[] = {display(prop(hv,"bar")),display(prop(hv,"st1")),
 +                display(prop(hv,"paus")),display(prop(root,"st2"))};

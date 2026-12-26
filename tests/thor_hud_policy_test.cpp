@@ -12,25 +12,24 @@ static void testHearts(){
     assert(HeartGrid::slot("h")==-1 && HeartGrid::slot("h-1")==-1);
     for (int count=1;count<=12;++count) {
         grid.ids[count-1]=count;
-        double expected=count<=3?2.:count==4?1.5:count==5?1.2:1.;
         for (int i=0;i<count;++i) {
             auto cell=grid.cell(i+1);
-            assert(cell && cell->scale==expected);
+            assert(cell && cell->scale==1.6);
             double x=cell->x,y=cell->y;
-            assert(x>=0 && x+25*expected<=162 && y>=0 && y+20*expected<=45);
-            if (i%6) assert(grid.cell(i)->x+25*expected<x);
+            assert(x==42*(i%6) && y==35*(i/6));
+            assert(3+x+40<=253 && 43+y+32<=LowerHud::height);
+            if (i%6) assert(grid.cell(i)->x+40<x);
             if (i>=6) {
                 auto above=grid.cell(i-5);
-                assert(above->x==x && above->y+20<y);
+                assert(above->x==x && above->y+32<y);
             }
         }
         assert(!grid.cell(13));
-        if(count<=6)assert(std::abs(grid.cell(1)->x+grid.cell(count)->x+25*expected-162)<1e-6);
     }
     grid.ids={11,0,13,14};
     auto before=grid.cell(13);
     grid.ids[1]=12;
-    assert(before->scale==2 && grid.cell(13)->scale==1.5);
+    assert(before->x==42 && grid.cell(13)->x==84 && grid.cell(13)->scale==1.6);
     grid.ids[1]=0;
     assert(grid.cell(13)->x==before->x);
     std::cout<<"PASS: zero to twelve hearts, two rows, sparse slots and stable return\n";
@@ -39,49 +38,68 @@ int main(){
     testHearts();
     for (int w : {320,640,960}) for (int h : {240,480,557,558,960}) {
         auto fit=LowerHud::fit(w,h);
-        assert(fit.x==0 && fit.scale*640==w);
-        assert(fit.height==std::ceil(77.5*fit.scale) && fit.height<=h-96);
+        assert(fit.x>=0 && fit.scale*640+2*fit.x==w);
+        if (h>=96+124*w/640.) assert(fit.x==0);
+        assert(fit.height==std::ceil(124*fit.scale) && fit.height<=h-96);
     }
     auto placed=[](const LowerHud& strip,uint32_t uid,Bounds b) {
         auto* p=strip.find(uid);
         assert(p && p->scale>0);
-        Bounds r{b.x0*p->scale+p->x,b.y0*p->scale+p->y,
-                 b.x1*p->scale+p->x,b.y1*p->scale+p->y};
+        Bounds r{b.x0*p->scale+p->x,b.y0*p->scaleY+p->y,
+                 b.x1*p->scale+p->x,b.y1*p->scaleY+p->y};
         assert(r.x0>=0 && r.x1<=640 && r.y0>=0 && r.y1<=LowerHud::height);
         return r;
     };
     // Native coin, bomb, key and edit field bounds in their parent spaces.
     Bounds icons[]={{-14.1,-27.6,3.9,-10.5},{-14.8,-9.05,3.75,9.94},{252,50,267,69}};
-    for (int trinkets=0;trinkets<=2;++trinkets) for (int pockets=0;pockets<=2;++pockets) {
+    assert(LowerHud::backdrop({-3.2,-14.75,644.5,76.25}));
+    assert(!LowerHud::backdrop({0,0,640,480}));
+    assert(!LowerHud::backdrop({0,0,57,69}));
+    assert(LowerHud::panelInk(57.1,69.5) && LowerHud::panelInk(11.3,9.65));
+    assert(!LowerHud::panelInk(25,20) && !LowerHud::panelInk(32.7,37.7));
+    for (int trinkets=0;trinkets<=2;++trinkets) for (int pockets=0;pockets<=1;++pockets) {
         LowerHud strip;
+        double edge=253;
         for (int col=0;col<3;++col) {
             Bounds digits{279.45,11.2+col*19.65,305.25,35.3+col*19.65};
             strip.pickup(1+col,icons[col],col,false);
             strip.pickup(4+col,digits,col,true);
             auto icon=placed(strip,1+col,icons[col]), label=placed(strip,4+col,digits);
-            assert(icon.y1<label.y0 && icon.x0>140 && label.x1<305);
+            assert(icon.y0>=16 && icon.y1<label.y0 && label.y1<=116);
+            assert(std::abs(label.y1-label.y0-54)<1e-6);
+            assert(icon.x0>edge && label.x0>edge);
             assert(std::abs(icon.x0+icon.x1-label.x0-label.x1)<1e-6);
+            edge=std::max(icon.x1,label.x1);
         }
-        for (int pocket=0;pocket<2;++pocket) {
-            int count=pocket?pockets:trinkets;
-            unsigned id=pocket?10:8;
-            Bounds art{11,77,46,112};
-            for (int i=0;i<count;++i) strip.inventory(id+i,art,pocket,count==2,i==1);
-            assert(bool(strip.find(id))==(count>0) && bool(strip.find(id+1))==(count==2));
-            if (!count) continue;
-            auto main=placed(strip,id,art);
-            assert(main.x0>(pocket?535:450) && main.x1<(pocket?638:535));
-            if (count==2) {
-                auto other=placed(strip,id+1,art);
-                assert(other.x0<main.x1 && other.x1>main.x1);
-                assert(other.y0<main.y1 && other.y1>main.y0);
-                assert(other.x1<(pocket?638:535));
+        // Include the charge column in the SPACE footprint.
+        strip.panel(7,true,100,30);
+        strip.panel(8,false,200,30);
+        auto arrows=placed(strip,7,{71.3,-4.85,128.4,64.65});
+        auto space=placed(strip,8,{171.3,-4.85,241.5,64.65});
+        assert(edge<arrows.x0 && arrows.x1<space.x0 && space.x1<568);
+        assert(arrows.y0==space.y0 && arrows.y1==space.y1);
+        Bounds art{11,77,46,112};
+        if (trinkets) {
+            strip.inventory(9,art,false,false);
+            auto main=placed(strip,9,art);
+            assert(main.x0>space.x1 && main.x1<604);
+            if (trinkets==2) {
+                strip.inventory(10,art,false,true);
+                auto second=placed(strip,10,art);
+                assert(second.y1<main.y0 && second.x0>space.x1);
             }
         }
-        strip.inventory(12,{},false,false,false);
+        if (pockets) {
+            Bounds card{0,0,27.8,40.1};
+            strip.inventory(11,card,true,false);
+            auto pocket=placed(strip,11,card);
+            assert(pocket.x0>604 && pocket.x1<638);
+            if (trinkets==2) assert(placed(strip,10,art).x1<pocket.x0);
+        }
+        strip.inventory(12,{},false,false);
         assert(!strip.find(12));
     }
-    std::cout<<"PASS: fixed HUD across 15 viewports, pickup alignment and 9 inventory layouts\n";
+    std::cout<<"PASS: fixed HUD across 15 viewports, pickups, panels and 6 inventory layouts\n";
     ContextOverlays c{}; c[0].uid=1; c[1].uid=4;
     assert(contextFor(c,1)==&c[0] && contextFor(c,4)==&c[1]);
     assert(!contextFor(c,0) && !contextFor(c,99));

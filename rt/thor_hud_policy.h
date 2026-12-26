@@ -56,29 +56,39 @@ struct HeartGrid {
     }
     std::optional<Cell> cell(uint32_t uid) const {
         if (!uid) return {};
-        int count=0, index=-1;
-        for (auto id:ids) if (id) {
-            if (id==uid) index=count;
-            ++count;
+        int index=0;
+        for (auto id:ids) {
+            if (!id) continue;
+            if (id==uid) return Cell{1.6,42.*(index%6),35.*(index/6)};
+            ++index;
         }
-        if (index<0) return {};
-        int cols=std::min(count,6);
-        double scale=6./std::max(3,cols);
-        double cx=81.+(index%6-(cols-1)*.5)*27.*scale;
-        double cy=count<=6 ? 21.75 : 10.5+22.5*(index/6);
-        return Cell{scale,cx-12.5*scale,cy-10.*scale};
+        return {};
     }
 };
 
 // Lower pass only. Coordinates are in the native 640-wide Flash stage.
 // Use a fixed strip so item changes never alter the viewport below it.
 struct LowerHud {
-    static constexpr double height=77.5;
-    struct Fit { double scale, x; int height; };
-    static Fit fit(int w,int) {
-        return {w/640.,0,int(std::ceil(height*w/640.))};
+    static constexpr double originalHeight=77.5;
+    static constexpr double height=124;
+    static bool backdrop(Bounds b) {
+        // The stock strip spans the stage and bleeds past the top edge.
+        return b.x0<=1 && b.x1>=639 && b.y0<=1 && b.y0>=-20 &&
+               b.y1>=72 && b.y1<=82;
     }
-    struct Placement { uint32_t uid; double scale,x,y; };
+    // Stock shape dimensions before scaling. Only the panel frames and
+    // charge ticks need lighter ink against the black lower-screen clear.
+    static bool panelInk(double w,double h) {
+        return (std::abs(w-57.1)<1 && std::abs(h-69.5)<1) ||
+               (std::abs(w-11.3)<1 && std::abs(h-9.65)<1);
+    }
+    struct Fit { double scale, x; int height; };
+    static Fit fit(int w,int h) {
+        // Leave room for the map even on a short secondary surface.
+        double k=std::min(w/640.,(h-96)/height);
+        return {k,(w-640*k)/2,int(std::ceil(height*k))};
+    }
+    struct Placement { uint32_t uid; double scale,x,y,scaleY; };
     std::array<Placement,32> entries{};
     size_t count=0;
     uint32_t cacher=0;
@@ -86,8 +96,8 @@ struct LowerHud {
         for (size_t i=0;i<count;++i) if (entries[i].uid==uid) return &entries[i];
         return nullptr;
     }
-    void place(uint32_t uid,double scale,double x=0,double y=0) {
-        if (count<entries.size()) entries[count++]={uid,scale,x,y};
+    void place(uint32_t uid,double scale,double x=0,double y=0,double scaleY=0) {
+        if (count<entries.size()) entries[count++]={uid,scale,x,y,scaleY?scaleY:scale};
     }
     // Recenter the original parent-space bounds, retaining reflection, rotation
     // and aspect ratio. Blank timeline frames have no drawable bounds.
@@ -98,14 +108,23 @@ struct LowerHud {
             place(uid,k,x-k*(b.x0+b.x1)/2,y-k*(b.y0+b.y1)/2);
     }
     void pickup(uint32_t uid,Bounds b,int column,bool digits) {
-        double x=165+50*column;
-        if (digits) center(uid,b,x,58,40,34);
-        else center(uid,b,x,23,32,32);
+        double x=277+50*column;
+        if (!digits) return center(uid,b,x,38,43,43);
+        // The Flash edit field includes leading. Increase its height independently
+        // while keeping two-digit counters within their 50-unit columns.
+        if (!(b.x1>b.x0 && b.y1>b.y0)) return;
+        double sy=54/(b.y1-b.y0), sx=std::min(sy,45/(b.x1-b.x0));
+        if (std::isfinite(sx) && std::isfinite(sy) && sx>0)
+            place(uid,sx,x-sx*(b.x0+b.x1)/2,88-sy*(b.y0+b.y1)/2,sy);
     }
-    void inventory(uint32_t uid,Bounds b,bool pocket,bool paired,bool secondary) {
-        double x=pocket?578:492;
-        if (secondary) center(uid,b,x+22,pocket?51:26,33,33);
-        else center(uid,b,x-(paired?8:0),39,59,57);
+    void panel(uint32_t uid,bool weapon,double tx,double ty) {
+        // Scale the full clip so the charge segments stay attached to SPACE.
+        place(uid,1.25,(weapon?440:515)-1.25*tx,63-1.25*ty);
+    }
+    void inventory(uint32_t uid,Bounds b,bool pocket,bool secondary) {
+        if (pocket) center(uid,b,620,62,31,48);
+        else if (secondary) center(uid,b,592,29,22,26);
+        else center(uid,b,585,62,34,39);
     }
 };
 struct Offset { double x,y; };
