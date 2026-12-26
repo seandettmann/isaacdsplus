@@ -11,26 +11,22 @@ Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
-Lower HUD mockups remain pending. Keep the current layout and compare
-three, six and twelve hearts with larger pickups and more top padding.
-Only draft geometry passed overlap checks across 1–12 hearts. The game
-data is encrypted, so no authentic HUD assets were extracted. No runtime
-changes, Android build, Thor or Steam tests for this design.
+Work `1f7e071366fb67af2db35e2da9b4a9406038cf9c` implements the approved C2
+lower HUD. Hearts start at the upper left in two fixed rows of six.
+The taller black strip enlarges counters and ARROWS/SPACE while keeping
+the original upper crop. Direct pushes now check private artwork first.
 
-Work `7ada7113edf6f65ebe071707cf8642748d815243` moves Atlas into title
-Options, skips the startup chooser and reuses Atlas Kalam on Android.
-[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52003617583)
-passed assembly, host tests, unsigned Android resource processing, Java
-compilation and unit tests. Local checks covered eight startup cases,
-Options navigation and font loading. No new APK or device testing.
+[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52021970800)
+passed assembly and host tests. Android verification was skipped.
+Local native policies passed. Local assembly requires newer Python.
+No new APK or device validation.
 
-Work `ed4c8b8dc6b5c2741fff08319e645f776089e156` prepares IsaacRecomp 1.9.0
-for DS+ prerelease testing. Lower Atlas adds presets and editor navigation.
-X switches focus. Save Management → Mod files handles character recovery
-and LAQ import after game shutdown. Preserve recovery filenames.
-
-Simulated upgrades and legacy suspensions passed. Confirm frame times
-and memory on Thor.
+Prior startup and Atlas typography checks passed
+[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52003617583).
+Lower Atlas includes presets and editor navigation. X switches focus.
+Save Management → Mod files handles character recovery and LAQ import
+after shutdown. Preserve recovery filenames. Simulated upgrades and
+legacy suspensions passed.
 
 Atlas checks directory sync before grouped edits. Keep saves/.ds-group
 intact for startup recovery. Partial edits roll back and conflicts block
@@ -51,7 +47,8 @@ respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
-On Thor, verify cold launch, edition switching and returning from Atlas
+On Thor, verify C2 counter legibility, the seventh heart wrapping, charge
+contrast, full inventory, map space, frame times and memory. Check cold launch, edition switching and returning from Atlas
 with both screens and controller focus intact. Check handwriting, edition
 lettering, arrows and the download percent sign.
 Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress
