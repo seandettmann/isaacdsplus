@@ -11,6 +11,12 @@ Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
+Lower HUD mockups remain pending. Keep the current layout and compare
+three, six and twelve hearts with larger pickups and more top padding.
+Only draft geometry passed overlap checks across 1–12 hearts. The game
+data is encrypted, so no authentic HUD assets were extracted. No runtime
+changes, Android build, Thor or Steam tests for this design.
+
 Work `7ada7113edf6f65ebe071707cf8642748d815243` moves Atlas into title
 Options, skips the startup chooser and reuses Atlas Kalam on Android.
 [CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52003617583)
