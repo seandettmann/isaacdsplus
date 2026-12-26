@@ -11,6 +11,11 @@ Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
+Work 8834ab5 documents Cocoon extraction, scraping and artwork selection.
+[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/51984049167)
+passed host tests and unsigned Android resources, Java and unit tests.
+Local assembly was unavailable in the partial checkout. No APK published.
+
 Work `ed4c8b8dc6b5c2741fff08319e645f776089e156` prepares IsaacRecomp 1.9.0
 for DS+ prerelease testing. Lower Atlas adds presets and editor navigation.
 X switches focus. Save Management → Mod files handles character recovery
@@ -42,5 +47,7 @@ respective engines. Missing Steam stats stay unknown.
 
 Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress
 and uploads disabled. Verify the in-place upgrade, physical power loss,
-shared storage, playback, display recovery and Cocoon on Thor. Test Steam
+shared storage, playback and display recovery. Thor playtesting confirmed the existing
+Cocoon setup. Scrape the Home tile before choosing art. Check resume,
+overlay placement and Rebirth routing separately. Test Steam
 separately. Filename discovery and real uploads remain unverified.
