@@ -8,15 +8,22 @@ alignment and public download checks. This development push published no APK.
 
 ## Development • 0.2.0-dev
 
-Atlas editor work `a6f5751` adjusts mod options, Challenge Lab rules and run filters,
-and opens GenesisConsole categories and Save Editor tabs. X switches focus.
-Text, confirmations and progress writes stay above. Host Atlas tests passed
-on assembled 1.9.0, including draft cancellation and protected writes.
-Local full checks stopped at missing javac.
-[Run 25](https://github.com/seandettmann/isaacdsplus/actions/runs/51867498922)
-passed workflow helpers, assembly and the full host suite. CI skipped
-unsigned Android checks. Android compilation, packaging and Thor testing
-remain pending for these editor changes.
+Work `ed4c8b8dc6b5c2741fff08319e645f776089e156` prepares IsaacRecomp 1.9.0
+for DS+ prerelease testing. Lower Atlas adds presets and editor navigation.
+X switches focus. Save Management → Mod files handles character recovery
+and LAQ import after game shutdown. Preserve recovery filenames.
+
+[Run 26](https://github.com/seandettmann/isaacdsplus/actions/runs/51898142909)
+passed workflow tests, assembly, host tests, unsigned Android resources,
+Java compilation and unit tests. CI covered the local Gradle download failure.
+Simulated 0.1.0 upgrade and legacy suspensions passed. Linux tests covered
+Bumba, The Gone, Daily resume, failed suspension, 145k ticks, 43 additional
+deaths and 500 Atlas visits. Confirm frame times and memory on Thor.
+
+Atlas checks directory sync before grouped edits. Keep saves/.ds-group
+intact for startup recovery. Partial edits roll back and conflicts block
+loading. Cloud rejects mod collection slots 230–235. Ordinary counters
+can still sync. Daily practice stays outside Daily wins.
 
 ## Compatibility decisions
 
@@ -30,14 +37,8 @@ respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
-Follow [Thor checks](docs/thor.md). Verify Atlas focus, paging, save
-confirmation, touch and display reconnection. Export progress before upgrading from
-0.1.0. Test setup, QR and account paths, motion settings, intro, overlays,
-HUD fallback, wake, Options, held fire, charge, remaps and Cocoon resume
-and Rebirth isolation. Check suspension, edition isolation and failed restores.
-
-Live Steam uploads and filename discovery remain unverified. Check achievement
-readback, retries, sign-out and Cocoon separately. Test opt-in Cloud sync with
-disposable backed-up saves and PC game closed. Verify an existing compatible
-serial.txt, matching baseline, conflicts and offline recovery in both
-directions. Use Sync now before switching devices.
+Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress
+and uploads disabled. APK packaging, signing, in-place upgrade, physical
+power loss, shared storage, playback, display recovery and Cocoon remain
+unverified for this work. Test Steam separately. Filename discovery
+and real uploads remain unverified. No new APK was published.
