@@ -11,12 +11,12 @@ Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
-Work `76345fc91833b2b748f5c76c1710c1c33d41b333` uses setup lettering
-for edition choices and Steam Cloud. The original game displays as The
-Binding of Isaac. Download progress draws the percent sign separately.
-[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/51987307507)
-passed assembly, host tests and unsigned Android resources, Java and unit tests.
-Local tests covered seven viewports and digits for 0–100. No APK published.
+Work `7ada7113edf6f65ebe071707cf8642748d815243` moves Atlas into title
+Options, skips the startup chooser and reuses Atlas Kalam on Android.
+[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52003617583)
+passed assembly, host tests, unsigned Android resource processing, Java
+compilation and unit tests. Local checks covered eight startup cases,
+Options navigation and font loading. No new APK or device testing.
 
 Work `ed4c8b8dc6b5c2741fff08319e645f776089e156` prepares IsaacRecomp 1.9.0
 for DS+ prerelease testing. Lower Atlas adds presets and editor navigation.
@@ -33,7 +33,9 @@ can still sync. Daily practice stays outside Daily wins.
 
 ## Compatibility decisions
 
-Atlas appears even with one game. Flash Seed and Basementory are opt-in.
+Android opens the configured edition directly. Title Options offers Atlas
+even with one game and Switch Edition with several. Atlas uses a clean
+restart, then reloads the game through the intro. Flash Seed and Basementory are opt-in.
 Keep native Continuum, protected Atlas writes, controller defaults, display
 retries, signing and the private art pin. Custom bindings take priority over
 mod shortcuts. Five HUD mods use the upper display. Active or forced mods
@@ -43,7 +45,9 @@ respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
-Verify edition lettering, arrow alignment and the percent sign on Thor.
+On Thor, verify cold launch, edition switching and returning from Atlas
+with both screens and controller focus intact. Check handwriting, edition
+lettering, arrows and the download percent sign.
 Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress
 and uploads disabled. Verify the in-place upgrade, physical power loss,
 shared storage, playback and display recovery. Thor playtesting confirmed the existing
