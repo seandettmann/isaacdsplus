@@ -17,6 +17,16 @@ template<class Mods> bool nativeHud(const Mods& mods) {
     }
     return false;
 }
+// Seed and Daily commands are queued to the logic thread. Choose once
+// per event batch, and let rebinding capture every button first.
+struct MenuShortcut {
+    bool queued=false;
+    bool claim(bool rebinding, bool inGame) {
+        if (rebinding || inGame || queued) return false;
+        queued=true;
+        return true;
+    }
+};
 constexpr bool modShortcut(bool custom, int action) {
     return !custom || action < 0;
 }

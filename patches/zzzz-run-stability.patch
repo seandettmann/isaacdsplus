@@ -1,0 +1,59 @@
+--- a/rt/mods.h
++++ b/rt/mods.h
+@@ -55,6 +55,7 @@
+ void flashseedTick(const ModInfo& m);
+ void basementoryTick(const ModInfo& m);
+ void basementoryDebug(const std::string& cmd);   // tests (script "eval basementory ..."): state, json, end
++void basementorySuspended();
+ std::string basementorySuspend();   // (Continuum) the run going on, to be resumed ("" none)
+ void basementoryResume(const std::string& s);
+ void flashseedDebug(const std::string& cmd);   // tests (script "eval seed ..."): state, set <seed>, random, open, type <text>, key <n>, prompt <n>
+--- a/rt/mod_basementory.cpp
++++ b/rt/mod_basementory.cpp
+@@ -149,6 +149,12 @@
+ void sample(bool play) {   // what the run has now (kept from its last moment in a room)
+     Value R = root(), a = V(R, "a"), p = V(a, "player");
+     if (!p.isObj()) return;
++    // Character handlers can run after history on the first playable tick.
++    // Both characters use Isaac's underlying slot. Recheck after setup.
++    if (play && s_r.character == 0 && s_r.ticks > 0) {
++        if (goneRunActive()) s_r.character = 7;
++        else if (bumbaRunActive()) s_r.character = 8;
++    }
+     if (play) s_r.ticks++;
+     int chaps = (int)num(V(R, "chaps"), 0);
+     if (chaps > 0) { s_r.chaps = chaps; s_r.alt = truthy(V(R, "altchap")); }
+@@ -232,9 +238,10 @@
+     std::string s = "start=" + clean(r.started) + "\tchar=" + std::to_string(r.character) + "\tchala=" + std::to_string(r.chala) + "\tgoal=" + std::to_string(r.clabGoal) +
+         "\tending=" + std::to_string(r.ending) + "\tticks=" + std::to_string(r.ticks) + "\thard=" + (r.hard ? "1" : "0") + "\tgenesis=" + (r.genesis ? "1" : "0") +
+         "\tseed=" + clean(r.seed) + "\tclab=" + clean(r.clab) + "\tdaily=" + clean(r.daily) + "\tpractice=" + (r.practice ? "1" : "0") + "\titems=" + items;
+-    s_running = false;
+     return s;
+ }
++// Serializing is a preview. Stop tracking only once Continuum commits.
++void basementorySuspended() { s_running = false; }
+ void basementoryResume(const std::string& s) {
+     if (s.empty()) return;
+     s_r = RunRec();
+--- a/rt/mod_continuum.cpp
++++ b/rt/mod_continuum.cpp
+@@ -304,6 +304,7 @@
+     ok = fclose(f) == 0 && ok;
+     if (!ok) { platformRemove(savePath()); logf("continuum: can't write %s\n", savePath().c_str()); return false; }
+ #endif
++    if (modActive("basementory")) basementorySuspended();
+     dailySuspend();   // (Flash Seed's Daily Run: its streak goes on)
+     std::string sk; for (auto& s : skipped) sk += " " + s;
+     logf("continuum: run saved (floor %g, room %g, %d variables, %zu bytes; spawn %.0f,%.0f)%s%s\n", num(V(R, "chaps")), num(V(R, "lev")), n, w.out.size(), sx, sy,
+--- a/rt/platform.cpp
++++ b/rt/platform.cpp
+@@ -43,6 +43,9 @@
+     // phones share RAM with the GPU and the system kills apps that use too much: atlas like the Switch's
+     // application mode (the preload needs ~25 pages of 16 MB), smaller upload ring
+     g_lim = kBig;
++    // Collect smaller batches on Android to bound the cost of marking
++    // transient objects. The live-set multiplier still protects busy rooms.
++    g_lim.gcMinLive = 100000;
+     g_lim.defaultCacheMB = 512;
+     g_lim.pboBytes = 32u << 20;
+ #elif defined(__PSP__)

@@ -136,15 +136,16 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         titlePrefs = DsThorKeys.THOR ? activity.getSharedPreferences("ds_title_photos", Context.MODE_PRIVATE) : null;
         manager=(DisplayManager)activity.getSystemService(Context.DISPLAY_SERVICE);
     }
-    private final AtomicInteger atlasTap = new AtomicInteger();
+    private volatile AtomicInteger atlasTap = new AtomicInteger();
 
     // SDL polls without blocking the main thread. A negative reply requests a
     // fresh page for the new presentation. -1 means use upstream alone.
     int atlas(int op, int expected, int arrow, int[] pixels) {
+        AtomicInteger taps=atlasTap;
         int current=generation;
         if (height==0) return -1;
         if (expected!=current) return -1-current;
-        if (op==0) return atlasTap.getAndSet(0);
+        if (op==0) return taps.getAndSet(0);
         ui.post(() -> {
             if (generation!=expected || presentation==null) return;
             Window window=presentation.getWindow();
@@ -165,7 +166,11 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         }
     }
     private void invalidateFrames() {
-        synchronized(lock) { height=0; generation=NEXT_GENERATION.incrementAndGet(); pending=null; buffers.clear(); clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
+        synchronized(lock) {
+            ui.removeCallbacks(drainFrame);
+            posted=false; height=0; generation=NEXT_GENERATION.incrementAndGet();
+            pending=null; buffers.clear(); clearSerial++; acknowledgedToken=0; acknowledgedAt=0;
+        }
     }
     void start() {
         if (retry.active() || manager == null) return;
@@ -183,15 +188,17 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         closeSaves();
         titleActive=false;titleInk=null;
         invalidateFrames();
-        atlasTap.set(0);
+        // Old views may receive a final ACTION_UP after a display swap.
+        atlasTap=new AtomicInteger();
         Preview old=presentation;
         presentation=null;
         if(old!=null) {
             old.setOnDismissListener(null);
-            old.dismiss();
+            try { old.dismiss(); }
+            catch(IllegalArgumentException e) { Log.w(TAG,"Display already removed",e); }
         }
     }
-    @Override public void onDisplayAdded(int id) { refresh(); }
+    @Override public void onDisplayAdded(int id) { retry.attached(); refresh(); }
     @Override public void onDisplayRemoved(int id) { refresh(); }
     @Override public void onDisplayChanged(int id) { refresh(); }
     @SuppressWarnings("deprecation")
@@ -239,9 +246,9 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             if(pixels==null || token<0) { clearSerial++; acknowledgedToken=0; acknowledgedAt=0; }
             pending=new Frame(frameGeneration,token,w,h,pixels,clearSerial);
             if(posted) return;
-            posted=true;
+            posted=ui.post(drainFrame);
+            if(!posted)pending=null;
         }
-        ui.post(drainFrame);
     }
     private void drain() {
         Frame f;

@@ -20,6 +20,10 @@ final class DsProgress {
     static File saveDirectory(File root) {
         File sub=new File(root,"saves");return sub.exists()?sub:root;
     }
+    static void requireStable(File dir) throws IOException {
+        if(new File(dir,".ds-group").exists())
+            throw new IOException("Open DS+ to finish recovering the interrupted Atlas save.");
+    }
     static byte[] read(File file, int limit) throws IOException {
         try (FileInputStream in = new FileInputStream(file); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buf = new byte[8192]; int n;

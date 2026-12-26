@@ -205,7 +205,7 @@ final class DsCloudSave {
                     r.skip(1);
                 }
                 else if(index<=2) fields[index]=bit(r) ? "true" : "0";
-                else if(index>=12 && index<=15) fields[index]=encodeArray(r);
+                else if(index>=12 && index<=15) fields[index]=encodeArray(r,index==12);
                 else fields[index]=Integer.toString(counter(r));
             }
             fields[3]=fields[1];
@@ -259,7 +259,7 @@ final class DsCloudSave {
         return out.toString();
     }
 
-    private static String encodeArray(DsProgress.Reader r) throws IOException {
+    private static String encodeArray(DsProgress.Reader r, boolean collection) throws IOException {
         check(r.get()=='a');
         int count=r.size();
         check(count<=LIMIT);
@@ -268,9 +268,14 @@ final class DsCloudSave {
         for(int i=0;i<count;i++) {
             if(i!=0) out.append('\'');
             int tag=r.get();
-            if(tag=='t') out.append('1');
-            else if(tag=='u' || tag=='z' || tag=='f') out.append('0');
-            else { r.p--; out.append(counter(r)); }
+            int value;
+            if(tag=='t') value=1;
+            else if(tag=='u' || tag=='z' || tag=='f') value=0;
+            else { r.p--; value=counter(r); }
+            // The Gone and Bumba use separate files for these six item IDs.
+            // Refuse a polluted collection rather than silently stripping it.
+            if(collection && i>=230 && i<=235) check(value==0);
+            out.append(value);
             check(out.length()<=LIMIT);
         }
         return out.toString();

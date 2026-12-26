@@ -61,6 +61,9 @@ public class DsCloudPullTest {
             DsCloudSync upload=new DsCloudSync(advanced,first,e,baseline);
             check(upload.action==DsCloudSync.Action.UPLOAD);
             check(Arrays.equals(DsCloudSave.verifiedImport(upload.serial,e),advanced));
+            // If Steam accepted the bytes but its reply was lost, a fresh read
+            // must suppress a second upload even with the old baseline.
+            check(new DsCloudSync(advanced,upload.serial,e,baseline).action==DsCloudSync.Action.SAME);
             check(upload.fingerprint.equals(DsSaveInventory.hash(advanced)));
             check(new DsCloudSync(current,later,e,upload.fingerprint).action==DsCloudSync.Action.REVIEW);
             byte[] divergent=ascii(source.replace(",2,",",3,"));
@@ -74,6 +77,11 @@ public class DsCloudPullTest {
             check(pending.createNewFile());
             reject(()->DsCloudSync.snapshot(root,e));
             check(pending.delete());
+            File journal=new File(root,"saves/.ds-group");
+            check(journal.createNewFile());
+            reject(()->DsCloudSync.snapshot(root,e));
+            reject(()->new DsCloudPull(root,e,later,baseline));
+            check(journal.delete());
             check(new DsCloudPull(root,e,later,null).decision==REVIEW);
             check(new DsCloudPull(root,e,later,"different").decision==REVIEW);
             DsCloudPull next=new DsCloudPull(root,e,later,baseline);

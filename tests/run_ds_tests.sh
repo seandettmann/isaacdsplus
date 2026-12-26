@@ -71,6 +71,8 @@ javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" "$java_src/
 java -cp "$bin" io.github.isaacrecomp.DsCloudPullTest "$bin/pulls"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSave}.java tests/DsPortableSaveTest.java
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
+javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsModRecovery,DsSoundtrack}.java tests/DsModFilesTest.java
+java -cp "$bin" io.github.isaacrecomp.DsModFilesTest "$bin/mod-files"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsFrameBuffer.java" tests/DsFrameBufferTest.java
 java -cp "$bin" io.github.isaacrecomp.DsFrameBufferTest
 javac --release 17 -d "$bin" "$java_src/DsDisplayRetry.java" tests/DsDisplayRetryTest.java

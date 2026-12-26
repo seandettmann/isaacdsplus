@@ -14,9 +14,13 @@ public class DsDisplayRetryTest {
             expect(retry,1000);
             expect(retry,0);
             expect(retry,0);
+            retry.attached();
+            expect(retry,250);
+            expect(retry,500);
             retry.drawn();
             expect(retry,250);
             retry.stop();
+            retry.attached();
             retry.drawn();
             expect(retry,0);
         }

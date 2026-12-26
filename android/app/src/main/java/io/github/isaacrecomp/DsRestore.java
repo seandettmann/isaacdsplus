@@ -10,6 +10,7 @@ final class DsRestore {
     static synchronized void started(Object activity) { game = activity; epoch++; }
     static synchronized void stopped(Object activity) { if (game == activity) game = null; }
     static synchronized boolean playing() { return game != null; }
+    static synchronized long idleEpoch() throws IOException { check(game == null); return epoch; }
 
     private final File root, target;
     private final byte[] incoming;
@@ -88,7 +89,7 @@ final class DsRestore {
         lost = DsProgress.namedCount(ids,current);
     }
 
-    private static File stage(File dir, byte[] bytes) throws IOException {
+    static File stage(File dir, byte[] bytes) throws IOException {
         File temp = File.createTempFile(".ds-import-", ".part", dir);
         boolean complete = false;
         try {

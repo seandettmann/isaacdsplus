@@ -16,6 +16,13 @@ final class DsPortableSave {
     final String name, hash, target;
     final Format format;
 
+    // Character documents use their own validated restore path.
+    DsPortableSave(String characterFile,byte[] source) {
+        bytes=source; target=characterFile; format=Format.RECOVERY;
+        hash=DsSaveInventory.hash(bytes);
+        name="ds-mod-"+target+"-"+hash.substring(0,12)+".recovery";
+    }
+
     DsPortableSave(DsSaveInventory.Entry entry, byte[] source, Format format) throws IOException {
         this.format=format;
         int edition=entry.edition;

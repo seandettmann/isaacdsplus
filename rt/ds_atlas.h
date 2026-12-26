@@ -66,14 +66,15 @@ public:
         int n = (int)p.rows.size(), &i = cursor[p.key];
         i = std::clamp(i,0,std::max(0,n-1));
         int first = i/rows*rows, count = std::min(rows,n-first);
-        int k = in.nav.empty() ? -1 : in.nav.front();
+        int k = tap || in.nav.empty() ? -1 : in.nav.front();
         if (tap) {
+            if (tap<1 || tap>640*558) return false;
             int x=(tap-1)%640, y=(tap-1)/640;
             if (y>=474) {
                 if (x>485 && upper) return false;
                 k=x<155 ? N_BACK : x>485 ? N_OK : swapFocus;
             }
-            else if (y<106 && n>rows) k=x<410 ? N_TABL : N_TABR;
+            else if (y>=70 && y<106 && x>=180 && n>rows) k=x<410 ? N_TABL : N_TABR;
             else {
                 for (int r=0;r<count;r++) if (std::abs(y-center(count,r))<32 && x>=180) {
                     i=first+r;
@@ -111,6 +112,8 @@ public:
         int first=i/rows*rows, count=std::min(rows,n-first);
         std::string sig=p.key+"|"+p.title+"|"+std::to_string(i)+(upper?"U":"L")+(blocked?"!":"")+p.note;
         for (auto& r:p.rows) sig+="\n"+r;
+        sig+="|"+p.icon+"|"+(p.adjust.count(i) ? "adjust" : "choose")+"|"+
+             (p.actions.count(i) ? p.actions.at(i) : p.action);
         if (!force && sig==last) return nullptr;
         last=sig;
         canvas.begin(640,558,1);

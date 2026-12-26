@@ -1,0 +1,57 @@
+--- a/rt/main.cpp
++++ b/rt/main.cpp
+@@ -550,17 +550,26 @@
+ // folder doesn't have it yet, then renamed "<name>.moved" where it was (kept as a backup, never read again). Up to
+ // 1.9.0 it was only copied and the old file stayed: a save deleted later, or a new copy of the program, brought it
+ // back from there every time (a "new" save with progress already in it).
+-static void moveOldSaves(const std::string& from, const std::string& to) {
++static bool moveOldSaves(const std::string& from, const std::string& to) {
+     for (const char* f : {"isaac_save.sol", "isaac_og_save.sol", "isaac_eternal_save.sol", "preload.txt", "preload_og.txt", "preload_eternal.txt"}) {
+         std::string a = from + f, b = to + f;
+         if (a == b || !platformFileExists(a)) continue;
+         bool have = platformFileExists(b);
+         // Keep an interrupted copy out of the live slot and preserve any existing backup.
+         if (platformFileExists(a + ".moved")) continue;
+-        if (!have && !platformFileExists(b + ".tmp") && platformCopyFile(a, b + ".tmp") &&
+-            platformReplaceFile(b + ".tmp", b)) { have = true; fprintf(stderr, "%s moved from %s to the saves folder\n", f, from.c_str()); }
++        if (!have && !platformFileExists(b + ".tmp")) {
++            // A partial migration must never look like a recoverable game write.
++            const std::string staged = b + ".ds-migrate";
++            if (!platformCopyFile(a, staged) || !platformReplaceFile(staged, b)) {
++                platformRemove(staged);
++                if (std::string(f).find(".sol") != std::string::npos) return false;
++                continue;
++            }
++            have = true;
++        }
+         if (have && platformReplaceFile(a, a + ".moved")) fprintf(stderr, "%s%s: the old copy is now %s.moved\n", from.c_str(), f, f);
+     }
++    return true;
+ }
+
+ int main(int argc, char** argv) {
+@@ -630,7 +639,10 @@
+     }
+     freopen((base + "log.txt").c_str(), "w", stderr);
+     setvbuf(stderr, nullptr, _IONBF, 0);
+-    if (prefOk) moveOldSaves(base, pref);
++    if (!moveOldSaves(base, pref)) {
++        showError("Save migration interrupted", "Check storage and reopen DS+. The original save has been kept.");
++        return 1;
++    }
+     std::set_terminate([] {
+         const char* what = "(unknown)";
+         try { if (auto e = std::current_exception()) std::rethrow_exception(e); }
+--- a/rt/platform.cpp
++++ b/rt/platform.cpp
+@@ -323,7 +323,9 @@
+     FILE* b = platformFopen(to, "wb"); if (!b) { fclose(a); return false; }
+     char buf[65536]; size_t n; bool ok = true;
+     while ((n = fread(buf, 1, sizeof buf, a)) > 0) if (fwrite(buf, 1, n, b) != n) { ok = false; break; }
+-    fclose(a); if (fclose(b) != 0) ok = false;
++    if (ferror(a) || !feof(a)) ok = false;
++    if (fclose(a) != 0) ok = false;
++    if (fclose(b) != 0) ok = false;
+     return ok;
+ }
+ }

@@ -1,13 +1,34 @@
 ## 0.2.0-dev
 
-- Controller bindings take priority over conflicting mod shortcuts. Five HUD mods use the upper screen to keep their overlays visible.
-- Modded suspensions stay excluded from new Steam achievement candidates. Re-enable Flash Seed for suspended Daily Runs or Challenge Lab for custom challenges before continuing.
+### Before upgrading
 
-- The launch list now includes **Atlas**, even with one game installed. Manage mods, browse runs, build challenges, practice GenesisConsole commands or edit a save.
-- In **Atlas → Mods**, enable **Flash Seed** for Daily Runs and streaks, **Basementory** for run history, **RainbowVision** for flash and blink controls, or **LAQ** for your own soundtrack files. Save your choices before launching the game.
-- Controller rebinding shows button icons. Existing DS+ bindings remain supported. Both touch shooting through transitions and held face buttons through doorways have dedicated fixes.
-- Suspend/Continue preserves run history when enabled. Save recovery protects older backups and rejects malformed spawn coordinates. Atlas stops if a pending save or failed backup prevents replacement.
-- The lower display retries attachment after wake. Export progress before testing, especially before editing or syncing saves.
+Export your main save and keep the suggested filename. Turn off automatic uploads before testing with disposable progress. Install over 0.1.0 to keep private storage. If Android reports a signing conflict, stop before uninstalling.
+
+### New in this build
+
+- IsaacRecomp 1.9.0 adds Atlas to the game list, even with one edition installed. Use the lower screen for Mods, Challenge Lab, Basementory, GenesisConsole and Save Editor. Press X to switch focus. Text entry and confirmations stay on top.
+- Choose **Mods → Presets** to start a draft. Save changes before launching a game. Flash Seed adds Daily Runs and streaks. Basementory labels new replays Daily Practice and excludes them from Atlas Daily wins. RainbowVision offers flash and blink controls.
+- **Save Management → Mod files** opens character recovery and LAQ soundtrack import. Back reopens the original edition. Copy your own tracks, then enable LAQ in Atlas.
+- Controller settings show button icons. Existing bindings take priority over conflicting shortcuts. Held fire and touch input have separate transition fixes. The lower display retries after wake.
+
+### Save protection and compatibility
+
+- Daily countdowns follow local midnight through daylight-saving changes. Earlier dates and repeat attempts count as practice. Continue preserves the suspended attempt's date.
+- Seed and Daily shortcuts defer to controller rebinding. Only one shortcut queues per input batch.
+- Continue keeps a readable suspension when its mod is disabled. Atlas checks directory sync before staging a group. Steam conversion rejects mod-only collection flags.
+
+- Run history keeps tracking after a failed suspension and identifies Bumba and The Gone correctly.
+- Smaller Android garbage collection batches reduce peak memory in host simulations. Atlas loads just the cursor frames. Display reconnection discards stale taps and resets retries for a newly added panel.
+- Atlas recovers interrupted multi-file edits on launch. Partial edits roll back together. Completed edits stay in place. Failed writes keep the draft open. Interrupted staging files no longer block a normal retry. Legacy migration preserves the original on a failed read or write.
+- Back up The Gone and Bumba separately. Flash exports keep character edits pending. Steam and main-save recovery files exclude character files and suspensions.
+- Resume Daily Runs with Flash Seed enabled and custom challenges with Challenge Lab enabled. A modded resume stops new Steam achievement candidates until restart.
+- WideSaac, StatOn, BaseTime, PillLog and Itemnomicon temporarily move the HUD to the upper screen.
+
+### Known limitations
+
+- If recovery finds conflicting changes, DS+ stops before loading saves. Preserve the whole saves folder. Recovery requires storage that supports directory sync.
+- LAQ checks file structure during import. Playback depends on decoding and matching the recording. Unmatched music uses the game's audio.
+- Device upgrade, display reconnection, soundtrack playback and live Steam transfers still require [Thor testing](docs/thor.md).
 
 ## 0.1.0
 

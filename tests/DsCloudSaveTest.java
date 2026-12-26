@@ -123,6 +123,11 @@ public class DsCloudSaveTest {
             final int edition=e;
             int digits=e==2 ? 400 : 200;
             String source=FLAGS.substring(0,digits)+fields(e);
+            for(int slot=230;slot<=235;slot++) {
+                String extra="0'".repeat(slot)+"1";
+                byte[] polluted=DsCloudSave.convert(ascii(source.replace("0'1'0",extra)),e);
+                reject(()->DsCloudSave.verifiedExport(polluted,edition));
+            }
             String variant=source.replace(",0,true,0,",",false,1,false,");
             byte[] imported=DsCloudSave.verifiedImport(ascii(variant+"\r\n"),e);
             check(Arrays.equals(ascii(source),DsCloudSave.verifiedExport(imported,e)));

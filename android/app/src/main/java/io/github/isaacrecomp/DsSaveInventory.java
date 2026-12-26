@@ -40,6 +40,7 @@ final class DsSaveInventory {
     static Entry inspectOne(File root,int edition,int slot) {
         File f=new File(DsProgress.saveDirectory(root),filename(edition,slot));
         try {
+            DsProgress.requireStable(f.getParentFile());
             long before=f.lastModified();
             byte[] data=DsProgress.read(f,DsProgress.MAX_SAVE);
             BitSet flags=DsProgress.saved(data,DsCatalog.IDS[edition].length);
@@ -59,6 +60,7 @@ final class DsSaveInventory {
         return new Entry(edition,slot,status,0,0,0,"");
     }
     static byte[] snapshot(File root,Entry selected) throws IOException {
+        DsProgress.requireStable(DsProgress.saveDirectory(root));
         if(selected.status!=Status.PARSEABLE)throw new IOException("Save is not exportable");
         byte[] data=DsProgress.read(new File(DsProgress.saveDirectory(root),filename(selected.edition,selected.slot)),DsProgress.MAX_SAVE);
         if(data.length!=selected.bytes || !hash(data).equals(selected.sha256))

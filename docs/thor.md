@@ -2,44 +2,39 @@
 
 Read only the section needed for the current feature. Track results in PROJECT_STATE.md.
 
-## IsaacRecomp 1.9.0
+## 0.2.0 prerelease checklist
 
-Upgrade from 0.1.0 with a recovery export and uploads off. Confirm the game list
-offers Atlas with a single installed edition. Navigate all five tools by pad and
-touch. Check the lower menu, animated chevron, shoulder paging and X focus
-switch. Verify the upper editor receives only its own inputs. Try an unsaved
-mod change and dismiss the upper prompt. Save Flash Seed and Daily Run,
-reopen and verify both. Check history limits with disposable data only.
-Detach and reconnect during Atlas, then leave and check title input.
-Check the lower editors with disposable progress and uploads off.
+Use disposable progress and turn off automatic Cloud and achievement uploads. Record the build, edition, storage location, enabled mods and any failed step. Stop on unexpected save changes and keep the recovery copies.
 
-- Mods — adjust a toggle, range and choice with left/right or tap either half
-  of a row. A saves the sheet. Check StatOn opacity limits and reopen.
-- Challenge Lab — select a slot, change goal, character, treasure and hard
-  mode. Open name/items/rules above. X returns focus below. B returns to
-  slots, then B prompts for unsaved changes. Cancel and check the draft.
-- Basementory — page right, filter runs and verify the upper list updates.
-  Reset filters and check Search, Statistics and History file.
-- GenesisConsole — open all five lookup categories, Rooms & floors and
-  Settings. Switching categories should clear the previous search.
-- Save Editor — check all seven tabs. Edit disposable progress above, press
-  X and choose Another save with two files present. Cancel the prompt and
-  check the original draft remains. File writes stay on the upper screen.
+### Upgrade and displays
 
-Verify old bindings and the new
-button icons, including Start, and check both touch and held fire through doors,
-floor changes and boss intros.
+- [ ] On a disposable 0.1.0 installation, suspend in a cleared room before upgrading. Compare edition, floor, room, character, pickups and items after Continue. Close and reopen to confirm successful consumption.
+- [ ] Export progress on 0.1.0. Install over it without uninstalling. Launch offline and check each installed edition, backups, undo, suspended rooms, controller remaps, display settings and map preferences.
+- [ ] Verify Atlas is available with one edition. Visit all five tools with the D-pad and touch. Check the chevron, shoulder paging, X focus and B back. Confirm dialogs block lower input and the upper screen receives each press once.
+- [ ] Detach and reconnect the lower display in Atlas and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
+- [ ] Compare the same room with split HUD, upper HUD and several mods enabled. Record FPS, p95/p99 frame times and visible stalls. Repeat after wake.
 
-Enable Flash Seed and Basementory in Atlas. Suspend a Daily Run in a cleared
-room, relaunch and continue. Confirm one history entry and one streak decision,
-then replay for practice. Check normal unlocks remain unchanged. Check flash
-reduction, LAQ with local files, and split HUD with each selected mod. Check full upper HUD fallback with WideSaac, StatOn, BaseTime, PillLog and
-Itemnomicon individually, then disable them and verify split returns. Check
-held fire through doors in both layouts. Bind Pause to Back and left-stick
-click and test against GenesisConsole and Minimap+ shortcuts. Disable Flash
-Seed or Challenge Lab after suspending the corresponding run, confirm the
-restore fails safely, then re-enable it and continue. Keep uploads disabled
-for these tests.
+### Atlas and recovery
+
+- [ ] **Mods** — apply a preset, adjust StatOn opacity, cancel replacing the custom draft, save and reopen. Verify toggles, ranges, choices and paging.
+- [ ] **Challenge Lab** — create a slot, change goal, character, treasure and hard mode. Edit name, items and rules on top. Cancel leaving and check the draft. Test forced Bumba and The Gone activation, then verify the mods turn off when the challenge ends.
+- [ ] **Basementory** — check empty history, filters, reset, search, statistics and file actions. Change retention limits only on disposable history.
+- [ ] **GenesisConsole** — visit each category and Settings. Confirm switching categories clears the previous search.
+- [ ] **Save Editor** — visit all seven tabs. Change both characters in Wrath, cancel Another save, export Flash and confirm character changes remain pending. Save for IsaacRecomp, reopen and check both characters with their mods disabled.
+- [ ] **Atlas recovery** — on disposable private and shared storage, verify a combined save survives relaunch. With a partially committed test fixture, check that the main save and both characters revert together before Cloud preview. Keep all files if recovery stops.
+- [ ] **Title → Save Management → Mod files** — export both characters. Change a flag, review a backup, cancel, then restore the matching copy. Verify wrong-edition rejection, an unchanged main save, no Bumba in Original and Back reopening the original edition.
+- [ ] **LAQ** — cancel the picker, select multiple tracks, repeat for duplicates and check counts. Test private and shared storage separately. Enable LAQ, save, relaunch and verify matching and fallback audio.
+
+### Gameplay
+
+- [ ] With disposable unlocked characters, run Bumba and The Gone separately with Basementory, Continuum, StatOn, BaseTime, PillLog and Itemnomicon. Confirm character, items and timer after Continue. A failed save must keep tracking the same run.
+- [ ] While paging through Atlas, sleep and wake the device, then disconnect and reconnect the lower display. A tap started before disconnect must never select an item after wake. Check the arrow and both page controls.
+- [ ] Enable Flash Seed and Basementory. Start a Daily Run by controller and by touch. Check the countdown, Stats, first-attempt streak and practice replay. Suspend and continue in a cleared room. Verify one entry per attempt, Daily Practice on replay, one streak decision and unchanged stock unlocks. A practice win must leave Atlas Daily wins unchanged.
+- [ ] Disable Flash Seed or Challenge Lab after suspending the corresponding run. Verify the file survives a failed restore. Re-enable and resume. Check character inventory for duplicated starting items.
+- [ ] In Rebind Controls capture Back, left stick, X and Y with GenesisConsole, WideSaac and Flash Seed enabled. Check simultaneous buttons and releases. The seed panel and Daily Run must never launch together.
+- [ ] Check left/right wrap on Secrets, button icons, remaps, pause and held fire through doors, floor changes and boss intros. Check released charges and touch shooting. Bind Pause to Back and left-stick click against GenesisConsole and Minimap+.
+- [ ] Test RainbowVision and verify upper HUD fallback individually with WideSaac, StatOn, BaseTime, PillLog and Itemnomicon. Disable them and check split HUD returns.
+- [ ] Finish setup, controls, suspension and launcher checks below before testing live Steam.
 
 ## Setup and Options
 
@@ -68,10 +63,7 @@ the one Flash pocket across editions.
 
 ## Saves and runs
 
-Export progression before disposable runs. Upgrade from test.25. Check
-settings, bindings, undo, offline launch and edition isolation. Only
-**Replace and reload** restarts SDL. Keep Cloud pulls opt-in. Exports
-and Cloud exclude suspensions.
+Keep Cloud pulls opt-in. Exports and Cloud exclude suspensions.
 
 In combat verify Start pauses and suspension is blocked. Suspend in a
 cleared room, close and reopen. Start retains the slot. Continue restores
@@ -87,6 +79,8 @@ waits for playable floor and room agreement. Chosen seeds are excluded.
 Assign the Steam 113200 export manually. Approved private art uses #33 OLED
 launcher/icon, G7468 OLED hero, DS+ white at 100%. Reference routing is
 CocoonFE 2691e5e on Windows. Check Thor resume, hero overlay and Rebirth isolation.
+
+For Cloud checks, close the PC game and back up disposable saves on both devices. Verify filename discovery, an existing compatible serial.txt, matching baseline, local and remote changes, conflicts, offline retry and both transfer directions. Use Sync now before switching devices. Confirm no mod files or suspensions transfer.
 
 Launcher → Local achievements → Check Steam sets a baseline per account,
 storage root and edition. Check again after a stock unlock. Compare the

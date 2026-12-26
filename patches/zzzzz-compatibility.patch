@@ -1,0 +1,191 @@
+--- a/rt/mod_flashseed.cpp
++++ b/rt/mod_flashseed.cpp
+@@ -51,6 +51,7 @@
+ bool clabDaily();
+ std::string clabName();
+ void clabStartDaily(const std::string& kv);
++uint32_t continuumResumes();
+ bool continuumHasSave();   // mod_continuum.cpp
+ extern void (*g_runStartHook)();   // mods.cpp: newstart(true)
+
+@@ -395,16 +396,25 @@
+     synthPut(c, synthHandText(rest, (float)H, kInk, nullptr), dp++, x0 + (total - tw), ty - H / 2 + (x0 + total - tw / 2 - cx) * dyk);
+ }
+ // the time left until the next day's run (to midnight), hh:mm:ss
+-std::string untilTomorrow() {
+-    time_t t = time(nullptr); struct tm lt;
++int secondsToMidnight(time_t t) {
++    struct tm lt{};
+ #ifdef _WIN32
+     localtime_s(&lt, &t);
+ #else
+     localtime_r(&t, &lt);
+ #endif
+-    int left = 86400 - (lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec);
++    // Tomorrow's local midnight may be 23 or 25 hours from today's.
++    int fallback = 86400 - (lt.tm_hour * 3600 + lt.tm_min * 60 + lt.tm_sec);
++    ++lt.tm_mday;
++    lt.tm_hour = lt.tm_min = lt.tm_sec = 0;
++    lt.tm_isdst = -1;
++    time_t end = mktime(&lt);
++    return end <= t ? fallback : int(difftime(end, t));
++}
++std::string untilTomorrow() {
++    int left = secondsToMidnight(time(nullptr));
+     if (getenv("ISAAC_DAILY_DATE")) left = 86399;   // (tests: a day that doesn't end)
+-    left = std::max(0, std::min(86399, left));
++    left = std::max(0, std::min(90000, left));
+     char b[16]; snprintf(b, sizeof b, "%02d:%02d:%02d", left / 3600, left / 60 % 60, left % 60);
+     return b;
+ }
+@@ -435,7 +445,7 @@
+     }
+ }
+ void drawNote() {
+-    bool played = s_dailyOn && s_rec.lastPlayed == dailyToday();
++    bool played = s_dailyOn && s_rec.lastPlayed >= dailyToday();
+     std::string key = std::to_string(s_prompt.load()) + "|" + s_armed + "|" + std::to_string((int)s_dailyOn) + std::to_string((int)played);
+     if (key == s_noteKey || !g_note) { if (played) drawCount(); return; }
+     s_noteKey = key;
+--- a/rt/mod_daily.inc
++++ b/rt/mod_daily.inc
+@@ -221,9 +221,12 @@
+
+ // ---- the run (Challenge Lab's, slot -2)
+ bool s_dRunning = false, s_dWon = false, s_dPractice = false, s_dSuspending = false;
++uint32_t s_dResumes = 0;
+ uint32_t s_dSerial = 0; int s_dDate = 0;
+ void dailyRunTick(bool play, bool menu) {
+     bool daily = clabDaily();
++    bool restored = play && !menu && continuumResumes() != s_dResumes;
++    if (play && !menu) s_dResumes = continuumResumes();
+     if (s_dRunning) {
+         bool restarted = modsRunSerial() != s_dSerial;
+         if (menu || restarted || !daily) {   // the run is over (or left to be resumed)
+@@ -238,8 +241,8 @@
+         s_dDate = dateOfName(clabName());
+         // only the day's first run counts (for the wins and the streak); the others are practice. Continuum bringing
+         // that first run back is still it.
+-        bool back = s_rec.suspended && s_rec.active == s_dDate;
+-        s_dPractice = !back && (!s_dDate || s_rec.lastPlayed == s_dDate);
++        bool back = restored && s_rec.suspended && s_rec.active == s_dDate;
++        s_dPractice = !back && (!s_dDate || s_rec.lastPlayed >= s_dDate);
+         if (back) logf("flashseed: the Daily Run of %s is back\n", dateText(s_dDate).c_str());
+         else if (s_dPractice) logf("flashseed: the Daily Run of %s was played already: practice\n", dateText(s_dDate).c_str());
+         if (!s_dPractice) { s_rec.active = s_dDate; s_rec.lastPlayed = std::max(s_rec.lastPlayed, s_dDate); s_rec.suspended = 0; recSave(); }
+--- a/rt/mod_continuum.cpp
++++ b/rt/mod_continuum.cpp
+@@ -258,10 +258,12 @@
+ bool decodeRun(const std::string& bytes, int count, RunValues& vals) {
+     Reader rd(bytes);
+     bool layout = false, floor = false, room = false;
++    std::unordered_set<std::string> seen;
+     if (count <= 0 || count > 65536) return false;
+     for (int i = 0; i < count; i++) {
+         std::string k = rd.str(); Value v = rd.val();
+-        if (rd.bad || kNotRun.count(k)) return false;
++        if (rd.bad || kNotRun.count(k) || !seen.insert(k).second) return false;
++        if (k=="clabRun" && !v.isNullish() && v.t!=T_STR) return false;
+         if (k == "levz") layout = v.isObj() && v.o->kind == OK_ARRAY;
+         if (k == "lev") room = v.t == T_NUM && std::isfinite(v.n);
+         if (k == "chaps") floor = v.t == T_NUM && std::isfinite(v.n);
+@@ -334,14 +336,26 @@
+     fclose(f);
+ #endif
+     size_t p = 0; bool vars = false;
++    bool spawn = false;
+     while (p < all.size() && !vars) {
+         size_t e = all.find('\n', p); if (e == std::string::npos) break;
+         std::string line = all.substr(p, e - p); p = e + 1;
+         if (line.compare(0, 5, "game ") == 0 && line.substr(5) != game()) return s;
+-        else if (line == "dsmod 1") s.modded = true;
+-        else if (line.compare(0, 5, "gone ") == 0) s.gone = line[5] == '1';
+-        else if (line.compare(0, 6, "bumba ") == 0) s.bumba = line[6] == '1';
++        else if (line.compare(0,6,"dsmod ") == 0) {
++            if (line != "dsmod 1") return s;
++            s.modded = true;
++        }
++        else if (line.compare(0, 5, "gone ") == 0) {
++            if (line != "gone 0" && line != "gone 1") return s;
++            s.gone = line == "gone 1";
++        }
++        else if (line.compare(0, 6, "bumba ") == 0) {
++            if (line != "bumba 0" && line != "bumba 1") return s;
++            s.bumba = line == "bumba 1";
++        }
+         else if (line.compare(0, 6, "spawn ") == 0) {
++            if (spawn) return s;
++            spawn = true;
+             char extra;
+             if (line.find('\0') != std::string::npos ||
+                 sscanf(line.c_str() + 6, "%lf %lf %c", &s.sx, &s.sy, &extra) != 2) return s;
+@@ -355,7 +369,7 @@
+             s.vars = all.substr(p, len); vars = true;
+         }
+     }
+-    s.ok = vars && std::isfinite(s.sx) && std::isfinite(s.sy);
++    s.ok = vars && spawn && !(s.gone && s.bumba) && std::isfinite(s.sx) && std::isfinite(s.sy);
+     return s;
+ }
+ bool hasSave() { FILE* f = platformFopen(savePath(), "rb"); if (!f) return false; fclose(f); return true; }
+@@ -387,7 +401,7 @@
+ }   // 1: resumed on the menu, waiting for the game's frame; 2: waiting for the run to be playable
+ Saved s_saved;
+ double expectedRoom, expectedFloor;
+-bool resumeRun(const std::string& path) {
++bool resumeRun(const std::string& path, bool* decoded=nullptr) {
+     Saved s = readSave(path);
+     if (!s.ok) return false;
+     Value R = root();
+@@ -395,6 +409,7 @@
+     RunValues vals;
+     if (!decodeRun(s.vars, s.nvars, vals)) return false;
+ #ifdef __ANDROID__
++    if (decoded) *decoded = true;
+     // Never start a challenge in stock mode without its save lock and rules.
+     bool challenge = false;
+     for (const auto& kv : vals) if (kv.first->s == "clabRun" && kv.second.t == T_STR) {
+@@ -513,7 +528,10 @@
+     if (!enabled || !current || label != current) return;
+     checked = false;
+     if (label == "Continue") {
+-        if (resumeRun(savePath()) || resumeRun(savePath() + ".bak")) {
++        // A valid run needing a disabled mod must not be replaced by
++        // an older backup. Fall back only if decoding the primary failed.
++        bool decoded = false;
++        if (resumeRun(savePath(), &decoded) || (!decoded && resumeRun(savePath() + ".bak"))) {
+             restoreTick = g_player.tick;
+             s_resume = 1;
+             return;
+--- a/rt/main.cpp
++++ b/rt/main.cpp
+@@ -1656,6 +1656,7 @@
+                 if (want != seedTextOn) { seedTextOn = want; if (want) SDL_StartTextInput(); else if (!conShown) SDL_StopTextInput(); }
+             }
+             SDL_Event e;
++            isaac_ds::MenuShortcut shortcut;
+             while (SDL_PollEvent(&e)) {
+                 switch (e.type) {
+                     case SDL_TEXTINPUT:
+@@ -1786,8 +1787,8 @@
+                             }
+                             break;
+                         }
+-                        if (down && !e.key.repeat && sym == SDLK_e && fl::seedNoteShown() && !ctxNow().inGame) { fl::seedOpen(); seedIgnoreText = nowSec() + 0.08; break; }   // (Flash Seed)
+-                        if (down && !e.key.repeat && sym == SDLK_y && fl::dailyNoteShown() && !ctxNow().inGame) { fl::dailyStart(); break; }   // (its Daily Run)
++                        if (down && !e.key.repeat && sym == SDLK_e && fl::seedNoteShown() && shortcut.claim(wiz.isOpen(),ctxNow().inGame)) { fl::seedOpen(); seedIgnoreText = nowSec() + 0.08; break; }   // (Flash Seed)
++                        if (down && !e.key.repeat && sym == SDLK_y && fl::dailyNoteShown() && shortcut.claim(wiz.isOpen(),ctxNow().inGame)) { fl::dailyStart(); break; }   // (its Daily Run)
+                         if (down && !e.key.repeat && sym == SDLK_m && fl::wideMinimapAvailable() && kbActionOf(SDLK_m) < 0) { fl::wideToggleMinimap(); break; }   // (WideSaac's Minimap+)
+                         if (wiz.isOpen()) {
+                             if (!down) break;
+@@ -1914,8 +1915,8 @@
+                         // (Flash Seed: the left face button - SDL names Nintendo controllers' buttons by their letters: Y there)
+                         // (and the Daily Run: the top face button - Nintendo's X)
+                         bool nin = seedPrompt == fl::SEED_PROMPT_NINTENDO;
+-                        if (d && btn == (nin ? SDL_CONTROLLER_BUTTON_Y : SDL_CONTROLLER_BUTTON_X) && fl::seedNoteShown() && !ctxNow().inGame) { fl::seedOpen(); break; }
+-                        if (d && btn == (nin ? SDL_CONTROLLER_BUTTON_X : SDL_CONTROLLER_BUTTON_Y) && fl::dailyNoteShown() && !ctxNow().inGame) { fl::dailyStart(); break; }
++                        if (d && btn == (nin ? SDL_CONTROLLER_BUTTON_Y : SDL_CONTROLLER_BUTTON_X) && fl::seedNoteShown() && shortcut.claim(wiz.isOpen(),ctxNow().inGame)) { fl::seedOpen(); break; }
++                        if (d && btn == (nin ? SDL_CONTROLLER_BUTTON_X : SDL_CONTROLLER_BUTTON_Y) && fl::dailyNoteShown() && shortcut.claim(wiz.isOpen(),ctxNow().inGame)) { fl::dailyStart(); break; }
+                         if (!d) {   // release: whatever the press sent
+                             if (dpad >= 0) { navDpad[dpad] = false; if (dpadDir == dpad) dpadDir = -1; }
+                             auto h = padBtnHeld.find(btn); if (h == padBtnHeld.end()) break;

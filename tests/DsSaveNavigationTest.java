@@ -4,7 +4,7 @@ public final class DsSaveNavigationTest {
     private static void check(boolean ok){if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         DsSaveNavigation nav=new DsSaveNavigation();
-        for(int rows=1;rows<=4;rows++){
+        for(int rows=1;rows<=5;rows++){
             nav.reset(rows);
             nav.move(-1);
             check(nav.selected==rows-1);

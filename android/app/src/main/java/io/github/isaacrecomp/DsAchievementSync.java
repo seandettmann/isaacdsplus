@@ -22,6 +22,7 @@ final class DsAchievementSync {
         this.edition=edition;
         ids=DsCatalog.IDS[edition];
         File dir=DsProgress.saveDirectory(root);
+        DsProgress.requireStable(dir);
         save=new File(dir,DsProgress.FILES[edition]);
         ledger=new File(dir,save.getName()+".ds-candidates");
     }
@@ -32,6 +33,7 @@ final class DsAchievementSync {
     }
 
     private BitSet saved() throws IOException {
+        DsProgress.requireStable(save.getParentFile());
         return DsProgress.saved(DsProgress.read(save,DsProgress.MAX_SAVE),ids.length);
     }
 

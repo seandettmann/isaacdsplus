@@ -1,0 +1,181 @@
+--- a/rt/atlas/sec_mods.cpp
++++ b/rt/atlas/sec_mods.cpp
+@@ -262,7 +262,9 @@
+     }
+
+     // ---- Section
++    bool lowerPresets = false;
+     void enter(App& a) override {
++        lowerPresets = false;
+         loadAll(a);
+         cat = "all"; open = -1; closingIdx = -1; closeT = -1; body = Scroller(); pops.clear();
+     }
+@@ -282,6 +284,7 @@
+         openSheet(a, i); switchFlashT = a.now + 0.35;
+     }
+     void openSheet(App& a, int i) {
++        lowerPresets = false;
+         bool first = open < 0;
+         open = i; moreOpen = false; drawerSc = Scroller();
+         if (first) { openT = a.now; closeT = -1; } a.ui.setFocus(hid("md.d.on"));
+@@ -636,15 +639,32 @@
+         p.title = "Mods"; p.action = "Open";
+         if (open < 0) p.note = dirty ? "Unsaved changes" : "Mods block Steam unlocks";
+         if (open < 0) {
+-            for (auto& m : mods) p.rows.push_back(m.name + (m.on ? "\tON" : "\tOFF"));
++            if (lowerPresets) {
++                p.key += "/presets"; p.title = "Presets"; p.action = "Select";
++                p.note = dirty ? "Unsaved changes" : "Choose a starting point";
++                for (int i=0; i<presetCount(); ++i)
++                    p.rows.push_back(D()["PRESETS"][i]["name"].str() + (i==same ? "\tActive" : ""));
++                p.rows.push_back("Save changes");
++                p.choose = [this,&a](int i, int dir) {
++                    if (!dir) {
++                        if (i<presetCount()) pickPreset(a,i);
++                        else if (save(a)) lowerPresets=false;
++                    }
++                    return false;
++                };
++                p.back = [this]{ lowerPresets=false; };
++                return;
++            }
++            p.rows.push_back("Presets");
++            for (auto& m : mods) p.rows.push_back((m.id=="laq" ? "LAQ" : m.name) + (m.on ? "\tON" : "\tOFF"));
+             p.choose = [this,&a](int i, int dir) {
+-                if (!dir) openSheet(a, i);
++                if (!dir) { if (!i) lowerPresets=true; else openSheet(a, i-1); }
+                 return false;
+             };
+             return;
+         }
+         auto& m = mods[open];
+-        p.title = m.name; p.key += "/" + m.id; p.action = "Save";
++        p.title = m.id=="laq" ? "LAQ Soundtrack" : m.name; p.key += "/" + m.id; p.action = "Save";
+         p.acceptAdjusts = false;
+         p.option(m.on ? "Enabled: On" : "Enabled: Off", [this,&a](int){ setOn(a,open,!mods[open].on); });
+         for (auto& o : m.options) {
+--- a/rt/atlas/sec_saves.cpp
++++ b/rt/atlas/sec_saves.cpp
+@@ -132,14 +132,9 @@
+         const J& I = m["items"]; for (size_t i = 0; i < I.size(); i++) o += "collected_" + I[i][1].str() + " = " + (modOn(m, "collected_" + I[i][1].str()) ? "1" : "0") + "\n";
+         return o;
+     }
+-    std::vector<std::string> saveMods(App& a) {   // the changed ones, with the save; returns their names
+-        std::vector<std::string> o;
+-        for (const J* m : modsHere()) {
+-            std::string set = (*m)["set"].str();
+-            if (!modDirty[set]) continue;
+-            if (writeWithBackup(a, a.env.savesDir + modFile(*m), modText(*m))) { modDirty[set] = false; o.push_back(modFile(*m)); }
+-        }
+-        return o;
++    bool pendingMods() const {
++        for (auto& entry : modDirty) if (entry.second) return true;
++        return false;
+     }
+     struct Counts { int ch, chN, sec, secN, it, itN, boss, bossN; };
+     Counts counts() {
+@@ -195,22 +190,71 @@
+         choosing = true;
+         if (cands.size() == 1) open(a, cands[0]);
+     }
++    struct Edit {
++        std::string target, data, stage;
++        bool existed=false, staged=false;
++    };
++    // Stage the entire edit first. Never consume the game's pending .tmp.
++    bool commitFiles(App& a, std::vector<Edit> edits) {
++        auto cleanup = [&] {
++            for (auto& e : edits) if (e.staged) fl::platformRemove(e.stage);
++        };
++        for (auto& e : edits) {
++            std::string old;
++            e.existed = fl::platformFileExists(e.target);
++            if (fl::platformFileExists(e.target+".tmp") || (e.existed && !a.readFile(e.target,old))) {
++                cleanup(); return false;
++            }
++            if (e.existed && old==e.data) continue;
++            // A killed process may leave its private staging files. Never treat
++            // them as game data, overwrite them or lock the player out of retries.
++            e.stage=e.target+".ds-stage";
++            for (int i=1; fl::platformFileExists(e.stage) || fl::platformFileExists(e.stage+".tmp"); ++i) {
++                if (i>100) { cleanup(); return false; }
++                e.stage=e.target+".ds-stage-"+std::to_string(i);
++            }
++            if (!a.writeFile(e.stage,e.data)) { cleanup(); return false; }
++            e.staged=true;
++            if (e.existed && (fl::platformFileExists(e.target+".bak.tmp") ||
++                              !a.writeFile(e.target+".bak",old))) { cleanup(); return false; }
++        }
++        for (auto& e : edits) if (e.staged) {
++            if (fl::platformFileExists(e.target+".tmp") || !fl::platformReplaceFile(e.stage,e.target)) {
++                // Restore earlier replacements, retaining their .bak copies even on rollback failure.
++                for (auto& prev : edits) {
++                    if (&prev==&e) break;
++                    if (!prev.staged) continue;
++                    if (!prev.existed) fl::platformRemove(prev.target);
++                    else {
++                        std::string old;
++                        if (!fl::platformFileExists(prev.target+".tmp") && a.readFile(prev.target+".bak",old))
++                            a.writeFile(prev.target,old);
++                    }
++                }
++                cleanup(); return false;
++            }
++        }
++        return true;
++    }
+     bool writeWithBackup(App& a, const std::string& target, const std::string& data) {
+-        std::string old;
+-        // A pending game write or failed backup must never turn into a replacement.
+-        if (fl::platformFileExists(target + ".tmp")) return false;
+-        if (fl::platformFileExists(target)) {
+-            if (!a.readFile(target, old)) return false;
+-            if (old == data) return true;
+-            if (!a.writeFile(target + ".bak", old)) return false;
+-        }
+-        return a.writeFile(target, data);
++        return commitFiles(a,{{target,data}});
+     }
+     bool saveRecomp(App& a) {
+         std::string name = conv::recompFile(ver), target = a.env.savesDir + name;
+-        if (!writeWithBackup(a, target, conv::writeRecomp(props))) { a.toast(2, "Couldn't write <b>" + name + "</b> in the <code>saves</code> folder."); return false; }
++        std::string more;
++        std::vector<Edit> edits;
++        for (auto m : modsHere()) if (modDirty[(*m)["set"].str()]) {
++            edits.push_back({a.env.savesDir+modFile(*m),modText(*m)});
++            more += ", <b>"+modFile(*m)+"</b>";
++        }
++        edits.push_back({target,conv::writeRecomp(props)});
++        if (!commitFiles(a,edits)) {
++            dirty=true;
++            a.toast(2,"Save incomplete. Check storage and backups. Your edits are still open.");
++            return false;
++        }
++        modDirty.clear();
+         dirty = false; file = name; path = target; fmt = "recomp"; why = "from the file name";
+-        std::string more; for (auto& f : saveMods(a)) more += ", <b>" + f + "</b>";
+         a.toast(1, App::savedIn(name, a.env.savesDir, more.empty() ? "" : " (with" + more.substr(1) + ")"));
+         return true;
+     }
+@@ -219,7 +263,8 @@
+         if (flash) {
+             std::string target = a.env.savesDir + "so.sol";
+             if (!writeWithBackup(a, target, conv::writeFlash(props))) { a.toast(2, "Couldn't write <b>so.sol</b> in the <code>saves</code> folder."); return; }
+-            dirty = false;
++            dirty = pendingMods();
++            if (dirty) { a.toast(1,"Flash copy saved. Save for IsaacRecomp to keep mod edits."); return; }
+             a.toast(1, App::savedIn("so.sol", a.env.savesDir, ": put it in place of the Flash game's <code>so.sol</code>, with the game closed."), 5);
+             return;
+         }
+@@ -399,7 +444,10 @@
+             g.text(HAND_B, 16, gx, gy - 16 * 0.7f, "Game", C::ink);
+             static const std::vector<std::string> gk = {"og", "wotl", "eternal"}, gn = {"The Binding of Isaac (original)", "Wrath of the Lamb", "Eternal Edition"};
+             int idx = (int)(std::find(gk.begin(), gk.end(), ver) - gk.begin());
+-            if (selectBox(u, a, hid("sv.ver"), Rect(gx + g.textW(HAND_B, 16, "Game") + 10, gy - 18, selW, 36), idx, gn)) { ver = gk[idx]; why = "chosen"; layouts.clear(); loadMods(a, true); }
++            if (selectBox(u, a, hid("sv.ver"), Rect(gx + g.textW(HAND_B, 16, "Game") + 10, gy - 18, selW, 36), idx, gn)) {
++                if (pendingMods()) a.toast(2,"Save mod edits before changing games.");
++                else { ver = gk[idx]; why = "chosen"; layouts.clear(); loadMods(a, false); }
++            }
+             g.text(HAND, 14, gx + g.textW(HAND_B, 16, "Game") + 10 + selW + 10, gy - 14 * 0.7f, w2, C::inkSoft);
+             y += ch + 14;
+             char b1[64];

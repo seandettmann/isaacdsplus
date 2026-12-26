@@ -59,8 +59,19 @@ final class DsSaveMenu implements ServiceConnection {
         openingCloud=false;
         page("Saves",status(),exit,
                 new Row("Steam Cloud",this::cloud),new Row("Import save",this::imports),
-                new Row("Export save",()->formats(null)),new Row("Backups",this::backups));
+                new Row("Export save",()->formats(null)),new Row("Backups",this::backups),
+                new Row("Mod files",this::modFiles));
         home=true;
+    }
+    private void modFiles(){
+        page("Mod files","Close the game for character recovery or LAQ import. Back reopens it.",this::main,
+                new Row("Open mod files",()->{
+                    Bundle args=new Bundle();
+                    args.putInt("edition",edition);
+                    args.putBoolean("modFiles",true);
+                    try{DsSaveHandoff.begin(owner,args);}
+                    catch(RuntimeException failed){notice("Could not open mod files.",this::main);}
+                }));
     }
     private void notice(String message,Runnable back){
         page("Saves info",message,back,new Row("Back",back));
@@ -98,7 +109,7 @@ final class DsSaveMenu implements ServiceConnection {
                 return ()->pick(file,back);
             },"Save unavailable, changed or incompatible. Try a recovery copy.",back));
         }
-        page("Export","Keep the suggested name. Recovery preserves the full save. No Steam upload.",back,rows);
+        page("Export","Keep the suggested name. Use Mod files for character recovery. No Steam upload.",back,rows);
     }
     private void backups(){
         work(()->{
@@ -189,6 +200,7 @@ final class DsSaveMenu implements ServiceConnection {
                 name=DsPortableSave.canonical(c.getString(0));
             }
             if(code==OPEN){
+                if(name!=null && name.startsWith("ds-mod-"))return this::modFiles;
                 try(InputStream in=resolver.openInputStream(uri)){
                     return review(root(),DsPortableSave.decode(name,DsRestore.document(in),edition),
                             null,back,"Selected file");

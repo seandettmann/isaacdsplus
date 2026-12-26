@@ -1,4 +1,6 @@
+#include "SDL.h"
 #include "controls.h"
+#include "ds_mod_policy.h"
 #include "menuui.h"
 #include <cassert>
 #include <iostream>
@@ -30,11 +32,22 @@ int main(){
     defaults();
     menu.close();
     const std::string custom="dpup;dpdown;dpleft;dpright;y;a;x;b;righttrigger;lefttrigger;rightstick;back|leftstick";
+    ini["touch_move_side"]="right";
+    ini["touch_joystick_size"]="large";
+    ini["touch_joystick_type"]="2";
+    ini["thor_fps"]="20";
     ini["bind_controller"]=custom;
     ini["controller_move_stick"]="right";
     load();
     assert(g_bind.padCustom && g_bind.padMoveStick==1 && padActionOf(PAD_RT)==A_BOMB);
     save();
+    assert(ini["touch_move_side"]=="right" && ini["touch_joystick_size"]=="large");
+    assert(ini["touch_joystick_type"]=="2" && ini["thor_fps"]=="20");
+    assert(padActionOf(SDL_CONTROLLER_BUTTON_BACK)==A_PAUSE && padActionOf(SDL_CONTROLLER_BUTTON_LEFTSTICK)==A_PAUSE);
+    // Both mod shortcut buttons may be bound to the same action.
+    for(int b:{SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_LEFTSTICK}) {
+        assert(!isaac_ds::modShortcut(g_bind.padCustom,padActionOf(b)));
+    }
     assert(ini["bind_controller"]==custom+";" && ini["controller_move_stick"]=="right");
     load();
     assert(g_bind.padCustom && padActionOf(PAD_RT)==A_BOMB && g_bind.pad[A_FULLSCREEN][0]==-1);
@@ -45,6 +58,8 @@ int main(){
     defaults();
     menu.close();
     save();
+    for(int b:{SDL_CONTROLLER_BUTTON_BACK,SDL_CONTROLLER_BUTTON_LEFTSTICK})
+        assert(isaac_ds::modShortcut(g_bind.padCustom,padActionOf(b)));
     assert(ini["bind_controller"].empty() && ini["controller_move_stick"].empty());
     load();
     menu.open(devices,DEV_PAD,0);

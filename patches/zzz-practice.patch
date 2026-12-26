@@ -1,0 +1,86 @@
+--- a/rt/mods.h
++++ b/rt/mods.h
+@@ -76,6 +76,7 @@
+ bool dailyNoteShown();               // its note is on the character select (its key / button starts the day's run)
+ void dailyStart();                   // main thread: start the day's run
+ void dailySuspend();                 // (Continuum) the run is left to be resumed: a Daily Run's streak goes on
++bool dailyPractice();
+ std::string dailyInfo();             // (Basementory) the Daily Run going on: "date|theme" ("" none)
+ void marksmanDebug(const std::string& cmd);   // tests (script "eval marks ..."): tree [depth], state, add <char> <ending> <1|2>
+ void challengelabDebug(const std::string& cmd);   // tests (script "eval clab ..."): state, lab, std, start <n>
+--- a/rt/mod_daily.inc
++++ b/rt/mod_daily.inc
+@@ -261,6 +261,9 @@
+     s_dSuspending = true;
+     if (!s_dPractice && s_rec.active) { s_rec.suspended = 1; recSave(); }
+ }
++bool dailyPractice() {
++    return s_dRunning && s_dSerial == modsRunSerial() && s_dPractice;
++}
+ std::string dailyInfo() {
+     if (!clabDaily()) return "";
+     int d = dateOfName(clabName());
+--- a/rt/mod_basementory.cpp
++++ b/rt/mod_basementory.cpp
+@@ -52,6 +52,7 @@
+ const char* kGoalName[] = {"Mom", "Mom's Heart", "Isaac", "Satan", "The Chest"};
+
+ struct RunRec {
++    bool practice = false;
+     std::string started, seed, clab, daily, trinket;
+     int character = 0, chala = 0, clabGoal = -1, ending = 0, chaps = 1, coins = 0;
+     bool alt = false, hard = false, chosenSeed = false, genesis = false, continued = false, dead = false, goalDone = false;
+@@ -181,7 +182,7 @@
+     s += ",\"coins\":" + std::to_string(r.coins);
+     if (!r.seed.empty()) s += ",\"seed\":\"" + esc(r.seed) + "\"";
+     std::vector<std::string> flags;
+-    if (!r.daily.empty()) flags.push_back("daily");
++    if (!r.daily.empty()) { flags.push_back("daily"); if (r.practice) flags.push_back("practice"); }
+     if (!r.clab.empty()) flags.push_back("clab");
+     if (r.chala > 0 && r.chala <= 10) flags.push_back("challenge");
+     if (r.chosenSeed) flags.push_back("seed");
+@@ -230,7 +231,7 @@
+     std::string items; for (size_t i = 0; i < r.items.size(); i++) items += (i ? "," : "") + std::to_string(r.items[i]);
+     std::string s = "start=" + clean(r.started) + "\tchar=" + std::to_string(r.character) + "\tchala=" + std::to_string(r.chala) + "\tgoal=" + std::to_string(r.clabGoal) +
+         "\tending=" + std::to_string(r.ending) + "\tticks=" + std::to_string(r.ticks) + "\thard=" + (r.hard ? "1" : "0") + "\tgenesis=" + (r.genesis ? "1" : "0") +
+-        "\tseed=" + clean(r.seed) + "\tclab=" + clean(r.clab) + "\tdaily=" + clean(r.daily) + "\titems=" + items;
++        "\tseed=" + clean(r.seed) + "\tclab=" + clean(r.clab) + "\tdaily=" + clean(r.daily) + "\tpractice=" + (r.practice ? "1" : "0") + "\titems=" + items;
+     s_running = false;
+     return s;
+ }
+@@ -242,6 +243,7 @@
+     s_r.ending = std::max(0, std::min(5, atoi(field(s, "ending").c_str()))); s_r.ticks = atol(field(s, "ticks").c_str());
+     s_r.hard = field(s, "hard") == "1"; s_r.genesis = field(s, "genesis") == "1";
+     s_r.seed = field(s, "seed"); s_r.clab = field(s, "clab"); s_r.daily = field(s, "daily");
++    s_r.practice = field(s, "practice") == "1";
+     s_r.continued = true;
+     s_running = true; s_serial = modsRunSerial(); s_resumesSeen = continuumResumes();
+     logf("basementory: the run Continuum brought back goes on\n");
+@@ -265,6 +267,7 @@
+     if (s_running && clabFinished()) s_r.goalDone = true;
+     if (!s_running && play && !newRun && !menu) begin();
+     if (!s_running) return;
++    if (!s_r.daily.empty() && dailyPractice()) s_r.practice = true;
+     if (inGame) sample(play);
+     if (frame >= 9 && frame <= 40) {   // an ending (the game shows it, then the menu or the run goes on)
+         int e = endingHere();
+--- a/rt/atlas/sec_runs.cpp
++++ b/rt/atlas/sec_runs.cpp
+@@ -92,7 +92,7 @@
+     std::vector<Chip> chips(const J& r) {
+         std::vector<Chip> out;
+         bool daily = hasFlag(r, "daily"), clab = hasFlag(r, "clab");
+-        if (daily) out.push_back({"daily", "Daily Run " + numStr(r["daily"]) + (r["theme"].str().empty() ? "" : " \xC2\xB7 " + r["theme"].str())});
++        if (daily) out.push_back({"daily", std::string(hasFlag(r, "practice") ? "Daily Practice " : "Daily Run ") + numStr(r["daily"]) + (r["theme"].str().empty() ? "" : " \xC2\xB7 " + r["theme"].str())});
+         if (clab) out.push_back({"clab", "Challenge Lab: " + (r["clab"].str().empty() ? std::string("?") : r["clab"].str())});
+         if (!r["goal"].str().empty() && (daily || clab)) out.push_back({"clab", "Goal: " + r["goal"].str()});
+         if (hasFlag(r, "challenge")) out.push_back({"challenge", "Challenge #" + (numStr(r["challenge"]).empty() ? std::string("?") : numStr(r["challenge"]))});
+@@ -211,7 +211,7 @@
+             std::string res = r["result"].str();
+             if (res == "win") w++; else if (res == "death") d++; else q++;
+             t += r["time"].num();
+-            if (hasFlag(r, "daily") && res == "win") daily++;
++            if (hasFlag(r, "daily") && !hasFlag(r, "practice") && res == "win") daily++;
+             if (res == "win" && (!best || r["time"].num() < (*best)["time"].num())) best = &r;
+             auto& c = per[r["char"].str()]; c.first++; if (res == "win") c.second++;
+         }

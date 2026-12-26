@@ -7,6 +7,9 @@ final class DsDisplayRetry {
     boolean active() { return active; }
     void start() { active=true; failures=0; }
     void stop() { active=false; }
+    // A new panel may be added after wake retries were exhausted. Give
+    // it a fresh budget without looping on repeated metrics callbacks.
+    void attached() { if(active) failures=0; }
     void drawn() { failures=0; }
     int nextDelayMs() {
         return active && failures<3 ? 250 << failures++ : 0;

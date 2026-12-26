@@ -22,7 +22,8 @@ import java.util.concurrent.Future;
 
 /** Local save management. Only explicit Cloud imports launch Steam. */
 public final class DsSaveActivity extends Activity {
-    private static final int CREATE=701, OPEN=702, CLOUD=703;
+    private static final int CREATE=701, OPEN=702, CLOUD=703, MUSIC=704;
+    private boolean pickingMusic,modFiles;
     private int pendingEdition = -1;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private LinearLayout rows;
@@ -36,6 +37,7 @@ public final class DsSaveActivity extends Activity {
     private String pendingScope;
     private DsPortableSave pendingExport;
     @Override public void onCreate(Bundle state) {
+        modFiles=getIntent().getBooleanExtra("modFiles",false);
         automatic=getIntent().getBooleanExtra("automatic",false);
         boolean restoring=getIntent().hasExtra("ticket");
         if(automatic || restoring)setTheme(android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
@@ -70,7 +72,7 @@ public final class DsSaveActivity extends Activity {
         }
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(16),dp(12),dp(16),dp(12));
-        page.addView(text("SAVE MANAGEMENT",22));
+        page.addView(text(modFiles?"MOD FILES":"SAVE MANAGEMENT",22));
         page.addView(text(getString(R.string.ds_build_identity),12));
         page.addView(text(getIntent().getBooleanExtra("returnToGame",false)
                 ?"Choose the target edition. Back reopens the game."
@@ -138,6 +140,11 @@ public final class DsSaveActivity extends Activity {
             runOnUiThread(()->{if(closed||generation!=token)return;
                 if(result==null){status.setText("Storage unavailable. Check game storage permissions.");return;}
                 status.setText(DsRestore.playing() ? "Game running. Close it, then refresh to restore." : "Imports replace this edition only. Steam achievements stay unchanged.");
+                if(modFiles){
+                    status.setText("Recovery files are edition-specific. LAQ tracks are shared.");
+                    modActions(selected);
+                    return;
+                }
                 if(!DsRestore.playing()) {
                     action("Import file (.recovery, .sol or serial.txt)",()->choose(selected));
                     action("Steam Cloud",()->cloud(selected));
@@ -145,6 +152,7 @@ public final class DsSaveActivity extends Activity {
                 }
                 action("Achievements",()->startActivity(new Intent(this,DsAchievementsActivity.class)
                         .putExtra("fromSaves",true).putExtra("edition",selected)));
+                modActions(selected);
                 for(DsSaveInventory.Entry e:result)show(e);
             });
         });
@@ -207,7 +215,14 @@ public final class DsSaveActivity extends Activity {
                         if(c!=null && c.moveToFirst())name=c.getString(0);
                     }
                     try(InputStream in=getContentResolver().openInputStream(source)){
-                        bytes=DsPortableSave.decode(name,DsRestore.document(in),selected);
+                        byte[] raw=DsRestore.document(in);
+                        if(name!=null && name.startsWith("ds-mod-")){
+                            DsModRecovery recovery=DsModRecovery.preview(root,selected,name,raw);
+                            runOnUiThread(()->{if(!closed)confirmCharacter(recovery);});
+                            return;
+                        }
+                        if(modFiles)throw new IOException("Choose a character recovery file");
+                        bytes=DsPortableSave.decode(name,raw,selected);
                     }
                     name=DsPortableSave.canonical(name);
                     label=DsPortableSave.steam(name) ? "Steam file (local progress only)" :
@@ -337,17 +352,106 @@ public final class DsSaveActivity extends Activity {
                 runOnUiThread(()->{if(!closed)finishAction("Save changed, unreadable or incompatible with this format. Refresh and try a recovery copy.");});
                 return;
             }
-            runOnUiThread(()->{if(closed)return;
-                pendingExport=file;
-                Intent pick=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream");
-                pick.putExtra(Intent.EXTRA_TITLE,file.name);
-                pick.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                try{startActivityForResult(pick,CREATE);}catch(Exception ex){finishAction("No document picker available.");}
-            });
+            exportDocument(file);
+        });
+    }
+    private void exportDocument(DsPortableSave file){
+        runOnUiThread(()->{
+            if(closed)return;
+            pendingExport=file;
+            Intent pick=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,file.name)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            try{startActivityForResult(pick,CREATE);}catch(Exception ex){finishAction("No document picker available.");}
+        });
+    }
+    private void modActions(int selected){
+        action("Import LAQ soundtrack",this::chooseMusic);
+        rows.addView(text("Character recovery • separate from the main save and Steam",16));
+        for(DsModRecovery.Character c:DsModRecovery.Character.values()){
+            if(selected==0 && c==DsModRecovery.Character.BUMBA)continue;
+            action(c.title+" recovery",()->characterOptions(c,selected));
+        }
+        if(modFiles)action("Import character recovery",()->choose(selected));
+    }
+    private void characterOptions(DsModRecovery.Character c,int selected){
+        new android.app.AlertDialog.Builder(this).setTitle(c.title+" • "+DsProgress.TITLES[selected])
+                .setItems(new String[]{"Export current progress","Export previous backup","Review previous backup"},
+                (d,index)->{
+                    busy=true; generation++; controls(false);
+                    worker.submit(()->{
+                        try{
+                            File root=DsStorage.resolveRootDir(this,false);
+                            DsPortableSave file=DsModRecovery.export(root,c,selected,index!=0);
+                            if(index!=2){exportDocument(file);return;}
+                            DsModRecovery plan=DsModRecovery.preview(root,selected,file.name,file.bytes);
+                            runOnUiThread(()->{if(!closed)confirmCharacter(plan);});
+                        }catch(Exception ex){
+                            done("No usable character file or distinct backup. Check the edition and close the game before restoring.");
+                        }
+                    });
+                }).setNegativeButton("Cancel",null).show();
+    }
+    private void confirmCharacter(DsModRecovery plan){
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(plan.character.title+" • "+DsProgress.TITLES[plan.edition])
+                .setMessage((plan.before<0?"No local progress":plan.before+" local flags")+" → "+plan.after+
+                        " recovered flags. Only this character changes. Current progress becomes the previous backup.")
+                .setNegativeButton("Cancel",(d,i)->finishAction("No changes made."))
+                .setOnCancelListener(d->finishAction("No changes made."))
+                .setPositiveButton("Restore character",(d,i)->worker.submit(()->{
+                    try{
+                        plan.commit(DsStorage.resolveRootDir(this,false));
+                        done(plan.character.title+" restored. Main save unchanged.");
+                    }catch(Exception ex){done("Restore stopped. Close the game and check storage and local progress.");}
+                })).show();
+    }
+    private void done(String message){
+        runOnUiThread(()->{if(!closed)finishAction(message);});
+    }
+    private void chooseMusic(){
+        busy=true; generation++; controls(false); pickingMusic=true;
+        status.setText("Select your FLAC, WAV, Ogg Vorbis or MP3 tracks. Existing filenames are skipped.");
+        Intent pick=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try{startActivityForResult(pick,MUSIC);}
+        catch(Exception e){pickingMusic=false;finishAction("No document picker available.");}
+    }
+    private void receiveMusic(int result,Intent data){
+        boolean valid=pickingMusic;
+        pickingMusic=false;
+        if(!valid || result!=RESULT_OK || data==null){finishAction("Soundtrack import cancelled.");return;}
+        android.content.ClipData clips=data.getClipData();
+        int count=clips==null?1:clips.getItemCount();
+        status.setText("Copying "+count+" selected tracks…");
+        worker.submit(()->{
+            int copied=0,existing=0,failed=0;
+            final File root;
+            try {root=DsStorage.resolveRootDir(this,false);}
+            catch(Exception e){done("Game storage unavailable.");return;}
+            for(int i=0;i<count && !closed;i++){
+                try{
+                    Uri uri=clips==null?data.getData():clips.getItemAt(i).getUri();
+                    if(uri==null || !"content".equals(uri.getScheme()) ||
+                            !DocumentsContract.isDocumentUri(this,uri))throw new IOException();
+                    String name;
+                    try(Cursor cursor=getContentResolver().query(uri,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){
+                        if(cursor==null || !cursor.moveToFirst())throw new IOException();
+                        name=cursor.getString(0);
+                    }
+                    try(InputStream in=getContentResolver().openInputStream(uri)){
+                        if(DsSoundtrack.copy(root,name,in))copied++;else existing++;
+                    }
+                }catch(Exception ex){failed++;}
+            }
+            done("LAQ • "+copied+" copied, "+existing+" already present, "+failed+
+                    " unsupported or failed. Enable LAQ in Atlas → Mods, save and relaunch.");
         });
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==MUSIC){receiveMusic(result,data);return;}
         if(code==CLOUD){
             int selected=pendingEdition;
             pendingEdition=-1;

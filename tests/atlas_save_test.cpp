@@ -1,5 +1,38 @@
 // Compile the actual editor and pages. Serialize raster jobs in the windowless test.
+#include "../rt/platform.h"
+#ifdef __linux__
+#include <sys/wait.h>
+#include <sys/resource.h>
+#include <csignal>
+#include <unistd.h>
+#include <sys/stat.h>
+// Model a shared volume that can write files but cannot sync a directory.
+static bool denyDirSync=false;
+static int storageSync(int fd) {
+    struct stat s{};
+    if(denyDirSync && fstat(fd,&s)==0 && S_ISDIR(s.st_mode)) { errno=EINVAL; return -1; }
+    return fsync(fd);
+}
+#define fsync storageSync
+#include "../rt/ds_save_group.h"
+#undef fsync
+#endif
+namespace fl {
+static std::string failTarget;
+#ifdef __linux__
+static int stopAfter;
+#endif
+static bool testReplace(const std::string& from,const std::string& to) {
+    if(to==failTarget || !platformReplaceFile(from,to)) return false;
+#ifdef __linux__
+    if(stopAfter>0 && --stopAfter==0) _exit(76);
+#endif
+    return true;
+}
+}
+#define platformReplaceFile testReplace
 #include "../rt/atlas/sec_saves.cpp"
+#undef platformReplaceFile
 #include "../rt/ds_atlas.h"
 #include <functional>
 namespace fl {
@@ -39,7 +72,21 @@ static void testLower(const atlas::Env& env) {
     render();
     auto mods=lower.page(app);
     assert(mods.rows.size()>5);
-    assert(key(atlas::N_TABR) && key(atlas::N_TABL));
+    assert(!tap(320,45) && !tap(110,91) && !tap(639,558));
+    assert(tap(500,91) && key(atlas::N_TABL));
+    assert(key(atlas::N_TABR) && tap(350,91));
+    render();
+    assert(lower.arrow/640==139);
+    assert(mods.rows.front()=="Presets");
+    assert(key(atlas::N_OK) && lower.page(app).key=="mods/presets");
+    auto presets=lower.page(app);
+    assert(presets.rows.size()>=5 && presets.rows.back()=="Save changes");
+    render();
+    assert(key(atlas::N_DOWN) && key(atlas::N_OK));
+    assert(lower.page(app).rows[1].find("Active")!=std::string::npos);
+    assert(tap(400,139) && lower.page(app).rows[0].find("Active")!=std::string::npos);
+    assert(key(atlas::N_UP) && key(atlas::N_OK) && lower.page(app).key=="mods");
+    assert(key(atlas::N_OK) && key(atlas::N_BACK));
     auto openMod=[&](std::string name) {
         auto p=lower.page(app);
         for(int j=0;j<(int)p.rows.size();++j) {
@@ -47,6 +94,9 @@ static void testLower(const atlas::Env& env) {
         }
         assert(false);
     };
+    openMod("LAQ");
+    assert(lower.page(app).title=="LAQ Soundtrack");
+    assert(key(atlas::N_BACK));
     openMod("Flash Seed");
     render();
     auto flash=lower.page(app);
@@ -108,6 +158,14 @@ static void testLower(const atlas::Env& env) {
     cancel();
     assert(app.current=="challenges" && lower.page(app).note=="Unsaved changes");
 
+    app.go("mods");
+    openMod("Presets");
+    assert(key(atlas::N_DOWN) && key(atlas::N_OK) && app.lowerBlocked());
+    cancel();
+    assert(lower.page(app).key=="mods/presets");
+    assert(key(atlas::N_BACK));
+    openMod("Flash Seed");
+    assert(lower.page(app).rows[0]=="Enabled: On");
     app.go("genesis");
     assert(lower.page(app).rows.size()==9);
     assert(key(atlas::N_TABR) && key(atlas::N_OK) && lower.upper);
@@ -144,6 +202,8 @@ int main(){
     env.base="./";env.modsDir="mods/";env.savesDir="saves/";
     env.platform="android";env.touchFirst=true;env.games={"og","wotl","eternal"};
     testLower(env);
+    // On POSIX a directory can open successfully and fail on the first read.
+    assert(!fl::platformCopyFile("saves","failed-migration"));
     atlas::App app(env);
     std::set<unsigned long long> hashes;
     double now=1;
@@ -175,5 +235,139 @@ int main(){
     assert(editor.writeWithBackup(app,file,"changed"));
     assert(app.readFile(file+".bak",data) && data=="original");
     assert(app.readFile(file,data) && data=="changed");
+    editor.ver="wotl"; editor.loaded=true; editor.props=atlas::conv::V::obj();
+    const std::string mainPath=std::string("saves/")+atlas::conv::recompFile(editor.ver);
+    auto characters=editor.modsHere();
+    assert(characters.size()==2);
+    for (auto m:characters) {
+        std::string side="saves/"+editor.modFile(*m);
+        assert(app.writeFile(side,"old mod"));
+        editor.setMod(*m,(*m)["keys"][(size_t)0][(size_t)0].str(),true);
+    }
+    assert(app.writeFile(mainPath,"old main"));
+    for(auto m:characters) {
+        auto tmp="saves/"+editor.modFile(*m)+".tmp";
+        assert(app.writeFile(tmp,"pending"));
+        assert(!editor.saveRecomp(app) && editor.dirty && editor.pendingMods());
+        assert(app.readFile(tmp,data) && data=="pending");
+        assert(app.readFile(mainPath,data) && data=="old main");
+        for(auto other:characters) assert(app.readFile("saves/"+editor.modFile(*other),data) && data=="old mod");
+        std::filesystem::remove(tmp);
+    }
+#ifdef __linux__
+    assert(!ds_group::recover("absent-volume/"));
+    auto previous="saves/"+editor.modFile(*characters[0])+".bak";
+    assert(app.writeFile(previous,"previous backup"));
+    denyDirSync=true;
+    assert(!editor.saveRecomp(app) && editor.dirty && editor.pendingMods());
+    denyDirSync=false;
+    assert(app.readFile(previous,data) && data=="previous backup");
+    assert(app.readFile(mainPath,data) && data=="old main");
+    assert(!std::filesystem::exists("saves/.ds-group"));
+    // Kill the writer without unwinding at each rename. Verify that the entire
+    // previous generation remains recoverable, even for files not yet replaced.
+    for(int cut=1;cut<=3;++cut) {
+        pid_t pid=fork();
+        assert(pid>=0);
+        if(pid==0) {
+            fl::stopAfter=cut;
+            editor.saveRecomp(app);
+            _exit(1);
+        }
+        int status=0;
+        assert(waitpid(pid,&status,0)==pid && WIFEXITED(status) && WEXITSTATUS(status)==76);
+        assert(std::filesystem::exists("saves/.ds-group"));
+        if(cut==1) {
+            // A blocked recovery write must leave the journal for a later retry.
+            assert(std::filesystem::create_directory("saves/.ds-group-writing"));
+            assert(!ds_group::recover(env.savesDir));
+            assert(std::filesystem::exists("saves/.ds-group"));
+            assert(std::filesystem::remove("saves/.ds-group-writing"));
+        }
+        if(cut==2) {
+            // Model a full volume without filling the host. Interrupt a second
+            // recovery after restoring one of the two changed paths.
+            for(int attempt=0;attempt<2;++attempt) {
+                pid=fork();
+                assert(pid>=0);
+                if(pid==0) {
+                    signal(SIGXFSZ,SIG_IGN);
+                    struct rlimit limit{3,3};
+                    if(setrlimit(RLIMIT_FSIZE,&limit)) _exit(2);
+                    _exit(ds_group::recover(env.savesDir)?1:0);
+                }
+                assert(waitpid(pid,&status,0)==pid && WIFEXITED(status) && WEXITSTATUS(status)==0);
+                assert(std::filesystem::exists("saves/.ds-group"));
+                assert(!std::filesystem::exists("saves/.ds-group-writing"));
+                if(!attempt) assert(app.writeFile("saves/"+editor.modFile(*characters[0]),"old mod"));
+            }
+        }
+        assert(ds_group::recover(env.savesDir));
+        assert(ds_group::recover(env.savesDir)); // restart after recovery
+        assert(!std::filesystem::exists("saves/.ds-group"));
+        int changed=0;
+        for(const auto& path : {std::string("saves/")+editor.modFile(*characters[0]),
+                                std::string("saves/")+editor.modFile(*characters[1]),mainPath}) {
+            std::string backup;
+            assert(app.readFile(path+".bak",backup) && backup==(path==mainPath?"old main":"old mod"));
+            assert(app.readFile(path,data));
+            changed+=data!=backup;
+            // Reset the completed edit for the next test.
+            assert(app.writeFile(path,backup));
+            std::filesystem::remove(path+".ds-stage");
+        }
+        assert(changed==(cut==3?3:0));
+        printf("PASS: interrupted Atlas save after rename %d recovered as a group\n",cut);
+    }
+    // A newly created sidecar has no backup. Reject a corrupt journal, a
+    // competing edit and a game write before rolling back the new file.
+    const auto name=editor.modFile(*characters[0]);
+    std::string sidePath="saves/"+name;
+    assert(app.writeFile(sidePath,"new side"));
+    assert(ds_group::prepare("saves/",{{name,"","new side",false},
+        {atlas::conv::recompFile(editor.ver),"old main","new main",true}}));
+    std::string journal;
+    assert(app.readFile("saves/.ds-group",journal));
+    assert(app.writeFile("saves/.ds-group",journal.substr(0,journal.size()-1)));
+    assert(!ds_group::recover("saves/"));
+    assert(app.writeFile("saves/.ds-group",journal));
+    assert(app.writeFile(mainPath,"external change"));
+    assert(!ds_group::recover("saves/"));
+    assert(app.readFile(mainPath,data) && data=="external change");
+    assert(app.writeFile(mainPath,"old main"));
+    assert(app.writeFile(mainPath+".tmp","pending"));
+    assert(!ds_group::recover("saves/"));
+    assert(app.readFile(sidePath,data) && data=="new side");
+    std::filesystem::remove(mainPath+".tmp");
+    assert(ds_group::recover("saves/") && !std::filesystem::exists(sidePath));
+    assert(app.writeFile(sidePath,"old mod"));
+#endif
+    // Interrupted staging and late failures at every position in the group.
+    assert(app.writeFile(mainPath+".ds-stage","orphan"));
+    assert(app.writeFile(mainPath+".ds-stage-1.tmp","partial"));
+    for(auto m:characters){
+        fl::failTarget="saves/"+editor.modFile(*m);
+        assert(!editor.saveRecomp(app) && editor.dirty && editor.pendingMods());
+        assert(app.readFile(mainPath,data) && data=="old main");
+        for(auto other:characters)assert(app.readFile("saves/"+editor.modFile(*other),data) && data=="old mod");
+    }
+    fl::failTarget=mainPath;
+    assert(!editor.saveRecomp(app) && editor.dirty && editor.pendingMods());
+    fl::failTarget.clear();
+    assert(app.readFile(mainPath,data) && data=="old main");
+    for(auto m:characters) assert(app.readFile("saves/"+editor.modFile(*m),data) && data=="old mod");
+    editor.save(app,true);
+    assert(editor.dirty && editor.pendingMods());
+    assert(editor.saveRecomp(app) && !editor.dirty && !editor.pendingMods());
+    assert(app.readFile(mainPath+".ds-stage",data) && data=="orphan");
+    assert(app.readFile(mainPath+".ds-stage-1.tmp",data) && data=="partial");
+    assert(!std::filesystem::exists(mainPath+".ds-stage-2"));
+    assert(app.readFile(mainPath+".bak",data) && data=="old main");
+    for(auto m:characters) {
+        std::string side="saves/"+editor.modFile(*m);
+        assert(app.readFile(side+".bak",data) && data=="old mod");
+        assert(app.readFile(side,data) && data==editor.modText(*m));
+    }
+    puts("PASS: presets, protected character saves, Flash draft preservation and retry");
     puts("PASS: Atlas pending writes, backup failure and successful replacement");
 }

@@ -1,0 +1,117 @@
+--- a/rt/main.cpp
++++ b/rt/main.cpp
+@@ -1,4 +1,5 @@
+ // Entry point: SDL2 + OpenGL, 30 Hz loop with rendering at the display refresh rate.
++#include "ds_save_group.h"
+ #include "display.h"
+ #include "render.h"
+ #include "platform.h"
+@@ -639,6 +640,10 @@
+     }
+     freopen((base + "log.txt").c_str(), "w", stderr);
+     setvbuf(stderr, nullptr, _IONBF, 0);
++    if (!ds_group::recover(pref)) {
++        showError("Save recovery pending", "Check storage and reopen DS+. Keep the saves folder intact.");
++        return 1;
++    }
+     if (!moveOldSaves(base, pref)) {
+         showError("Save migration interrupted", "Check storage and reopen DS+. The original save has been kept.");
+         return 1;
+@@ -664,9 +669,17 @@
+ #else
+     std::string pref = base + "saves/";
+ #endif
+-    if (!platformMkdir(pref.substr(0, pref.size() - 1))) {
++    bool useLocal = platformMkdir(pref.substr(0, pref.size() - 1));
++    if (!useLocal) {
+         char* p = SDL_GetPrefPath("IsaacRecomp", "WrathOfTheLamb"); pref = p ? p : base; if (p) SDL_free(p);   // (read-only folder)
+-    } else if (char* p = SDL_GetPrefPath("IsaacRecomp", "WrathOfTheLamb")) {
++    }
++#if defined(__linux__) || defined(__APPLE__)
++    if (!ds_group::recover(pref)) {
++        showError("Save recovery pending", "Check storage and reopen DS+. Keep the saves folder intact.");
++        return 1;
++    }
++#endif
++    if (useLocal) if (char* p = SDL_GetPrefPath("IsaacRecomp", "WrathOfTheLamb")) {
+         std::string old = p; SDL_free(p);
+         moveOldSaves(old, pref);
+     }
+@@ -905,6 +918,9 @@
+                 if (choice < 0) { SDL_GL_DeleteContext(gl); SDL_DestroyWindow(win); SDL_Quit(); return 0; }
+                 if (choice < (int)n) break;
+                 if (!atlas::atlasRun(win, atlasEnv)) { SDL_GL_DeleteContext(gl); SDL_DestroyWindow(win); SDL_Quit(); return 0; }
++#if defined(__linux__) || defined(__APPLE__)
++                if (!ds_group::recover(pref)) { showError("Save recovery pending", "Check storage and reopen DS+."); return 1; }
++#endif
+                 initMods();   // (the Atlas may have changed mods.txt)
+             }
+             saveIniValue(base + "isaac.ini", "game", found[choice].g->tag);
+--- a/rt/atlas/sec_saves.cpp
++++ b/rt/atlas/sec_saves.cpp
+@@ -1,6 +1,7 @@
+ // The Atlas inside the game: Save Converter (tools/atlas.html's MODULES.saves). The same editor; the game lists the
+ // saves in its saves folder (asking which one when there are several), and writes them back there itself.
+ #include "app.h"
++#include "../ds_save_group.h"
+ #include "../platform.h"
+ #include "saveconv.h"
+ #include <algorithm>
+@@ -196,6 +197,11 @@
+     };
+     // Stage the entire edit first. Never consume the game's pending .tmp.
+     bool commitFiles(App& a, std::vector<Edit> edits) {
++#if defined(__linux__) || defined(__APPLE__)
++        const auto& dir=a.env.savesDir;
++        if (!ds_group::recover(dir) || (edits.size()>1 && !ds_group::syncDir(dir))) return false;
++        std::vector<ds_group::Entry> group;
++#endif
+         auto cleanup = [&] {
+             for (auto& e : edits) if (e.staged) fl::platformRemove(e.stage);
+         };
+@@ -208,6 +214,12 @@
+             if (e.existed && old==e.data) continue;
+             // A killed process may leave its private staging files. Never treat
+             // them as game data, overwrite them or lock the player out of retries.
++#if defined(__linux__) || defined(__APPLE__)
++            if (edits.size()>1) {
++                if (e.target.compare(0,dir.size(),dir)!=0) { cleanup(); return false; }
++                group.push_back({e.target.substr(dir.size()),old,e.data,e.existed});
++            }
++#endif
+             e.stage=e.target+".ds-stage";
+             for (int i=1; fl::platformFileExists(e.stage) || fl::platformFileExists(e.stage+".tmp"); ++i) {
+                 if (i>100) { cleanup(); return false; }
+@@ -218,8 +230,18 @@
+             if (e.existed && (fl::platformFileExists(e.target+".bak.tmp") ||
+                               !a.writeFile(e.target+".bak",old))) { cleanup(); return false; }
+         }
++#if defined(__linux__) || defined(__APPLE__)
++        if (group.size()>1) {
++            for (auto& e:edits) if (e.staged && (!ds_group::syncFile(e.stage) ||
++                    (e.existed && !ds_group::syncFile(e.target+".bak")))) { cleanup(); return false; }
++            if (!ds_group::prepare(dir,group)) { cleanup(); return false; }
++        }
++#endif
+         for (auto& e : edits) if (e.staged) {
+             if (fl::platformFileExists(e.target+".tmp") || !fl::platformReplaceFile(e.stage,e.target)) {
++#if defined(__linux__) || defined(__APPLE__)
++                if (group.size()>1) ds_group::recover(dir);
++#else
+                 // Restore earlier replacements, retaining their .bak copies even on rollback failure.
+                 for (auto& prev : edits) {
+                     if (&prev==&e) break;
+@@ -231,9 +253,13 @@
+                             a.writeFile(prev.target,old);
+                     }
+                 }
++#endif
+                 cleanup(); return false;
+             }
+         }
++#if defined(__linux__) || defined(__APPLE__)
++        if (group.size()>1) return ds_group::recover(dir);
++#endif
+         return true;
+     }
+     bool writeWithBackup(App& a, const std::string& target, const std::string& data) {

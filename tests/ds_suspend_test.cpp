@@ -36,6 +36,10 @@ int main() {
         RunValues out;
         assert(!decodeRun(w.out + bad, 4, out));
     }
+    for(auto extra : {"3:levd3;", "7:clabRunt", "7:clabRund2;"}) {
+        RunValues invalid;
+        assert(!decodeRun(w.out+extra,4,invalid));
+    }
     for (auto tag : {"og","wotl","eternal"}) {
         KnownGame edition{nullptr,tag,0,0,nullptr};
         g_game = &edition;
@@ -55,6 +59,13 @@ int main() {
         s_resume=0; assert(!continuumResuming());
         auto data = "continuum 1\ngame " + game() + "\nspawn 320 280\nvars 3 " + std::to_string(w.out.size()) + "\n" + w.out;
         assert(!suspend::save(dir+"/missing/run",data));
+        for(auto header:{"gone 2","bumba 10","dsmod 0","spawn 1 2","gone 1\nbumba 1"}) {
+            auto invalid=data;
+            invalid.insert(invalid.find("vars "),std::string(header)+"\n");
+            std::ofstream(path)<<invalid;
+            assert(!readSave(path).ok);
+            std::filesystem::remove(path);
+        }
         std::ofstream(path+".tmp") << "interrupted";
         assert(!suspend::occupied(path));
         assert(suspend::save(path,data));
