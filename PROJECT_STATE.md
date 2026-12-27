@@ -10,58 +10,42 @@ checksum and tag verified. Stable remains v0.1.0 (223).
 
 ## Development • 0.2.0-dev
 
-Work `bb7dc6549cd866f35811c69a2739ebdb78e4d046` implements centered
-Mods & Extras (A). Five tools open directly. Save Editor defaults to Back.
-Android ignores the legacy Continuum switch without deleting settings.
-
-[Checks](https://github.com/seandettmann/isaacdsplus/actions/runs/52142628486)
-passed assembly, host tests, unsigned Android resources, Java and unit tests.
-Local assembly lacked tarfile filters and GitHub DNS. No APK, Thor or Steam test.
-
-Keep the cross-screen arrow and 250 ms each for photo then lettering.
-Save & Exit requires a cleared room. Back defaults on pause. Continue
-defaults below Start with a saved run. Start preserves the edition slot.
-Keep pickup ink padding and upper-left hearts in two rows of six.
+Work `adf464a90d28a397e68ab709f8203379a733f4b1` puts read-only Run History
+directly in More Options (B). Recording is automatic. No mod browser,
+editor or console. [Checks](https://github.com/seandettmann/isaacdsplus/actions/runs/52162352523)
+passed assembly, host tests and unsigned Android resources, Java and unit
+tests. Local assembly lacked tarfile filters and GitHub DNS. No APK,
+Thor or live Steam test.
 
 ## Compatibility decisions
 
-Launch the configured edition directly. More Options offers Mods & Extras
-and Switch Edition. With multiple editions, the local picker also offers
-Download from Steam. Only the internal switch flow replaces a working Steam
-file after verification. It skips Cloud import. Tools open directly and return through
-the intro. X switches focus. Preserve controller defaults, display retries,
-signing, art pin and native Continuum. Bindings override shortcuts.
-Five HUD mods use the upper display.
+Launch the configured edition directly. History returns through the intro.
+X switches focus. Ignore legacy Basementory, Continuum and console toggles.
+Other enabled or forced mods block Steam candidates. Modded resumes stay
+excluded until restart. Preserve unknown stats, recovery filenames,
+saves/.ds-group rollback and separate character backups. Cloud excludes
+slots 230–235. Daily and challenge restores require their engines.
+Practice excludes Daily wins.
 
-Preserve saves/.ds-group and recovery filenames. Atlas verifies directory
-sync, rolls back partial edits and blocks conflicting loads. Manage Mod
-files after shutdown for character recovery and LAQ import. Cloud rejects
-mod slots 230–235 but allows ordinary counters. Active or forced mods exclude
-Steam achievement candidates, including restored modded runs until restart.
-Unknown stats stay unknown. Flash Seed and Basementory are opt-in. Daily
-and challenge restores require their engines. Practice excludes Daily wins.
+Preserve signer, art pin, bindings over shortcuts, display retries and upper
+HUD fallback for five mods. Keep cross-screen focus, sequential 250 ms fades,
+pickup ink padding and two left-aligned rows of six hearts. Save & Exit
+requires a cleared room. Default to Back on pause and Continue below Start
+when available. Start preserves the slot.
 
 ## Pending device verification
 
-With only Eternal, cancel Switch Edition at login and mid-download.
-Check progress and Continue. Install Wrath, cold start, reinstall, switch
-back and verify save isolation and Cloud preferences. With multiple editions
-test offline selection and Download from Steam.
+On Thor, use touch, stick and D-pad. Check empty and populated history,
+X, search, filters, shoulders, Back and same-edition return. Verify neither
+screen allows editing, clearing, mods or console access. Suspend, cold
+Continue and finish once. Expect one entry. Check Steam eligibility with
+legacy toggles and exclusion after modded resumes.
 
-Test both editions with and without Continue. From Options use Down, A,
-B and Up across screens. Check one arrow, held stick, D-pad, dialogs,
-wake and disconnect. Check borders, pin, touch and fade reversal on all
-eight photos.
-
-On Thor, try More Options → Mods & Extras by touch, D-pad and stick.
-Check all five routes, X focus, unsaved prompts, B parent focus and same
-edition return without the Atlas room. With disposable saves and uploads off,
-check warning text ignores taps, Back defaults and only Open Editor proceeds.
-Check both screens and presets hide Continuum. Test Save & Exit, Continue
-and Steam eligibility with only the old Continuum switch enabled.
+Test both editions, eight photos, focus, wake and disconnect. Cancel Steam
+switches at login and mid-download. Verify reinstall, offline selection,
+save isolation and unchanged Cloud preferences. Replace only verified
+downloads and skip Cloud import on switch.
 
 Follow the [Thor checklist](docs/thor.md) with backups and uploads off.
-Cover HUD, banners, suspension recovery, setup, upgrades, storage,
-power loss and playback. Cocoon setup confirmed. Scrape Home before
-choosing art. Verify resume, overlays, Rebirth routing, Steam filenames
-and real uploads separately.
+Cocoon setup confirmed. Scrape Home before choosing art. Verify resume,
+overlays, Rebirth routing, Steam filenames and real uploads separately.
