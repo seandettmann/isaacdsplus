@@ -11,15 +11,16 @@ Stable remains v0.1.0 (code 223).
 
 ## Development • 0.2.0-dev
 
-Work `1f7e071366fb67af2db35e2da9b4a9406038cf9c` implements the approved C2
-lower HUD. Hearts start at the upper left in two fixed rows of six.
-The taller black strip enlarges counters and ARROWS/SPACE while keeping
-the original upper crop. Direct pushes now check private artwork first.
+Work `bedf82e6f6559bdbd96c2b88e29371b88ec16082` changes the Welcome
+note and accessibility label to More Options. The note uses two lines.
+[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52036568568)
+passed assembly, host tests, unsigned Android resources, Java compilation
+and unit tests. Local glyph checks passed. Local assembly needs newer
+Python. No new APK or device validation.
 
-[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52021970800)
-passed assembly and host tests. Android verification was skipped.
-Local native policies passed. Local assembly requires newer Python.
-No new APK or device validation.
+C2 hearts start at the upper left in two rows of six. The taller strip
+enlarges counters and ARROWS/SPACE while keeping the upper crop.
+Direct pushes check private artwork first.
 
 Prior startup and Atlas typography checks passed
 [CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52003617583).
@@ -35,7 +36,7 @@ can still sync. Daily practice stays outside Daily wins.
 
 ## Compatibility decisions
 
-Android opens the configured edition directly. Title Options offers Atlas
+Android opens the configured edition directly. More Options offers Atlas
 even with one game and Switch Edition with several. Atlas uses a clean
 restart, then reloads the game through the intro. Flash Seed and Basementory are opt-in.
 Keep native Continuum, protected Atlas writes, controller defaults, display
@@ -47,7 +48,7 @@ respective engines. Missing Steam stats stay unknown.
 
 ## Pending device verification
 
-On Thor, verify C2 counter legibility, the seventh heart wrapping, charge
+On Thor, check More Options for clipping and alignment. Verify C2 counter legibility, the seventh heart wrapping, charge
 contrast, full inventory, map space, frame times and memory. Check cold launch, edition switching and returning from Atlas
 with both screens and controller focus intact. Check handwriting, edition
 lettering, arrows and the download percent sign.
