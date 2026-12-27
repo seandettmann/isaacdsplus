@@ -36,25 +36,14 @@ public final class DsPhotoLayoutTest {
             check((ms<250?words==0:paper==1) && (ms!=500 || words==1),"sequential fade");
         }
         var sheet=args.length==0?null:ImageIO.read(new File(args[0]));
-        var menu=new DsPhotoLayout.Menu();
-        check(menu.choose(1)==DsPhotoLayout.SAVES && menu.choose(2)==DsPhotoLayout.DISPLAY
-                && menu.choose(4)==DsPhotoLayout.COCOON && menu.choose(5)==2,"root actions");
-        check(menu.choose(3)==0 && menu.page==1 && menu.selected==1,"open extras");
-        for(int row=1;row<5;row++)check(menu.choose(row)==9+row,"tool "+row);
-        check(menu.choose(5)==0 && menu.page==2 && menu.selected==4,"warn before editing");
-        for(int i=1;i<=3;i++)check(menu.choose(i)==0 && menu.page==2,"warning text");
-        menu.moveBy(-1);
-        check(menu.selected==5 && menu.choose(menu.selected)==14,"explicit open");
-        menu.moveBy(1);
-        check(menu.selected==4 && menu.choose(4)==0 && menu.page==1 && menu.selected==5,"cancel");
-        check(menu.choose(5)==0 && menu.selected==4 && menu.back() && menu.selected==5,"B cancels");
-        check(menu.back() && menu.page==0 && menu.selected==3 && !menu.back(),"parent focus");
+        check(java.util.Arrays.equals(DsPhotoLayout.ACTIONS,new String[]{"Save Management",
+                "Display and Map","Run History","Cocoon Integration","Switch Edition"}),"limited menu");
+        int[] actions={0,3,4,11,5,2,0};
+        for(int i=0;i<actions.length;i++)check(DsPhotoLayout.choose(i)==actions[i],"action "+i);
         var labels=new java.util.ArrayList<String>(java.util.List.of("Back","More"));
-        for(String[] page:DsPhotoLayout.PAGES)java.util.Collections.addAll(labels,page);
+        java.util.Collections.addAll(labels,DsPhotoLayout.ACTIONS);
         for(String label:labels){
-            String text=label.toUpperCase(java.util.Locale.ROOT);
-            check(DsPhotoLayout.width(text)>0,label);
-            String word=text.replace("&","").replace("X","");
+            String word=label.toUpperCase(java.util.Locale.ROOT);
             int width=DsMenuArt.letteringWidth(word);
             check(width>0,word);
             int[] letters={0};

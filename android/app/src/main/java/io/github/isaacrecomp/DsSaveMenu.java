@@ -60,17 +60,17 @@ final class DsSaveMenu implements ServiceConnection {
         page("Saves",status(),exit,
                 new Row("Steam Cloud",this::cloud),new Row("Import save",this::imports),
                 new Row("Export save",()->formats(null)),new Row("Backups",this::backups),
-                new Row("Mod files",this::modFiles));
+                new Row("Character recovery",this::modFiles));
         home=true;
     }
     private void modFiles(){
-        page("Mod files","Close the game for character recovery or LAQ import. Back reopens it.",this::main,
-                new Row("Open mod files",()->{
+        page("Character recovery","Close the game to manage character backups. Back reopens it.",this::main,
+                new Row("Open recovery",()->{
                     Bundle args=new Bundle();
                     args.putInt("edition",edition);
                     args.putBoolean("modFiles",true);
                     try{DsSaveHandoff.begin(owner,args);}
-                    catch(RuntimeException failed){notice("Could not open mod files.",this::main);}
+                    catch(RuntimeException failed){notice("Could not open recovery.",this::main);}
                 }));
     }
     private void notice(String message,Runnable back){
@@ -109,7 +109,7 @@ final class DsSaveMenu implements ServiceConnection {
                 return ()->pick(file,back);
             },"Save unavailable, changed or incompatible. Try a recovery copy.",back));
         }
-        page("Export","Keep the suggested name. Use Mod files for character recovery. No Steam upload.",back,rows);
+        page("Export","Keep the suggested name. Character backups are separate. No Steam upload.",back,rows);
     }
     private void backups(){
         work(()->{

@@ -202,16 +202,40 @@ int main(){
     atlas::Env env;
     env.base="./";env.modsDir="mods/";env.savesDir="saves/";
     env.platform="android";env.touchFirst=true;env.games={"og","wotl","eternal"};
-    for(auto id:{"mods","runs","challenges","genesis","saves"}){
+    {
         auto direct=env;
-        direct.directTool=id;
+        direct.directTool="runs";
         atlas::App tool(direct);
-        tool.go(id);
-        assert(tool.current==id && tool.openT<0);
-        if(direct.directTool!="saves"){
-            tool.go("saves");
-            assert(tool.current==id);
+        atlas::LowerAtlas lower;
+        assert(tool.secs.size()==1 && tool.secs.count("runs"));
+        assert(lower.page(tool).rows.empty());
+        tool.go("runs");
+        assert(tool.current=="runs" && tool.openT<0);
+        for(auto id:{"mods","challenges","genesis","saves"}){
+            tool.go(id);
+            assert(tool.current=="runs");
         }
+        auto empty=lower.page(tool);
+        assert(empty.title=="Run History" && empty.rows.size()==1 && empty.action=="Back");
+        empty.choose(0,0);
+        assert(tool.current.empty());
+        const std::string file="saves/basementory.txt";
+        atlas::App fixture(env);
+        std::string record=R"({"result":"win","game":"og","char":"Isaac"})";
+        assert(fixture.writeFile(file,record));
+        tool.go("runs");
+        auto page=lower.page(tool);
+        assert(page.rows.size()>=8 && page.rows[3]=="Filters");
+        for(int i=0;i<5;i++) {page.choose(i,0); assert(tool.current=="runs");}
+        for(int i=0;i<6;i++){
+            atlas::Input input; input.now=i+1; input.nav={i<3?atlas::N_TABR:atlas::N_TABL};
+            tool.g.begin(1280,720,1);
+            assert(tool.frame(input));
+            tool.g.end();
+        }
+        std::string actual;
+        assert(!tool.writeFile(file,"") && fixture.readFile(file,actual) && actual==record);
+        assert(std::filesystem::remove(file));
     }
     testLower(env);
     // On POSIX a directory can open successfully and fail on the first read.

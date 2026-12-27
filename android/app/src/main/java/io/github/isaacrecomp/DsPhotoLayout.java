@@ -2,55 +2,18 @@ package io.github.isaacrecomp;
 
 /** The native frame token carries -(photo + 1). Match TitleArt.render's fit and rotation. */
 final class DsPhotoLayout {
-    static final String[][] PAGES={
-        {"Save Management","Display and Map","Mods & Extras","Cocoon Integration","Switch Edition"},
-        {"Mods","Run History","Custom Challenges","Practice","Save Editor"},
-        {"Save Editor","Edits can sync","To Steam","Back","Open Editor"}
-    };
-    // Tool codes cross JNI. Keep in sync with ds_extras.h.
-    static final int SWITCH=2, SAVES=3, DISPLAY=4, COCOON=5, TOOL=10;
-    static final class Menu {
-        int page, selected=1;
-        int first(){return page==2 ? 4 : 1;}
-        void moveBy(int step){
-            selected=first()-1+move(selected-first()+1,step,PAGES[page].length-first()+1);
+    static final String[] ACTIONS={"Save Management","Display and Map","Run History","Cocoon Integration","Switch Edition"};
+    // The only tool action accepted by ds_extras.h is history.
+    static final int SWITCH=2, SAVES=3, DISPLAY=4, COCOON=5, HISTORY=11;
+    static int choose(int row){
+        switch(row){
+            case 1:return SAVES;
+            case 2:return DISPLAY;
+            case 3:return HISTORY;
+            case 4:return COCOON;
+            case 5:return SWITCH;
+            default:return 0;
         }
-        boolean back(){
-            if(page==0)return false;
-            selected=page==2 ? 5 : 3;
-            page--;
-            return true;
-        }
-        int choose(int row){
-            if(row<first() || row>PAGES[page].length)return 0;
-            if(page==0){
-                if(row==1)return SAVES;
-                if(row==2)return DISPLAY;
-                if(row==4)return COCOON;
-                if(row==5)return SWITCH;
-                page=1;
-                selected=1;
-            }else if(page==1){
-                if(row<5)return TOOL+row-1;
-                page=2;
-                selected=4;
-            }else if(row==4)back();
-            else return TOOL+4;
-            return 0;
-        }
-    }
-    // The setup sheet has no X or ampersand. Reserve their drawn widths.
-    static int advance(char c){
-        return c=='X'?34:c=='&'?41:DsMenuArt.letteringWidth(String.valueOf(c));
-    }
-    static int width(String text){
-        int width=0;
-        for(int i=0;i<text.length();i++){
-            int n=advance(text.charAt(i));
-            if(n<=0)throw new IllegalArgumentException(text);
-            width+=n;
-        }
-        return width;
     }
     // Shape width, height, rotation and eight clockwise points along the foreground photo's ink.
     private static final float[][] FRAMES={

@@ -72,7 +72,7 @@ public final class DsSaveActivity extends Activity {
         }
         LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(Color.BLACK);page.setPadding(dp(16),dp(12),dp(16),dp(12));
-        page.addView(text(modFiles?"MOD FILES":"SAVE MANAGEMENT",22));
+        page.addView(text(modFiles?"CHARACTER RECOVERY":"SAVE MANAGEMENT",22));
         page.addView(text(getString(R.string.ds_build_identity),12));
         page.addView(text(getIntent().getBooleanExtra("returnToGame",false)
                 ?"Choose the target edition. Back reopens the game."
@@ -141,7 +141,7 @@ public final class DsSaveActivity extends Activity {
                 if(result==null){status.setText("Storage unavailable. Check game storage permissions.");return;}
                 status.setText(DsRestore.playing() ? "Game running. Close it, then refresh to restore." : "Imports replace this edition only. Steam achievements stay unchanged.");
                 if(modFiles){
-                    status.setText("Recovery files are edition-specific. LAQ tracks are shared.");
+                    status.setText("Recovery files are edition-specific.");
                     modActions(selected);
                     return;
                 }
@@ -366,7 +366,6 @@ public final class DsSaveActivity extends Activity {
         });
     }
     private void modActions(int selected){
-        action("Import LAQ soundtrack",this::chooseMusic);
         rows.addView(text("Character recovery • separate from the main save and Steam",16));
         for(DsModRecovery.Character c:DsModRecovery.Character.values()){
             if(selected==0 && c==DsModRecovery.Character.BUMBA)continue;
@@ -446,7 +445,7 @@ public final class DsSaveActivity extends Activity {
                 }catch(Exception ex){failed++;}
             }
             done("LAQ • "+copied+" copied, "+existing+" already present, "+failed+
-                    " unsupported or failed. Enable LAQ in Mods & Extras → Mods, save and relaunch.");
+                    " unsupported or failed.");
         });
     }
     @Override protected void onActivityResult(int code,int result,Intent data){

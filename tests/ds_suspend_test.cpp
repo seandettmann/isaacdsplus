@@ -87,6 +87,15 @@ int main() {
         std::filesystem::remove(path);
         assert(continuumHasSave() && suspend::occupied(path) && !suspend::save(path,data));
         assert(suspend::consume(path));
+        for(auto tag:{"dshistory ","basementory ","dsmod 1\ndshistory "}) {
+            auto marked=data;
+            marked.insert(marked.find("vars "),std::string(tag)+"run-data\n");
+            assert(suspend::save(path,marked));
+            auto saved=readSave(path);
+            assert(saved.ok && saved.basementory=="run-data");
+            assert(saved.modded==(std::string(tag)!="dshistory "));
+            assert(suspend::consume(path));
+        }
         auto history=data;
         history.insert(history.find("vars "), "dsmod 1\nbasementory sample-record\n");
         assert(suspend::save(path,history));

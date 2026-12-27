@@ -19,6 +19,8 @@ gc_sections=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then gc_sections=-Wl,-dead_strip; fi
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/ds_suspend"
 "$bin/ds_suspend"
+"${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_history_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/history"
+"$bin/history"
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_daily_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/daily"
 "$bin/daily"
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_run_menu_test.cpp "$gc_sections" -o "$bin/run_menu"

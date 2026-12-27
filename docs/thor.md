@@ -11,30 +11,27 @@ Use disposable progress and turn off automatic Cloud and achievement uploads. Re
 - [ ] On a disposable 0.1.0 installation, suspend in a cleared room before upgrading. Compare edition, floor, room, character, pickups and items after Continue. Close and reopen to confirm successful consumption.
 - [ ] Export progress on 0.1.0. Install over it without uninstalling. Launch offline and check each installed edition, backups, undo, suspended rooms, controller remaps, display settings and map preferences.
 - [ ] Cold start with one edition and then several. Expect the intro and title without a chooser. With multiple editions use Options → Switch Edition, then verify the choice survives a cold start.
-- [ ] From More Options open Mods & Extras. Select a tool, close it and check that the same edition loads with any approved changes. Repeat with no changes. Verify no title shortcut during a run.
+- [ ] Choose More Options → Run History by touch, D-pad and left stick. Verify row three goes straight to history and B returns through the intro to the same edition. Check every other row and its return focus.
 - [ ] Check Options, save details, Display & Map, Cocoon, achievements and setup dialogs for clipped handwriting, legible counts and arrow focus. Test long filenames and non-Latin account names.
-- [ ] Verify Mods & Extras is available with one edition. Visit all five tools with the D-pad and touch. Check the chevron, shoulder paging, X focus and B back. Confirm dialogs block lower input and the upper screen receives each press once.
-- [ ] Detach and reconnect the lower display in a tool and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
+- [ ] With empty and populated logs, verify neither screen offers Mods, Save Editor, Practice, setup, clearing, retention or file actions. Cycle shoulders, switch focus with X, check filters, reset, search, statistics and Back. Confirm viewing leaves the file unchanged.
+- [ ] Detach and reconnect the lower display in Run History and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
 - [ ] Compare the same room with split HUD, upper HUD and several mods enabled. Record FPS, p95/p99 frame times and visible stalls. Repeat after wake.
 
-### Mods & Extras and recovery
+### Run History and recovery
 
-- [ ] **Mods** — apply a preset, adjust StatOn opacity, cancel replacing the custom draft, save and reopen. Verify toggles, ranges, choices and paging.
-- [ ] **Challenge Lab** — create a slot, change goal, character, treasure and hard mode. Edit name, items and rules on top. Cancel leaving and check the draft. Test forced Bumba and The Gone activation, then verify the mods turn off when the challenge ends.
-- [ ] **Basementory** — check empty history, filters, reset, search, statistics and file actions. Change retention limits only on disposable history.
-- [ ] **GenesisConsole** — visit each category and Settings. Confirm switching categories clears the previous search.
-- [ ] **Save Editor** — visit all seven tabs. Change both characters in Wrath, cancel Another save, export Flash and confirm character changes remain pending. Save for IsaacRecomp, reopen and check both characters with their mods disabled.
-- [ ] **Save Editor recovery** — on disposable private and shared storage, verify a combined save survives relaunch. With a partially committed test fixture, check that the main save and both characters revert together before Cloud preview. Keep all files if recovery stops.
-- [ ] **Title → Save Management → Mod files** — export both characters. Change a flag, review a backup, cancel, then restore the matching copy. Verify wrong-edition rejection, an unchanged main save, no Bumba in Original and Back reopening the original edition.
-- [ ] **LAQ** — cancel the picker, select multiple tracks, repeat for duplicates and check counts. Test private and shared storage separately. Enable LAQ, save, relaunch and verify matching and fallback audio.
+- [ ] Test a win, death, quit, failed suspension and Save & Exit followed by a cold Continue. Verify no entry on suspension and one on completion. Reopen with both editions and confirm prior records remain.
+- [ ] On an upgraded install with legacy Continuum, Basementory and GenesisConsole settings, check the console stays closed. Verify a stock run can still earn a Steam candidate and a previously modded suspension cannot.
+- [ ] **Interrupted edit recovery from older builds** — on disposable private and shared storage, verify a combined save survives relaunch. With a partially committed test fixture, check that the main save and both characters revert together before Cloud preview. Keep all files if recovery stops.
+- [ ] **Title → Save Management → Character recovery** — export both characters. Change a flag, review a backup, cancel, then restore the matching copy. Verify wrong-edition rejection, an unchanged main save, no Bumba in Original and Back reopening the original edition.
 
 ### Gameplay
 
+The following legacy mod cases need preconfigured test data. DS+ has no mod browser.
 - [ ] With disposable unlocked characters, run Bumba and The Gone separately with Basementory, Continuum, StatOn, BaseTime, PillLog and Itemnomicon. Confirm character, items and timer after Continue. A failed save must keep tracking the same run.
-- [ ] While paging through Mods, sleep and wake the device, then disconnect and reconnect the lower display. A tap started before disconnect must never select an item after wake. Check the arrow and both page controls.
+- [ ] While paging through Run History, sleep and wake the device, then disconnect and reconnect the lower display. A tap started before disconnect must never select an item after wake. Check the arrow and both page controls.
 - [ ] Enable Flash Seed and Basementory. Start a Daily Run by controller and by touch. Check the countdown, Stats, first-attempt streak and practice replay. Suspend and continue in a cleared room. Verify one entry per attempt, Daily Practice on replay, one streak decision and unchanged stock unlocks. A practice win must leave Daily wins unchanged.
 - [ ] Disable Flash Seed or Challenge Lab after suspending the corresponding run. Verify the file survives a failed restore. Re-enable and resume. Check character inventory for duplicated starting items.
-- [ ] In Rebind Controls capture Back, left stick, X and Y with GenesisConsole, WideSaac and Flash Seed enabled. Check simultaneous buttons and releases. The seed panel and Daily Run must never launch together.
+- [ ] In Rebind Controls capture Back, left stick, X and Y with legacy WideSaac and Flash Seed settings. Check simultaneous buttons and releases. The seed panel and Daily Run must never launch together.
 - [ ] Check left/right wrap on Secrets, button icons, remaps, pause and held fire through doors, floor changes and boss intros. Check released charges and touch shooting. Bind Pause to Back and left-stick click against GenesisConsole and Minimap+.
 - [ ] Test RainbowVision and verify upper HUD fallback individually with WideSaac, StatOn, BaseTime, PillLog and Itemnomicon. Disable them and check split HUD returns.
 - [ ] Finish setup, controls, suspension and launcher checks below before testing live Steam.

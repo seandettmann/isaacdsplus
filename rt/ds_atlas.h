@@ -44,6 +44,10 @@ public:
     LowerPage page(App& a) {
         LowerPage p;
         p.key = p.icon = a.current;
+        if (a.current.empty() && !a.env.directTool.empty()) {
+            p.title="Run History";
+            return p;
+        }
         if (a.current.empty()) {
             p.title = "Mods & Extras";
             p.rows = {"Mods","Custom Challenges","Run History","Practice","Save Editor"};

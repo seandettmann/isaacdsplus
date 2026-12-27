@@ -3,16 +3,19 @@
 #include <iostream>
 using namespace isaac_ds;
 int main() {
-    const char* ids[]={"mods","runs","challenges","genesis","saves"};
-    for(int i=0;i<5;++i) for(auto game:{"og","wotl","eternal"}) {
-        auto arg=extraTarget(10+i,game);
-        assert(takeExtra(arg)==ids[i] && arg==game);
+    for(auto game:{"og","wotl","eternal"}) {
+        auto arg=extraTarget(11,game);
+        assert(takeExtra(arg)=="runs" && arg==game);
         assert(takeExtra(arg).empty() && arg==game);
     }
-    for(auto arg:{"ds-atlas:","ds-atlas:eternal","ds-atlas:5:og","ds-atlas:4:"}) {
+    for(int i=-1;i<=15;++i)if(i!=11){
+        assert(!extraTool(i) && extraTarget(i,"og").empty());
+        auto old="ds-atlas:"+std::to_string(i-10)+":og";
+        assert(takeExtra(old).empty() && old.empty());
+    }
+    for(auto arg:{"ds-atlas:","ds-atlas:eternal","ds-atlas:1:","ds-atlas:1:ds-editions","ds-atlas:1:og:4"}) {
         std::string value=arg;
         assert(takeExtra(value).empty() && value.empty());
     }
-    assert(!extraTool(-1) && !extraTool(2) && !extraTool(15));
-    std::cout<<"Direct tool routes and edition round trips passed\n";
+    std::cout<<"Only Run History can launch, preserving each edition\n";
 }

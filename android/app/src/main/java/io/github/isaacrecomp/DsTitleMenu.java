@@ -25,15 +25,15 @@ final class DsTitleMenu extends FrameLayout {
     private final Launch launch;
     final DsTitleFocus focus=new DsTitleFocus();
     private final Path noteArrow=new Path();
-    private final DsPhotoLayout.Menu menu=new DsPhotoLayout.Menu();
+    private int count;
     private final ImageView options;
     private final LinearLayout panel;
     private final Runnable saves, display, cocoon;
     private final Path outline=new Path(), pin=new Path();
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Bitmap[][] words=new Bitmap[DsPhotoLayout.PAGES.length][];
+    private final Bitmap[] words=new Bitmap[DsPhotoLayout.ACTIONS.length];
     private final ValueAnimator transition=ValueAnimator.ofFloat(0,1);
-    private int photoIndex;
+    private int selection,photoIndex;
     private boolean open;
     private float progress;
 
@@ -49,11 +49,7 @@ final class DsTitleMenu extends FrameLayout {
             ink=null;
         }
         Bitmap more=optionsNote(ink),back=word(ink,"Back",1.53f,230);
-        for(int page=0;page<words.length;page++){
-            String[] labels=DsPhotoLayout.PAGES[page];
-            words[page]=new Bitmap[labels.length];
-            for(int i=0;i<labels.length;i++)words[page][i]=word(ink,labels[i],.96f,i==4?376:448);
-        }
+        for(int i=0;i<words.length;i++)words[i]=word(ink,DsPhotoLayout.ACTIONS[i],.96f,448);
         if(ink!=null)ink.recycle();
         options=new ImageView(context){
             final android.graphics.drawable.Drawable paper=context.getDrawable(R.drawable.ds_options_paper);
@@ -74,12 +70,12 @@ final class DsTitleMenu extends FrameLayout {
             }
         };
         options.setContentDescription("More Options");
-        options.setOnClickListener(v->{if(open)back();else toggle(true,true);});
+        options.setOnClickListener(v->toggle(!open,true));
         addView(options,new LayoutParams(1,1,Gravity.BOTTOM|Gravity.RIGHT));
         panel=new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
         addView(panel,new LayoutParams(1,1,Gravity.CENTER));
-        setOnClickListener(v->{if(open)back();});
+        setOnClickListener(v->{if(open)toggle(false,true);});
         transition.setInterpolator(new LinearInterpolator());
         transition.addUpdateListener(a->position((float)a.getAnimatedValue()));
         position(0);
@@ -88,22 +84,16 @@ final class DsTitleMenu extends FrameLayout {
 
     private Bitmap word(Bitmap ink,String value,float scale,int limit){
         String text=value.toUpperCase(java.util.Locale.ROOT);
-        int width=DsPhotoLayout.width(text);
+        int width=DsMenuArt.letteringWidth(text);
         scale=Math.min(scale,limit/(float)width);
         Bitmap b=Bitmap.createBitmap(Math.round(width*scale)+2,Math.round(64*scale)+4,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(b);
         Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
         if(ink!=null){
             brush.setColorFilter(new PorterDuffColorFilter(0xff45332b,PorterDuff.Mode.SRC_IN));
-            DsMenuArt.Sheet sheet=(sx,sy,sw,sh,x,y,w,h)->canvas.drawBitmap(ink,
-                    new Rect(sx,sy,sx+sw,sy+sh),new Rect(x,y,x+w,y+h),brush);
-            float left=1;
-            for(int i=0;i<text.length();i++){
-                char c=text.charAt(i);
-                if(c=='X' || c=='&')symbol(canvas,c,left,scale);
-                else DsMenuArt.lettering(sheet,String.valueOf(c),Math.round(left),b.getHeight()/2,scale,false);
-                left+=DsPhotoLayout.advance(c)*scale;
-            }
+            DsMenuArt.lettering((sx,sy,sw,sh,x,y,w,h)->canvas.drawBitmap(ink,
+                    new Rect(sx,sy,sx+sw,sy+sh),new Rect(x,y,x+w,y+h),brush),
+                    text,b.getWidth()/2,b.getHeight()/2,scale,true);
         }else{
             brush.setTypeface(DsType.face(getContext(),true));
             brush.setColor(0xff45332b);
@@ -112,28 +102,6 @@ final class DsTitleMenu extends FrameLayout {
             canvas.drawText(text,2,b.getHeight()*.75f,brush);
         }
         return b;
-    }
-
-    private static void symbol(Canvas canvas,char c,float left,float scale){
-        Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-        pen.setColor(0xff45332b);
-        pen.setStyle(Paint.Style.STROKE);
-        pen.setStrokeWidth(5);
-        pen.setStrokeCap(Paint.Cap.ROUND);
-        Path glyph=new Path();
-        if(c=='X'){
-            glyph.moveTo(3,13);glyph.lineTo(26,52);
-            glyph.moveTo(26,12);glyph.lineTo(4,51);
-        }else{
-            glyph.moveTo(34,51);glyph.cubicTo(3,25,2,11,21,13);
-            glyph.cubicTo(39,24,-3,33,5,47);
-            glyph.quadTo(17,62,32,32);
-        }
-        canvas.save();
-        canvas.translate(left,2);
-        canvas.scale(scale,scale);
-        canvas.drawPath(glyph,pen);
-        canvas.restore();
     }
 
     private Bitmap optionsNote(Bitmap ink){
@@ -202,17 +170,11 @@ final class DsTitleMenu extends FrameLayout {
         requestLayout();
     }
     void show(){
-        menu.page=0;
-        menu.selected=1;
-        rows();
-        setVisibility(VISIBLE);
-    }
-    private void rows(){
         panel.removeAllViews();
-        int count=words[menu.page].length;
+        count=words.length;
         for(int i=0;i<count;i++){
             final int index=i+1;
-            final Bitmap label=words[menu.page][i];
+            final Bitmap label=words[i];
             View row=new View(getContext()){
                 final Path arrow=new Path();
                 @Override protected void onDraw(Canvas canvas){
@@ -224,7 +186,7 @@ final class DsTitleMenu extends FrameLayout {
                     float left=-label.getWidth()*.5f;
                     paint.setAlpha(255);
                     canvas.drawBitmap(label,left,-label.getHeight()*.5f,paint);
-                    if(index==menu.selected){
+                    if(index==selection){
                         arrow.reset();
                         arrow.moveTo(left-38,-16);arrow.lineTo(left-8,0);
                         arrow.lineTo(left-38,16);arrow.lineTo(left-32,0);arrow.close();
@@ -234,18 +196,14 @@ final class DsTitleMenu extends FrameLayout {
                     canvas.restore();
                 }
             };
-            row.setContentDescription(DsPhotoLayout.PAGES[menu.page][i]);
-            if(index>=menu.first()){
-                row.setOnClickListener(v->activate(index));
-            }else row.setOnClickListener(v->{}); // Consume taps on warning text.
-            row.setFocusable(false);
+            row.setContentDescription(DsPhotoLayout.ACTIONS[i]);
+            row.setOnClickListener(v->activate(index));
+            row.setOnFocusChangeListener((v,focused)->{if(focused && open)select(index);});
             if(android.os.Build.VERSION.SDK_INT>=26)row.setDefaultFocusHighlightEnabled(false);
             panel.addView(row,new LinearLayout.LayoutParams(-1,0,1));
         }
-    }
-    private void back(){
-        if(menu.back())rows();
-        else toggle(false,true);
+        select(1);
+        setVisibility(VISIBLE);
     }
     void settings(){toggle(true,false);}
     void hide(){focus.reset();toggle(false,false);setVisibility(GONE);panel.removeAllViews();}
@@ -253,7 +211,7 @@ final class DsTitleMenu extends FrameLayout {
         transition.cancel();
         open=value;
         focus.panel(value);
-        if(open){menu.page=0;menu.selected=1;rows();}
+        if(open)select(1);
         options.setContentDescription(open?"Back":"More Options");
         float target=open?1:0;
         if(!animate || progress==target){position(target);return;}
@@ -290,10 +248,14 @@ final class DsTitleMenu extends FrameLayout {
             canvas.drawPath(noteArrow,paint);
         }
     }
+    private void select(int index){
+        selection=index;
+        for(int i=0;i<count;i++)panel.getChildAt(i).invalidate();
+    }
     private void activate(int index){
         if(!open || progress<1)return;
-        int action=menu.choose(index);
-        if(action==0){rows();return;}
+        int action=DsPhotoLayout.choose(index);
+        if(action==0)return;
         toggle(false,false);
         if(action==DsPhotoLayout.SAVES)saves.run();
         else if(action==DsPhotoLayout.DISPLAY)display.run();
@@ -302,9 +264,7 @@ final class DsTitleMenu extends FrameLayout {
     }
     boolean isOpen(){return open && getVisibility()==VISIBLE;}
     void move(int step){
-        if(!isOpen() || step==0)return;
-        menu.moveBy(step);
-        for(int i=0;i<panel.getChildCount();i++)panel.getChildAt(i).invalidate();
+        if(isOpen() && step!=0)select(DsPhotoLayout.move(selection,step,count));
     }
     boolean motion(int step,boolean neutral){
         if(getVisibility()!=VISIBLE)return false;
@@ -327,7 +287,7 @@ final class DsTitleMenu extends FrameLayout {
                 code==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
         if(e.isCanceled() || e.getAction()!=KeyEvent.ACTION_UP)return true;
         switch(code){
-            case KeyEvent.KEYCODE_MENU: if(open)back();else toggle(true,true);break;
+            case KeyEvent.KEYCODE_MENU: toggle(!open,true);break;
             case KeyEvent.KEYCODE_DPAD_UP:
                 if(open)move(-1);
                 else{focus.direction(-1);invalidate();}
@@ -335,10 +295,10 @@ final class DsTitleMenu extends FrameLayout {
             case KeyEvent.KEYCODE_DPAD_DOWN: move(1);break;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
-                if(open)activate(menu.selected);else toggle(true,true);
+                if(open)activate(selection);else toggle(true,true);
                 break;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B:
-                if(open)back();
+                if(open)toggle(false,true);
                 else{focus.direction(-1);invalidate();}
                 break;
             default: break;
