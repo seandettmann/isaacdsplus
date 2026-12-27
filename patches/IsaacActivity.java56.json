@@ -14,7 +14,7 @@
     [
       29,
       29,
-      "    public static int dsAtlas(int op, int generation, int arrow, int[] pixels) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller = self == null ? null : self.thor;\n        return controller == null ? -1 : controller.atlas(op, generation, arrow, pixels);\n    }\n\n    public static void dsEditionCount(int count) {\n        IsaacActivity self = sSelf;\n        if (self != null && self.thor != null) self.thor.multipleEditions = count > 1;\n    }\n\n    public static int dsTitleAction(int optionsGeneration) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller = self == null ? null : self.thor;\n        return controller == null ? 0 : controller.takeTitleAction(optionsGeneration);\n    }\n\n"
+      "    public static int dsAtlas(int op, int generation, int arrow, int[] pixels) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller = self == null ? null : self.thor;\n        return controller == null ? -1 : controller.atlas(op, generation, arrow, pixels);\n    }\n\n    public static int dsTitleAction(int optionsGeneration) {\n        IsaacActivity self = sSelf;\n        ThorPresentationController controller = self == null ? null : self.thor;\n        return controller == null ? 0 : controller.takeTitleAction(optionsGeneration);\n    }\n\n"
     ],
     [
       29,
@@ -39,7 +39,7 @@
     [
       91,
       92,
-      "        if (a == null) a = new String[0];\n        if (a.length == 2 && \"--game\".equals(a[0]) && a[1] != null &&\n                (a[1].startsWith(\"ds-atlas:\") || \"ds-editions\".equals(a[1]))) {\n            getIntent().removeExtra(\"args\");\n        }\n        File steam = DsStorage.steamFile(this);\n        if (!steam.isFile()) return a;\n        String[] args = java.util.Arrays.copyOf(a, a.length + 1);\n        args[a.length] = steam.getAbsolutePath();\n        return args;\n"
+      "        if (a == null) a = new String[0];\n        if (a.length == 2 && \"--game\".equals(a[0]) && a[1] != null &&\n                (a[1].startsWith(\"ds-installed:\") || a[1].startsWith(\"ds-atlas:\") || \"ds-editions\".equals(a[1]))) {\n            getIntent().removeExtra(\"args\");\n        }\n        File steam = DsStorage.steamFile(this);\n        if (!steam.isFile()) return a;\n        String[] args = java.util.Arrays.copyOf(a, a.length + 1);\n        args[a.length] = steam.getAbsolutePath();\n        return args;\n"
     ],
     [
       125,

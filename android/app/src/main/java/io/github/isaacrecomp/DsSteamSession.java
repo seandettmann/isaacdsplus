@@ -291,16 +291,16 @@ final class DsSteamSession {
         }
     }
 
-    void install(File root, Predicate<File> supported) throws Exception {
-        install(root,supported,false);
+    void install(File root, Predicate<File> keepExisting) throws Exception {
+        install(root,keepExisting,false);
     }
 
-    byte[] install(File root, Predicate<File> supported, boolean pull) throws Exception {
+    byte[] install(File root, Predicate<File> keepExisting, boolean pull) throws Exception {
         try {
             authenticate();
             try (Client cdn = new Client(client)) {
                 view.stage(DsSetupTimer.Stage.CATALOG, "Finding the Windows edition…");
-                new DsSteamContent(this, cdn).download(root, supported);
+                new DsSteamContent(this, cdn).download(root, keepExisting);
             }
             if(!pull)return null;
             checkActive();

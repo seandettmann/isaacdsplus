@@ -107,7 +107,7 @@ final class DsSteamContent {
         throw new Problem("Steam didn’t return the game catalog. Try again.");
     }
 
-    void download(File root, Predicate<File> supported) throws Exception {
+    void download(File root, Predicate<File> keepExisting) throws Exception {
         List<Depot> choices = catalog();
         List<Server> alternatives = new ArrayList<>();
         for (Server server : session.await(asCompletableFuture(content.getServersForSteamPipe(null, 40, session.scope)))) {
@@ -162,7 +162,7 @@ final class DsSteamContent {
             throw new Problem("Steam could not confirm access to that edition.");
         byte[] key = grant.getDepotKey();
         try {
-            installFile(root, supported, selected, available.get(choice), key);
+            installFile(root, keepExisting, selected, available.get(choice), key);
         } finally {
             Arrays.fill(key, (byte)0);
             token = null;
@@ -190,7 +190,7 @@ final class DsSteamContent {
         return chunks;
     }
 
-    private void installFile(File root, Predicate<File> supported, Depot depot, FileData file,
+    private void installFile(File root, Predicate<File> keepExisting, Depot depot, FileData file,
                              byte[] key) throws Exception {
         List<ChunkData> ordered = chunks(file);
         // Share the staging lock across the complete cache lifetime. A cancelled
@@ -208,11 +208,8 @@ final class DsSteamContent {
                             session.view.status("Downloading Isaac.exe…", percent);
                         }
                         session.view.stage(DsSetupTimer.Stage.VERIFY, "Checking Isaac.exe…");
-                    }, fileOnDisk -> {
-                        // Protect any supported existing install. The staged copy must match the choice.
-                        if (DsGameInstall.NAME.equals(fileOnDisk.getName())) return supported.test(fileOnDisk);
-                        return depot.edition.tag.equals(DsSetupActivity.editionTag(fileOnDisk.getAbsolutePath()));
-                    }, session.view::active);
+                    }, staged -> depot.edition.tag.equals(DsSetupActivity.editionTag(staged.getAbsolutePath())),
+                            keepExisting, session.view::active);
                     cache.discard();
                 } catch (InterruptedException e) {
                     cache.discard();

@@ -104,6 +104,22 @@ final class DsCloudOptions {
             return cleared;
         }
     }
+    AlertDialog editionDialog(Start start,Runnable cancel){
+        String id=account();
+        CheckBox remember=new CheckBox(owner);
+        remember.setText("Remember me on this device");
+        AlertDialog.Builder dialog=DsType.dialog(owner).setTitle("Switch Edition")
+                .setMessage("Choose an edition from Steam. It replaces the current download only after verification. Saves stay separate.")
+                .setPositiveButton(id==null?"Sign in with Steam Guard":"Continue",
+                        (d,w)->start.run(id,id!=null || remember.isChecked(),false))
+                .setNegativeButton("Cancel",(d,w)->cancel.run()).setOnCancelListener(d->cancel.run());
+        if(id==null)dialog.setView(remember);
+        else dialog.setNeutralButton("Sign out",(d,w)->{
+            if(!signOut())Toast.makeText(owner,"Could not verify session removal.",Toast.LENGTH_LONG).show();
+            cancel.run();
+        });
+        return dialog.create();
+    }
     AlertDialog dialog(boolean manual,Start start,Runnable cancel){
         String id=prefs.getString("account",null);
         LinearLayout options=new LinearLayout(owner);

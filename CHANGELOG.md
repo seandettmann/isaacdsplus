@@ -6,6 +6,8 @@ Export your main save and keep the suggested filename. Turn off automatic upload
 
 ### New in this build
 
+- **More Options → Switch Edition** now works with just one edition installed. Download another edition from Steam or reinstall the current one. Each edition keeps its own saves and suspended run.
+
 - On the title screen, press Down from **Options** with the D-pad or left stick to reach **More Options**. Press A to open it, B to return to the note and Up to go back to **Options**.
 - On the Welcome screen, **More Options** fades the photo into a handwritten menu. Tap **Back** or press B to bring the same photo back.
 - **Save & Exit** now sits below **Exit to Main Menu** on the pause sheet. When a run is saved, **Continue** appears below **Start** and gets controller focus first.

@@ -202,6 +202,18 @@
      // mods: the "mods" folder next to the program (mods.h), turned on with `mods =` in isaac.ini
  #ifdef _WIN32
      const std::string modsDir = base + "mods\\";
+@@ -639,7 +730,11 @@
+     };
+     if (!cfg.swf.empty()) addFile(cfg.swf);
++#ifdef __ANDROID__
++    {   // Include other local editions alongside the private Steam file.
++#else
+     if (found.empty()) {
++#endif
+         std::vector<std::string> dirs = {base};
+         if (base != "./") dirs.push_back("./");
+         for (auto& dir : dirs) {
+             std::vector<std::string> names;
 @@ -702,7 +793,7 @@
      if (found.empty()) {
  #if defined(__ANDROID__)
@@ -211,7 +223,7 @@
               "device's internal storage:\n\n" + base + "\n\nThe original, Wrath of the Lamb and Eternal Edition all work; if you "
               "have several, give them different names (for example Isaac-Eternal.exe).").c_str());
  #elif defined(__SWITCH__)
-@@ -791,9 +882,37 @@
+@@ -791,9 +886,45 @@
 
      // ---- which game to open
      int choice = 0;
@@ -222,7 +234,8 @@
 +    const bool pickEdition = forcedGame == "ds-editions";
 +    if (openAtlas) forcedGame.erase(0, 9);
 +    if (pickEdition) forcedGame.clear();
-+    if (win && !headless) javaVoidInt("dsEditionCount", static_cast<int>(found.size()));
++    const bool installed = forcedGame.rfind("ds-installed:", 0) == 0;
++    if (installed) forcedGame.erase(0, 13);
 +#endif
      {
          std::string want = !forcedGame.empty() ? forcedGame : cfg.game;
@@ -230,15 +243,22 @@
 +#ifdef __ANDROID__
 +        // Atlas must run before the VM loads any saves or mod state.
 +        if (win && !headless) {
++            if (installed && forcedGame == found[choice].g->tag)
++                saveIniValue(base + "isaac.ini", "game", forcedGame);
 +            if (openAtlas) {
 +                if (!atlas::atlasRun(win, atlasEnv)) {
 +                    SDL_GL_DeleteContext(gl); SDL_DestroyWindow(win); SDL_Quit(); return 0;
 +                }
 +                initMods();
 +            } else if (pickEdition && found.size() > 1) {
-+                int picked = chooseGame(win, found.size(), [&](size_t i) {
++                int picked = chooseGame(win, found.size() + 1, [&](size_t i) {
++                    if (i == found.size()) return std::string("Download from Steam");
 +                    return std::string(!strcmp(found[i].g->tag, "og") ? "The Binding of Isaac" : found[i].g->title);
 +                }, choice);
++                if (picked == (int)found.size()) {
++                    javaVoid("restartApp", "ds-download");
++                    SDL_GL_DeleteContext(gl); SDL_DestroyWindow(win); SDL_Quit(); return 0;
++                }
 +                if (picked >= 0 && picked < (int)found.size()) {
 +                    choice = picked;
 +                    saveIniValue(base + "isaac.ini", "game", found[choice].g->tag);
@@ -536,14 +556,15 @@
              // automatic resolution (render_height = 0): if gameplay stays below ~53 fps for 10 s while the frame time
              // goes to drawing / waiting for the GPU (not to a late game tick), render at a lower resolution. Remembered
              // in isaac.ini (auto_height) so the next launch starts there. Only ever goes down.
-@@ -2159,6 +2428,13 @@
+@@ -2159,6 +2428,14 @@
      // process: none of our threads may remain alive, or they keep running and corrupt the next one's memory.
      platformStopThreads();
  #endif
 +#ifdef __ANDROID__
 +    // Use upstream's process boundary only after the logic thread and save flush.
 +    if (titleAction && !fl::g_restartRequest) {
-+        const std::string target = titleAction == 1 ? "ds-atlas:" + gameTag : "ds-editions";
++        const std::string target = titleAction == 1 ? "ds-atlas:" + gameTag :
++                found.size() > 1 ? "ds-editions" : "ds-download";
 +        javaVoid("restartApp", target.c_str());
 +    }
 +#endif

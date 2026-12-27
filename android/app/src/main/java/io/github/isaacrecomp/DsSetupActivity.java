@@ -44,6 +44,10 @@ import java.util.concurrent.TimeoutException;
 public class DsSetupActivity extends Activity {
     // Only the non-exported activity may return save bytes to its caller.
     public static final class Cloud extends DsSetupActivity {}
+    // Only the internal restart after SDL has flushed and exited may replace a working game.
+    public static final class SwitchEdition extends DsSetupActivity {}
+    private final boolean switching = this instanceof SwitchEdition;
+    private String nextGame;
     private boolean achievements;
     private long[] achievementRequest;
     private final boolean cloud = this instanceof Cloud;
@@ -199,7 +203,11 @@ public class DsSetupActivity extends Activity {
                 boolean found = localGame();
                 if (found) DsStorage.resolveRootDir(this, true);
                 post(id, () -> {
-                    if (found) {
+                    if (switching && !manual) {
+                        stopTimer();
+                        busy=false;
+                        steamOptions();
+                    } else if (found) {
                         String idToUse=options.automatic();
                         if(!manual && idToUse!=null && DsStorage.steamFile(this).isFile())
                             signIn(idToUse,true,true,true);
@@ -278,7 +286,8 @@ public class DsSetupActivity extends Activity {
                 home || startup ? "" : error, null, false);
         menu.action(home ? Label.STEAM : Label.RETRY,
                 home ? getString(R.string.setup_steam) : getString(R.string.setup_retry), this::steamOptions);
-        menu.action(Label.LOCAL, getString(R.string.menu_local), this::useLocal);
+        if (switching) menu.action(Label.CANCEL, getString(android.R.string.cancel), this::cancel);
+        else menu.action(Label.LOCAL, getString(R.string.menu_local), this::useLocal);
     }
 
     private void show(Scene scene, String heading, String detail, Bitmap qr, boolean working) {
@@ -371,6 +380,11 @@ public class DsSetupActivity extends Activity {
                     .setOnCancelListener(d->finish()).show();
             return;
         }
+        if (switching) {
+            menu.beside(options.editionDialog((id,remember,pull)->signIn(id,remember,false,false),
+                    this::cancel), Loop.account(false));
+            return;
+        }
         menu.beside(options.dialog(cloud,(id,remember,pull)->signIn(id,remember,pull,false),
                 ()->{if(cloud)finish();else prompt(null);}), Loop.account(cloud));
     }
@@ -453,11 +467,13 @@ public class DsSetupActivity extends Activity {
                     return;
                 }
                 byte[] serial=cloud || silent ? session.readCloud()
-                        : session.install(DsStorage.steamRoot(this),DsSetupActivity::game,pull);
+                        : session.install(DsStorage.steamRoot(this),
+                                existing -> !switching && game(existing),pull);
                 session.checkActive();
                 if(serial!=null)report.step=DsCloudReport.Step.STORAGE;
                 File root=DsStorage.resolveRootDir(this,true);
                 int selected=cloud?getIntent().getIntExtra("edition",-1):-1;
+                final String installed = switching ? editionTag(DsStorage.steamFile(this).getAbsolutePath()) : null;
                 if(!cloud && serial!=null){
                     String tag=editionTag(DsStorage.steamFile(this).getAbsolutePath());
                     selected=java.util.Arrays.asList(DsProgress.TAGS).indexOf(tag);
@@ -484,6 +500,7 @@ public class DsSetupActivity extends Activity {
                         if(result!=null)setResult(RESULT_OK,result);
                         finish();
                     }else{
+                        if (switching) nextGame="ds-installed:"+installed;
                         pendingPull=result;
                         launch();
                     }
@@ -563,7 +580,11 @@ public class DsSetupActivity extends Activity {
         ready = true;
         if (!resumed) return;
         ready = false;
-        if(pendingPull==null) startActivity(new Intent(this, IsaacActivity.class));
+        if(pendingPull==null) {
+            Intent game=new Intent(this, IsaacActivity.class);
+            if(nextGame!=null)game.putExtra("args",new String[]{"--game",nextGame});
+            startActivity(game);
+        }
         else {
             // The non-exported save activity shares the game's process and restore lock.
             startActivity(pendingPull.setClass(this,DsSaveActivity.class).putExtra("automatic",true));
@@ -578,7 +599,8 @@ public class DsSetupActivity extends Activity {
         ready = false;
         if (job != null) job.cancel(true);
         stopTimer();
-        if (cloud) finish(); else check(false);
+        if (switching) launch();
+        else if (cloud) finish(); else check(false);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -589,7 +611,7 @@ public class DsSetupActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (busy && menu.canCancel()) cancel();
+        if (switching || (busy && menu.canCancel())) cancel();
         else super.onBackPressed();
     }
 

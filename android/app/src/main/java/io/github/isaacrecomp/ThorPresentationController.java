@@ -38,7 +38,6 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         titlePrefs.edit().putInt("bag", state).apply();
         return 1 + DsTitlePhotos.index(state);
     }
-    volatile boolean multipleEditions;
     private final AtomicInteger titleAction = new AtomicInteger();
     private volatile DsTitleFocus titleFocus;
     int takeTitleAction(int optionsGeneration) {
@@ -413,7 +412,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         private void showMenu(){
             if(canOpen() && getWindow()!=null){
                 savePanel.art(titleInk);
-                menu.show(multipleEditions);
+                menu.show();
                 titleFocus=menu.focus;
                 if(returnToSettings!=0){
                     menu.settings();

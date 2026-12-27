@@ -1,0 +1,10 @@
+{
+  "path": "android/app/src/main/java/io/github/isaacrecomp/RestartActivity.java",
+  "edits": [
+    [
+      22,
+      23,
+      "                boolean download = args != null && args.length == 2 && \"--game\".equals(args[0])\n                        && \"ds-download\".equals(args[1]);\n                Intent i = new Intent(RestartActivity.this,\n                        download ? DsSetupActivity.SwitchEdition.class : IsaacActivity.class);\n"
+    ]
+  ]
+}

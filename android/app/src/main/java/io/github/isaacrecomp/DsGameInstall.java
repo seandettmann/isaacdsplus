@@ -48,11 +48,12 @@ final class DsGameInstall {
 
     // Single writer, including during a rapid cancel/retry. Only remove our own private staging file.
     static void install(File root, long size, byte[] hash, Transfer transfer, Predicate<File> supported) throws Exception {
-        install(root, size, hash, transfer, supported, () -> true);
+        install(root, size, hash, transfer, supported, supported, () -> true);
     }
 
     static synchronized void install(File root, long size, byte[] hash, Transfer transfer,
-                                     Predicate<File> supported, java.util.function.BooleanSupplier active) throws Exception {
+                                     Predicate<File> supported, Predicate<File> keepExisting,
+                                     java.util.function.BooleanSupplier active) throws Exception {
         if (!active.getAsBoolean()) throw new InterruptedException();
         checkCancelled();
         if (size <= 0 || size > MAX_FILE || hash.length != 20)
@@ -75,7 +76,7 @@ final class DsGameInstall {
             }
             if (!supported.test(part)) throw new Problem("This version of Isaac.exe is unsupported by DS+.");
             checkCancelled();
-            if (target.exists() && supported.test(target)) return;
+            if (target.exists() && keepExisting.test(target)) return;
             if (!active.getAsBoolean()) throw new InterruptedException();
             if (!part.renameTo(target)) throw new IOException();
         } finally {

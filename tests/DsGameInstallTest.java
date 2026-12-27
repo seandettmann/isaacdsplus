@@ -33,7 +33,7 @@ public final class DsGameInstallTest {
         byte[] hash = MessageDigest.getInstance("SHA-1").digest(SAMPLE);
         boolean[] active = {true};
         try {
-            DsGameInstall.install(root,4,hash,w->{ GOOD.download(w); active[0]=false; },f->true,()->active[0]);
+            DsGameInstall.install(root,4,hash,w->{ GOOD.download(w); active[0]=false; },f->true,f->true,()->active[0]);
             throw new AssertionError("Cancelled generation installed the executable");
         } catch (InterruptedException expected) {
             if(root.listFiles().length!=1) throw new AssertionError();
@@ -54,9 +54,35 @@ public final class DsGameInstallTest {
         DsGameInstall.install(root, 4, hash, GOOD, f -> true);
         if (Files.readAllBytes(target)[0] != 5 || Files.readAllBytes(save)[0] != 7 || root.listFiles().length != 2)
             throw new AssertionError("Overwrote an existing installation or save");
+        Path suspended = root.toPath().resolve("suspended");
+        Files.write(suspended, new byte[]{8});
+        for (int failure = 0; failure < 4; failure++) {
+            final int mode = failure;
+            active[0] = true;
+            try {
+                DsGameInstall.install(root, 4, mode == 0 ? new byte[20] : hash, writer -> {
+                    GOOD.download(writer);
+                    if (mode == 1) throw new IOException("connection lost");
+                    if (mode == 2) active[0] = false;
+                }, staged -> mode != 3, existing -> false, () -> active[0]);
+                throw new AssertionError("Replaced game after failed download");
+            } catch (DsGameInstall.Problem | IOException | InterruptedException expected) {
+                if (!Arrays.equals(Files.readAllBytes(target), new byte[]{5}) || root.listFiles().length != 3)
+                    throw new AssertionError("Lost original or left staging file");
+            }
+        }
+        // Switch, then reinstall the same edition. Both operations must verify the staged file.
+        for (int i = 0; i < 2; i++) {
+            DsGameInstall.install(root, 4, hash, GOOD, staged -> !staged.toPath().equals(target),
+                    existing -> false, () -> true);
+            if (!Arrays.equals(Files.readAllBytes(target), SAMPLE) || Files.readAllBytes(save)[0] != 7 ||
+                    Files.readAllBytes(suspended)[0] != 8 || root.listFiles().length != 3)
+                throw new AssertionError("Switch affected progress or failed to install");
+        }
+        Files.delete(suspended);
         Files.delete(target);
         Files.delete(save);
         Files.delete(root.toPath());
-        System.out.println("PASS: Steam staging, length, digest, edition, cancellation, cleanup and existing files");
+        System.out.println("PASS: Steam staging, length, digest, edition, cancellation, cleanup, replacement and save isolation");
     }
 }

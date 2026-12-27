@@ -169,9 +169,9 @@ final class DsTitleMenu extends FrameLayout {
         photoIndex=index;
         requestLayout();
     }
-    void show(boolean multiple){
+    void show(){
         panel.removeAllViews();
-        count=multiple?words.length:words.length-1;
+        count=words.length;
         for(int i=0;i<count;i++){
             final int index=i+1;
             final Bitmap label=words[i];
