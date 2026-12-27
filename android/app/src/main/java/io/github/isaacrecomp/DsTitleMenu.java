@@ -40,7 +40,7 @@ final class DsTitleMenu extends FrameLayout {
         options=new ImageView(context);
         options.setScaleType(ImageView.ScaleType.FIT_CENTER);
         options.setImageBitmap(optionsNote());
-        options.setContentDescription("Options");
+        options.setContentDescription("More Options");
         options.setOnClickListener(v->toggle(!open));
         addView(options,new LayoutParams(1,1,Gravity.BOTTOM|Gravity.RIGHT));
         panel=new LinearLayout(context);
@@ -64,19 +64,24 @@ final class DsTitleMenu extends FrameLayout {
             int[][] letters={{864,1454,39},{865,1646,39},{791,1646,39},{753,1390,13},
                              {864,1454,39},{797,1390,41},{712,1390,40}};
             paint.setColorFilter(new PorterDuffColorFilter(0xff45332b,PorterDuff.Mode.SRC_IN));
+            DsMenuArt.lettering((sx,sy,sw,sh,x,y,w,h)->canvas.drawBitmap(ink,
+                    new Rect(sx,sy,sx+sw,sy+sh),new Rect(x,y,x+w,y+h),paint),
+                    "MORE",175,59,.85f,true);
             int left=50;
             for(int[] letter:letters){
                 int x=letter[0],y=letter[1],width=letter[2];
                 canvas.drawBitmap(ink,new Rect(x,y,x+width,y+48),
-                        new Rect(left,61,left+width,109),paint);
+                        new Rect(left,85,left+width,133),paint);
                 left+=width;
             }
         }else{
             paint.setColor(0xff45332b);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTypeface(DsType.face(getContext(),true));
+            paint.setTextSize(40);
+            canvas.drawText("MORE",175,73,paint);
             paint.setTextSize(48);
-            canvas.drawText("OPTIONS",175,102,paint);
+            canvas.drawText("OPTIONS",175,126,paint);
         }
         if(ink!=null)ink.recycle();
         return note;
