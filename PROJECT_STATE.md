@@ -10,21 +10,19 @@ checksum and tag verified. Stable remains v0.1.0 (223).
 
 ## Development • 0.2.0-dev
 
-Work `bb29f410d26bb9c62fe852a163b29bed578ce09b` adds Save & Exit below
-Exit to Main Menu and Continue below Start on the existing parchment.
-Back defaults on pause. Continue gets initial controller focus with a
-saved run. Center a held left stick before navigating. Cleared rooms only,
-one slot per edition. Start preserves it.
+Work `c8e9a1c15b73acac67a5907de3532c57d9f4882e` connects Options to
+More Options on the lower display. The foreground photo fades to paper
+for 250 ms, then centered handwriting appears over 250 ms. Back reverses
+the transition. The arrow moves between displays.
 
-[CI](https://github.com/seandettmann/isaacdsplus/actions/runs/52055464583)
-passed assembly and the host suite. Android checks skipped. Local Python
-lacked tarfile filters, so GitHub ran the full suite.
-Local host simulations passed focus, touch, three scales, four stick
-directions, save storage and 1,008 daily plans. No APK or device validation.
+[Checks](https://github.com/seandettmann/isaacdsplus/actions/runs/52060412769)
+passed assembly, host tests and unsigned Android resources, Java and unit
+tests. Local Python lacked tarfile filters. Host simulations covered photo
+geometry, focus, input and fades. No new APK, Thor or Steam verification.
 
-Pickup ink follows measured text with spare end space. More Options wraps
-on Welcome. C2 hearts start upper left in two rows of six. Direct pushes
-check private artwork first.
+Save & Exit requires a cleared room. Back defaults on pause. Continue
+defaults below Start with a saved run. Start preserves the edition slot.
+Keep pickup ink padding and upper-left hearts in two rows of six.
 
 ## Compatibility decisions
 
@@ -44,17 +42,18 @@ and challenge restores require their engines. Practice excludes Daily wins.
 
 ## Pending device verification
 
-Use the [Thor checklist](docs/thor.md) with backed-up 0.1.0 progress and
-uploads disabled. Test both editions with split HUD on/off. Pause while
-moving. Check Back, disabled reasons in combat and with a full slot, and
-arrow spacing. Save by D-pad and A, cold launch, check Continue focus,
-then tap to restore room, inventory and health. Confirm consumption.
-Repeat by stick and touch. Drag off to cancel. Check Start preserves the
-slot and dialogs hide both labels.
+On Thor, test both editions with and without Continue. Highlight Options.
+Down selects More Options, A opens, B returns to the note, Up restores
+Options. Confirm one arrow and no double moves with slow or held stick
+and D-pad. Test dialogs, wake and display disconnect. Check all eight
+photos for border and pin alignment, touch every row and reverse mid-fade.
+Confirm submenu return focus, edition switching and Atlas return.
 
-Check short/long pickup banners through fades with a boss bar, More Options,
-C2 wrapping, charge, map, inventory, performance and memory. Verify typography,
-download percent, edition switching, Atlas return, upgrade, power loss,
-shared storage, playback and display recovery. Cocoon setup confirmed.
-Scrape Home before choosing art. Verify resume, overlays and Rebirth routing.
-Steam filename discovery and real uploads remain untested.
+Follow the [Thor checklist](docs/thor.md) with backed-up progress and
+uploads off. Test split HUD on/off, pause while moving, disabled saves,
+slot preservation, cold Continue, inventory, health and slot consumption.
+Check touch cancellation, banners during boss fights, HUD spacing,
+typography, download progress, memory, performance, upgrades, power loss,
+shared storage and playback. Cocoon setup confirmed. Scrape Home before
+choosing art. Verify resume, overlays, Rebirth routing, Steam filename
+discovery and real uploads.
