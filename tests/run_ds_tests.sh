@@ -21,6 +21,8 @@ if [[ $(uname -s) == Darwin ]]; then gc_sections=-Wl,-dead_strip; fi
 "$bin/ds_suspend"
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_daily_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/daily"
 "$bin/daily"
+"${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_run_menu_test.cpp "$gc_sections" -o "$bin/run_menu"
+"$bin/run_menu"
 bash tests/check_atlas.sh
 "${CXX:-c++}" -std=c++17 -D__ANDROID__ -Irt -fsyntax-only rt/menuui.cpp rt/display.cpp rt/mod_continuum.cpp
 printf 'PASS: DS+ suspension codec, storage and Android menu syntax\n'

@@ -46,7 +46,7 @@ If Continue fails after a mod change, re-enable the original mods and relaunch. 
 
 ### Suspend a run
 
-Clear the room and choose **Suspend Run** on the pause screen. Wait for the main menu before closing DS+. Select **Continue** to return to the saved room. Each edition has one local slot. Starting another run leaves the slot occupied until you resume the saved run. Chosen seeds are excluded. Suspension is separate from Steam Cloud and save exports.
+Clear the room, pause and choose **Save & Exit** below **Exit to Main Menu**. Wait for the main menu before closing DS+. Choose **Continue** below **Start** to return to the saved room. Use the left stick, D-pad or touch. Each edition has one local slot. Starting another run leaves the slot occupied until you resume the saved run. Chosen seeds are excluded. Suspension is separate from Steam Cloud and save exports.
 
 ### Steam Cloud
 

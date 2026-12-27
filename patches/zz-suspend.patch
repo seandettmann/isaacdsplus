@@ -17,96 +17,17 @@ diff --git a/rt/menuui.cpp b/rt/menuui.cpp
 index aab06a2..be06e1e 100644
 --- a/rt/menuui.cpp
 +++ b/rt/menuui.cpp
-@@ -313,6 +313,88 @@ static bool extraAt(double x, double y) {
+@@ -313,6 +313,9 @@ static bool extraAt(double x, double y) {
      for (auto& e : g_menuExtras) if (e.first && e.second.valid() && x >= e.second.x0 && x <= e.second.x1 && y >= e.second.y0 && y <= e.second.y1) return true;
      return false;
  }
 +#ifdef __ANDROID__
-+const char* dsRunLabel(bool& enabled);
-+void dsRunSelect(const std::string& label);
-+static DisplayObject* runLabel = nullptr;
-+static std::string runText, pressedRun;
-+static bool runEnabled = false;
-+static DisplayObject* startButton();
-+
-+static void updateRunLabel(bool gameplay) {
-+    static bool rooted = false;
-+    if (!rooted) { gcAddRoot((GcObj**)&runLabel); rooted = true; }
-+    if (!modActive("continuum")) {
-+        static const ModInfo nativeRun;
-+        continuumTick(nativeRun);
-+    }
-+    bool enabled = false;
-+    const char* text = dsRunLabel(enabled);
-+    DisplayObject* start = text && !g_inGame ? startButton() : nullptr;
-+    if (gameplay || g_uiOpen || (!g_inGame && !start)) text = nullptr;
-+    if (start) {
-+        auto sheet = optionsSheet();
-+        if (sheet && sheet->cur > 1) text = nullptr;
-+        std::vector<ButtonObj*> buttons;
-+        visibleButtons(buttons);
-+        for (auto* b : buttons) {
-+            auto h = hitStageBounds(b);
-+            if (b->enabled && h.valid() && area(h) >= 0.8 * g_stageW * g_stageH) text = nullptr;
-+        }
-+    }
-+    if (runLabel && (!text || runLabel->removed || runLabel->parent != vm.root ||
-+                     runText != text || runEnabled != enabled)) {
-+        if (!runLabel->removed && runLabel->parent) removeObject(runLabel);
-+        runLabel = nullptr;
-+    }
-+    if (!text) return;
-+    Mat inv;
-+    if (!vm.root->m.invert(inv)) return;
-+    double width, height;
-+    inv.apply(g_stageW, g_stageH, width, height);
-+    float w = 0;
-+    auto id = handText(text, enabled ? 20 : 15, enabled ? 0xff302422u : 0xff807575u, &w);
-+    double x = (width - w) / 2, y = height - 43;
-+    if (start) {
-+        auto r = stageBounds(start);
-+        if (!r.valid()) r = hitStageBounds((ButtonObj*)start);
-+        if (!r.valid()) return;
-+        double left, right, cy;
-+        inv.apply(r.x0, r.y0, left, cy);
-+        inv.apply(r.x1, (r.y0 + r.y1) / 2, right, cy);
-+        x = right + 22 + w < width ? right + 16 : left - w - 16;
-+        x = std::max(10.0, std::min(width - w - 10, x));
-+        y = cy - 10;
-+    }
-+    if (runLabel) {
-+        runLabel->m.tx = x;
-+        runLabel->m.ty = y;
-+        return;
-+    }
-+    runLabel = put(vm.root, id, DEPTH_BIAS + 999998, x, y, "__dsRun");
-+    runText = text;
-+    runEnabled = enabled;
-+}
-+
-+// Consume the entire gesture so a full-screen Flash back button cannot also fire.
-+bool dsRunMouse(double x, double y, int type) {
-+    if (type == 0) return false;
-+    bool hit = false;
-+    if (runLabel && !runLabel->removed && !g_uiOpen) {
-+        auto r = stageBounds(runLabel);
-+        double pad = g_stageH / 90.0;
-+        hit = r.valid() && x >= r.x0-pad && x <= r.x1+pad && y >= r.y0-pad && y <= r.y1+pad;
-+    }
-+    if (type == 1) {
-+        pressedRun = hit ? runText : "";
-+        return hit;
-+    }
-+    if (pressedRun.empty()) return false;
-+    if (hit && runEnabled && pressedRun == runText) dsRunSelect(runText);
-+    pressedRun.clear();
-+    return true;
-+}
++#include "ds_run_menu.inc"
 +#endif
  static std::vector<Cand> candidates() {
      std::vector<Cand> out;
      std::vector<ButtonObj*> bs; visibleButtons(bs);
-@@ -378,6 +460,12 @@ static std::vector<Cand> candidates() {
+@@ -378,6 +381,12 @@ static std::vector<Cand> candidates() {
          for (auto& c : out) if (c.d == g_rebindLabel || pointOn(c, x, y)) in.push_back(c);
          if (!in.empty()) out.swap(in);
      }
@@ -119,7 +40,21 @@ index aab06a2..be06e1e 100644
      return out;
  }
  static const Cand* findFocus(const std::vector<Cand>& cs) {
-@@ -493,6 +581,9 @@ static void goBack(const std::vector<Cand>& cs) {
+@@ -550,6 +559,12 @@
+         if (!pauseScreen) for (auto& c : cs) if (c.d == g_modalBtn && (cs.size() == 2 || !isBackButton(c.d))) return &c;
+     }
+-    if (DisplayObject* st = startButton())   // the main menu: always Start
++#ifdef __ANDROID__
++    if (g_inGame && runLabel)
++        for (auto& c : cs) if (isBackButton(c.d)) return &c;
++    if (!g_inGame && runEnabled)
++        for (auto& c : cs) if (c.d == runLabel) return &c;
++#endif
++    if (DisplayObject* st = startButton())
+         for (auto& c : cs) if (c.d == st) return &c;
+     for (auto& c : cs)   // the collection: its first item
+         if (named(c.d, "i0") || named(c.d->parent, "i0")) return &c;
+@@ -493,6 +502,9 @@ static void goBack(const std::vector<Cand>& cs) {
  }
  static void click(const Cand& c) {
      g_afterClick = true; g_clickTick = g_player.tick;
@@ -129,7 +64,7 @@ index aab06a2..be06e1e 100644
      if (c.d == g_rebindLabel) { g_rebindRequests++; return; }
      double x, y; bool hit = pointOn(c, x, y);
      if (getenv("ISAAC_INPUT_LOG")) logf("[nav] click %s at %.0f,%.0f (hit %d)\n", targetPath(c.d)->s.c_str(), x, y, (int)hit);
-@@ -629,6 +720,9 @@ void menuUiTick(bool gameplay, bool inGame) {
+@@ -629,6 +641,9 @@ void menuUiTick(bool gameplay, bool inGame) {
      { std::lock_guard<std::mutex> lk(g_uiMu); ver = g_uiVersion; if (ver != g_uiBuilt) m = g_uiModel; }
      if (ver != g_uiBuilt) { g_uiBuilt = ver; g_uiOpen = m.open; buildUi(m); }
      else if (g_ui && (g_ui->removed || !g_ui->parent)) { g_ui = nullptr; g_uiBuilt = -1; }   // (the game cleared _root: rebuild)
@@ -139,6 +74,18 @@ index aab06a2..be06e1e 100644
      g_focusShown = false; g_focusShow = nullptr;
      // the mouse over something clickable: the hand cursor (main.cpp)
  #ifdef __PSP__
+@@ -820,5 +841,11 @@
+     const Cand* f = findFocus(cs);   // (what is selected stays shown while things move; a new choice waits until they settle)
+     if (!f && !moving) f = ensureFocus(cs);
+     if (!f) return;
++#ifdef __ANDROID__
++    if (f->d == runLabel && runArrow) {
++        runArrow->visible = true;
++        return; // keep the paper ink unchanged
++    }
++#endif
+     g_focusShown = true; g_focusRect = f->r; g_focusShow = f->show;
+ }
 diff --git a/rt/mod_continuum.cpp b/rt/mod_continuum.cpp
 --- a/rt/mod_continuum.cpp
 +++ b/rt/mod_continuum.cpp
@@ -419,12 +366,12 @@ diff --git a/rt/mod_continuum.cpp b/rt/mod_continuum.cpp
 +        enabled = occupied;
 +        return enabled ? "Continue" : nullptr;
 +    }
-+    if (occupied) return "Suspension occupied";
-+    if (seedRunApart()) return "Cannot suspend seed";
++    if (occupied) return "Slot full";
++    if (seedRunApart()) return "Chosen seed";
 +    Value a = V(root(), "a");
-+    if (!a.isObj() || !roomClear(a)) return "Clear room to suspend";
++    if (!a.isObj() || !roomClear(a)) return "Clear room first";
 +    enabled = true;
-+    return "Suspend Run";
++    return "Save & Exit";
 +}
 +void dsRunSelect(const std::string& label) {
 +    bool enabled;

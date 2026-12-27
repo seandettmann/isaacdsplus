@@ -293,11 +293,12 @@
                  bool lastTick = maxFrames >= 0 && (int)g_player.tick >= maxFrames;
                  snap->quit = g_player.quit || lastTick;
                  snap->pubDelay = nowSec() - target;
-@@ -1444,6 +1570,11 @@
+@@ -1444,6 +1570,12 @@
          int lsX = 0, lsY = 0, rsX = 0, rsY = 0, mvHeld[4] = {0, 0, 0, 0}, shHeld[4] = {0, 0, 0, 0};
          bool lsPlay = false;                     // mode the sticks' keys were chosen for
          std::map<int, int> padBtnHeld;           // controller button -> key sent on press (released with it)
 +#ifdef __ANDROID__
++        bool waitForStickCenter = false;
 +        // SDL face buttons A through Y are contiguous. Track only gameplay fire presses.
 +        struct FireOrigin { uint32_t run; int floor, room; };
 +        FireOrigin fireOrigin[SDL_CONTROLLER_BUTTON_Y + 1] = {};
@@ -305,6 +306,27 @@
          bool navDpad[4] = {false, false, false, false};   // D-pad held in a menu (U D L R)
          int trigSent[2] = {0, 0}; bool trigOn[2] = {false, false};
          std::map<int, int> kbSent;               // keyboard scancode -> key sent on press
+@@ -1457,6 +1589,10 @@
+             int mx = swap ? rsX : lsX, my = swap ? rsY : lsY, sx = swap ? lsX : rsX, sy = swap ? lsY : rsY;
+             int mv[4] = {0, 0, 0, 0}, sh[4] = {0, 0, 0, 0};
++#ifdef __ANDROID__
++            if (lsPlay && !play) waitForStickCenter = true;
++            if (std::max(std::abs(lsX), std::abs(lsY)) <= dead) waitForStickCenter = false;
++#endif
+             lsPlay = play; padMove = -1.f; stickNavDir = -1;
+             if (play && !wiz.isOpen()) {
+                 int want[4] = {0, 0, 0, 0};
+                 if (g_joyAccel) {   // analog movement: round dead zone, 8 directions, speed from the distance (moveCurve)
+@@ -1472,6 +1608,9 @@
+             } else if (std::max(std::abs(lsX), std::abs(lsY)) > 16000) {
+                 stickNavDir = std::abs(lsX) > std::abs(lsY) ? (lsX < 0 ? NAV_LEFT : NAV_RIGHT) : (lsY < 0 ? NAV_UP : NAV_DOWN);
+             }
++#ifdef __ANDROID__
++            if (waitForStickCenter) stickNavDir = -1;
++#endif
+             for (int k = 0; k < 4; k++) {
+                 if (mvHeld[k] != mv[k]) { if (mvHeld[k]) keySrc(SRC_LSTICK, mvHeld[k], false); if (mv[k]) keySrc(SRC_LSTICK, mv[k], true); mvHeld[k] = mv[k]; }
+                 if (shHeld[k] != sh[k]) { if (shHeld[k]) keySrc(SRC_RSTICK, shHeld[k], false); if (sh[k]) keySrc(SRC_RSTICK, sh[k], true); shHeld[k] = sh[k]; }
 @@ -1746,8 +1877,8 @@
                              {SDL_CONTROLLER_BUTTON_A, {40, 32, 32}}, {SDL_CONTROLLER_BUTTON_B, {39, 27, 27}},
                              {SDL_CONTROLLER_BUTTON_X, {37, 37, 37}}, {SDL_CONTROLLER_BUTTON_Y, {38, 38, 38}},
