@@ -12,20 +12,21 @@ Export your main save and keep the suggested filename. Turn off automatic upload
 - On the Welcome screen, **More Options** fades the photo into a handwritten menu. Tap **Back** or press B to bring the same photo back.
 - **Save & Exit** now sits below **Exit to Main Menu** on the pause sheet. When a run is saved, **Continue** appears below **Start** and gets controller focus first.
 - Pickup titles stay centered on the ink strip as it moves, with more room at the ends for long names.
-- IsaacRecomp 1.9.0 adds Atlas to the game list, even with one edition installed. Use the lower screen for Mods, Challenge Lab, Basementory, GenesisConsole and Save Editor. Press X to switch focus. Text entry and confirmations stay on top.
-- Choose **Mods → Presets** to start a draft. Save changes before launching a game. Flash Seed adds Daily Runs and streaks. Basementory labels new replays Daily Practice and excludes them from Atlas Daily wins. RainbowVision offers flash and blink controls.
-- **Save Management → Mod files** opens character recovery and LAQ soundtrack import. Back reopens the original edition. Copy your own tracks, then enable LAQ in Atlas.
+- **More Options → Mods & Extras** opens Mods, Run History, Custom Challenges, Practice and Save Editor directly. The editor warns that changes can sync to Steam and starts on **Back**.
+- Save & Exit and Continue work without a Continuum switch. Previously enabling that switch alone no longer blocks new Steam achievement candidates on Android.
+- Choose **Mods → Presets** to start a draft. Save changes before launching a game. Flash Seed adds Daily Runs and streaks. Basementory labels new replays Daily Practice and excludes them from Daily wins. RainbowVision offers flash and blink controls.
+- **Save Management → Mod files** opens character recovery and LAQ soundtrack import. Back reopens the original edition. Copy your own tracks, then enable LAQ in **Mods**.
 - Controller settings show button icons. Existing bindings take priority over conflicting shortcuts. Held fire and touch input have separate transition fixes. The lower display retries after wake.
 
 ### Save protection and compatibility
 
 - Daily countdowns follow local midnight through daylight-saving changes. Earlier dates and repeat attempts count as practice. Continue preserves the suspended attempt's date.
 - Seed and Daily shortcuts defer to controller rebinding. Only one shortcut queues per input batch.
-- Continue keeps a readable suspension when its mod is disabled. Atlas checks directory sync before staging a group. Steam conversion rejects mod-only collection flags.
+- Continue keeps a readable suspension when its mod is disabled. The save editor checks directory sync before staging a group. Steam conversion rejects mod-only collection flags.
 
 - Run history keeps tracking after a failed suspension and identifies Bumba and The Gone correctly.
-- Smaller Android garbage collection batches reduce peak memory in host simulations. Atlas loads just the cursor frames. Display reconnection discards stale taps and resets retries for a newly added panel.
-- Atlas recovers interrupted multi-file edits on launch. Partial edits roll back together. Completed edits stay in place. Failed writes keep the draft open. Interrupted staging files no longer block a normal retry. Legacy migration preserves the original on a failed read or write.
+- Smaller Android garbage collection batches reduce peak memory in host simulations. Mods & Extras loads just the cursor frames. Display reconnection discards stale taps and resets retries for a newly added panel.
+- DS+ recovers interrupted multi-file edits on launch. Partial edits roll back together. Completed edits stay in place. Failed writes keep the draft open. Interrupted staging files no longer block a normal retry. Legacy migration preserves the original on a failed read or write.
 - Back up The Gone and Bumba separately. Flash exports keep character edits pending. Steam and main-save recovery files exclude character files and suspensions.
 - Resume Daily Runs with Flash Seed enabled and custom challenges with Challenge Lab enabled. A modded resume stops new Steam achievement candidates until restart.
 - WideSaac, StatOn, BaseTime, PillLog and Itemnomicon temporarily move the HUD to the upper screen.

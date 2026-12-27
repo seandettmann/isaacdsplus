@@ -21,26 +21,28 @@ DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy
 
 Steam setup uses the unofficial JavaSteam client. Approve the QR code with Steam Guard. DS+ never asks for your password. **Remember me on this device** is optional. It encrypts the session credentials using Android Keystore. **Download Steam progress automatically** also enables remembering the account.
 
-### Atlas in the 0.2.0 development build
+### Mods & Extras in the 0.2.0 development build
 
-On a normal launch, choose **Atlas** from the game list. On a dual display, the lower screen shows the Atlas menu and the upper screen keeps the full tool open. Tap a row or use the D-pad and **A**. Press **X** to switch screens and **B** to go back. Confirmations and text entry stay on top. With one display, use the regular Atlas interface.
+At the title, choose **More Options → Mods & Extras** on the lower screen. Select **Mods**, **Run History**, **Custom Challenges**, **Practice** or **Save Editor** to open that tool directly. The game restarts to open a tool safely. Closing it loads the same edition through the intro.
+
+Tap a row or use the D-pad or left stick and **A**. In a tool, press **X** to switch screens and **B** to go back. Text entry and tool confirmations stay on top. Save & Exit and Continue work without enabling a mod. DS+ ignores the old Continuum switch.
 
 Open **Mods** and page with the shoulders. Tap a setting or press left/right to adjust it. Use **A Save** to write your mod changes. Advanced options open on the upper screen.
 
 - **Flash Seed** adds Daily Runs at character selection. The first attempt counts toward the streak. Repeats and dates earlier than your last attempt are practice. The countdown follows local midnight. Continue keeps the original run date. Daily Runs do not award regular unlocks.
-- **Basementory** records completed runs locally. Browse them in Atlas. New **Daily Practice** entries stay out of the Daily win total. Daily records and history stay separate from Steam progress.
-- **RainbowVision** offers flash and blink controls. **LAQ** uses files you select in **Save Management → Mod files → Import LAQ soundtrack**. Select one or more FLAC, WAV, Ogg Vorbis or MP3 tracks (up to 512 MiB each). DS+ skips existing filenames and copies tracks to `mods/LAQ/` for all editions. Save LAQ as enabled in Atlas and relaunch. Unmatched tracks use the game audio.
-- Atlas also includes Challenge Lab, GenesisConsole practice and the save editor. Export a recovery copy in DS+ and turn off automatic sync before experimenting with edits. Atlas can change the same progress that DS+ syncs.
+- **Basementory** records completed runs locally. Browse them in **Run History**. New **Daily Practice** entries stay out of the Daily win total. Daily records and history stay separate from Steam progress.
+- **RainbowVision** offers flash and blink controls. **LAQ** uses files you select in **Save Management → Mod files → Import LAQ soundtrack**. Select one or more FLAC, WAV, Ogg Vorbis or MP3 tracks (up to 512 MiB each). DS+ skips existing filenames and copies tracks to `mods/LAQ/` for all editions. Save LAQ as enabled in **Mods** and relaunch. Unmatched tracks use the game audio.
+- **Custom Challenges** opens Challenge Lab. **Practice** opens GenesisConsole. **Save Editor** warns that edits can sync to Steam and selects **Back** by default. Export a recovery copy in DS+ and turn off automatic sync before experimenting with edits. Choose **Open Editor** to continue.
 
-On the lower screen, **Atlas → Mods → Presets** applies a preset to the current draft. Confirm replacement of custom settings above. Choose **Save changes** to persist it. Back keeps the draft open for individual adjustments.
+On the lower screen, **Mods & Extras → Mods → Presets** applies a preset to the current draft. Confirm replacement of custom settings above. Choose **Save changes** to persist it. Back keeps the draft open for individual adjustments.
 
-If DS+ closes during a multi-file Atlas save, reopen it on the same storage. DS+ keeps a completed edit or restores the previous files together. If recovery stops, preserve the entire saves folder, including hidden files, and check free space and storage access before retrying.
+If DS+ closes during a multi-file save edit, reopen it on the same storage. DS+ keeps a completed edit or restores the previous files together. If recovery stops, preserve the entire saves folder, including hidden files, and check free space and storage access before retrying.
 
-**Character recovery** is separate from your main recovery copy. At the title, open **Save Management → Mod files → Open mod files**. The game closes while you manage files. Choose the edition, then **The Gone recovery** or **Bumba recovery** (expansions only) to export current progress or review the previous backup. Keep the filename. Choose **Import character recovery** to preview and confirm a restore. Back reopens the original edition. Steam and Flash exports exclude these files. After a Flash export, save pending character edits in Atlas using the IsaacRecomp format.
+**Character recovery** is separate from your main recovery copy. At the title, open **Save Management → Mod files → Open mod files**. The game closes while you manage files. Choose the edition, then **The Gone recovery** or **Bumba recovery** (expansions only) to export current progress or review the previous backup. Keep the filename. Choose **Import character recovery** to preview and confirm a restore. Back reopens the original edition. Steam and Flash exports exclude these files. After a Flash export, save pending character edits in **Save Editor** using the IsaacRecomp format.
 
 **Mod compatibility in 0.2.0** — WideSaac, StatOn, BaseTime, PillLog and Itemnomicon use the full upper HUD because their overlays or layout do not fit the lower strip. Your display setting stays saved. Custom bindings take priority over the GenesisConsole Back and Minimap+ left-stick shortcuts.
 
-For Steam achievements, play with mods off. All enabled mods count, including cosmetic ones. Atlas save edits alone cannot earn an achievement. Continuing a modded suspension excludes new Steam achievement candidates for the rest of that app session. Previously queued awards can still sync. Steam Cloud saves have separate controls.
+For Steam achievements, play with mods off. All enabled mods count, including cosmetic ones. Save edits alone cannot earn an achievement. Continuing a modded suspension excludes new Steam achievement candidates for the rest of that app session. Previously queued awards can still sync. Steam Cloud saves have separate controls.
 
 If Continue fails after a mod change, re-enable the original mods and relaunch. Daily Runs require Flash Seed and custom challenges require Challenge Lab. DS+ keeps the suspended run when a required mod is missing.
 

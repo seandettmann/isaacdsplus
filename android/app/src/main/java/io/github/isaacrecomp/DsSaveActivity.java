@@ -446,7 +446,7 @@ public final class DsSaveActivity extends Activity {
                 }catch(Exception ex){failed++;}
             }
             done("LAQ • "+copied+" copied, "+existing+" already present, "+failed+
-                    " unsupported or failed. Enable LAQ in Atlas → Mods, save and relaunch.");
+                    " unsupported or failed. Enable LAQ in Mods & Extras → Mods, save and relaunch.");
         });
     }
     @Override protected void onActivityResult(int code,int result,Intent data){

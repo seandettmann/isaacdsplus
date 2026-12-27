@@ -1,0 +1,136 @@
+--- a/rt/main.cpp
++++ b/rt/main.cpp
+@@ -15,6 +15,7 @@
+ #include "ds_mod_policy.h"
+ #include "atlas/app.h"
+ #include "atlas/atlas_run.h"
++#include "ds_extras.h"
+ #ifdef __ANDROID__
+ #include <jni.h>
+ #include "thor_split_policy.h"
+@@ -923,9 +924,8 @@
+ #ifdef __ANDROID__
+     // Internal restart arguments are one-shot. Keep real --game overrides intact.
+     int titleAction = 0;
+-    const bool openAtlas = forcedGame.rfind("ds-atlas:", 0) == 0;
++    atlasEnv.directTool = isaac_ds::takeExtra(forcedGame);
+     const bool pickEdition = forcedGame == "ds-editions";
+-    if (openAtlas) forcedGame.erase(0, 9);
+     if (pickEdition) forcedGame.clear();
+     const bool installed = forcedGame.rfind("ds-installed:", 0) == 0;
+     if (installed) forcedGame.erase(0, 13);
+@@ -938,7 +938,7 @@
+         if (win && !headless) {
+             if (installed && forcedGame == found[choice].g->tag)
+                 saveIniValue(base + "isaac.ini", "game", forcedGame);
+-            if (openAtlas) {
++            if (!atlasEnv.directTool.empty() && forcedGame == found[choice].g->tag) {
+                 if (!atlas::atlasRun(win, atlasEnv)) {
+                     SDL_GL_DeleteContext(gl); SDL_DestroyWindow(win); SDL_Quit(); return 0;
+                 }
+@@ -2286,7 +2286,7 @@
+             if (running && title.showing && th > 0) {
+                 const int action = javaTitleAction(cur && cur->thor.titleMenu && cur->thor.titleOptions ? generation : 0);
+                 isaac_ds::lowerTitleFocus = action == -1;
+-                if (cur && cur->thor.titleMenu && !active && (action == 1 || action == 2)) {
++                if (cur && cur->thor.titleMenu && !active && (isaac_ds::extraTool(action) || action == 2)) {
+                     titleAction = action;
+                     running = false;
+                 }
+@@ -2490,7 +2490,7 @@
+ #ifdef __ANDROID__
+     // Use upstream's process boundary only after the logic thread and save flush.
+     if (titleAction && !fl::g_restartRequest) {
+-        const std::string target = titleAction == 1 ? "ds-atlas:" + gameTag :
++        const std::string target = titleAction != 2 ? isaac_ds::extraTarget(titleAction,gameTag) :
+                 found.size() > 1 ? "ds-editions" : "ds-download";
+         javaVoid("restartApp", target.c_str());
+     }
+--- a/rt/atlas/app.h
++++ b/rt/atlas/app.h
+@@ -15,6 +15,7 @@
+
+ // where things are (main.cpp fills it)
+ struct Env {
++    std::string directTool; // DS+ enters one tool without the room.
+     std::string base, modsDir, savesDir;   // each ending in a separator
+     std::vector<std::string> games;        // the games found: og / wotl / eternal
+     std::string modsForced;                // isaac.ini's "mods =" (it decides which mods are on; "" none)
+--- a/rt/atlas/atlas.cpp
++++ b/rt/atlas/atlas.cpp
+@@ -77,9 +77,10 @@
+
+ // ---- sections
+ void App::go(const std::string& id, const std::string& reveal) {
++    if (id == "saves" && !env.directTool.empty() && env.directTool != id) return;
+     auto it = secs.find(id);
+     if (it == secs.end()) { toast(0, "This part of the Atlas comes in the game soon: for now, open <b>tools/atlas.html</b>.", 3.4); return; }
+-    bool fromRoom = current.empty();
++    bool fromRoom = current.empty() && env.directTool.empty();
+     current = id; helpOpen = false; openT = fromRoom ? now : -1;
+     if (!it->second->ready) it->second->ready = true;
+     it->second->enter(*this);
+--- a/rt/atlas/atlas_run.cpp
++++ b/rt/atlas/atlas_run.cpp
+@@ -37,6 +37,7 @@
+     Ui& ui = app.ui;
+ #ifdef __ANDROID__
+     AtlasDisplay display;
++    if (!env.directTool.empty()) app.go(env.directTool);
+ #endif
+ #ifdef __SWITCH__
+     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+@@ -224,6 +225,7 @@
+         in.mx = mx; in.my = my; in.down = down; in.touch = touch; in.pad = padMode;
+ #ifdef __ANDROID__
+         if (display.input(app, in)) changed = true;
++        if (!env.directTool.empty() && app.current.empty()) break;
+ #endif
+         if (any) changed = true;
+         if (changed || app.wantsFrames()) {
+@@ -235,6 +237,7 @@
+             app.g.begin(sw, shh, ss);
+             bool stay = app.frame(in);
+ #ifdef __ANDROID__
++            if (!env.directTool.empty() && app.current.empty()) stay = false;
+             if (stay) display.update(app);
+ #endif
+             const std::vector<IRect>& d = app.g.end();
+--- a/rt/atlas/sec_mods.cpp
++++ b/rt/atlas/sec_mods.cpp
+@@ -206,6 +206,8 @@
+             if (n.size() < 5 || lower(n.substr(n.size() - 4)) != ".mod") continue;
+             std::string t; if (!a.readFile(a.env.modsDir + n, t)) continue;
+             Mod m; if (!parseMod(t, m)) continue;
++            // Existing settings round-trip with unlisted sections, outside presets.
++            if (m.id == "continuum") continue;
+             bool dup = false; for (auto& o : builtin) dup |= o.id == m.id;
+             if (!dup) builtin.push_back(m);
+         }
+@@ -569,10 +571,10 @@
+         const J& ia = D()["IN_ATLAS"];
+         if (ia.has(m.id) && !ia[m.id].str().empty()) {
+             y += 16;
+-            if (draw && btn(u, hid("md.d.go"), Rect(x, y, w, btnH(0)), "Open in Atlas", B_DARK)) {
++            if (draw && btn(u, hid("md.d.go"), Rect(x, y, w, btnH(0)), "Open tool", B_DARK)) {
+                 std::string to = ia[m.id].str();
+                 if (a.secs.count(to)) { open = -1; a.close(true); a.go(to); }
+-                else a.toast(0, "This part of the Atlas comes in the game soon: for now, open <b>tools/atlas.html</b>.", 3.4);
++                else a.toast(0, "This tool is unavailable.", 3.4);
+             }
+             y += btnH(0);
+         }
+--- a/rt/mods.cpp
++++ b/rt/mods.cpp
+@@ -213,6 +213,11 @@
+             if (it != txt.end()) for (auto& o : it->second.opts) { if (!m.options.count(o.first)) m.optKeys.push_back(o.first); m.options[o.first] = o.second; }
+         }
+         m.enabled = std::find(want.begin(), want.end(), m.id) != want.end();
++#ifdef __ANDROID__
++        // Native Save & Exit owns Continuum. Ignore a legacy toggle without
++        // rewriting the player's settings or marking a stock run as modded.
++        if (m.id == "continuum") m.enabled = false;
++#endif
+         if (m.enabled && !m.known) { logf("mods: %s (%s) needs \"%s\", which this version of the program doesn't have: not loaded\n", m.name.c_str(), n.c_str(), m.engine.c_str()); m.enabled = false; }
+         // (one mod per engine: the first one listed in the folder)
+         if (m.enabled) for (auto& o : g_mods) if (o.enabled && o.engine == m.engine) { logf("mods: %s and %s both use \"%s\": only %s is on\n", o.name.c_str(), m.name.c_str(), m.engine.c_str(), o.name.c_str()); m.enabled = false; }

@@ -45,14 +45,19 @@ public:
         LowerPage p;
         p.key = p.icon = a.current;
         if (a.current.empty()) {
-            p.title = "Atlas";
-            p.rows = {"Mods","Challenge Lab","Basementory","GenesisConsole","Save Editor"};
+            p.title = "Mods & Extras";
+            p.rows = {"Mods","Custom Challenges","Run History","Practice","Save Editor"};
             p.choose = [&a](int i,int dir) {
                 static const char* ids[] = {"mods","challenges","runs","genesis","saves"};
                 if (!dir) a.go(ids[i]);
                 return false;
             };
-        } else a.secs.at(a.current)->lowerMenu(a,p);
+        } else {
+            a.secs.at(a.current)->lowerMenu(a,p);
+            if (p.title=="Challenge Lab") p.title="Custom Challenges";
+            if (p.title=="Basementory") p.title="Run History";
+            if (p.title=="GenesisConsole") p.title="Practice";
+        }
         return p;
     }
     // Nonzero taps are 1 + y * 640 + x in the same coordinates as the artwork.

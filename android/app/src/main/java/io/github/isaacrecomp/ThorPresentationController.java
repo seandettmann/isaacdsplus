@@ -367,11 +367,10 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                 saves=new DsSaveMenu(activity,savePanel,titleEdition,()->{
                     closeSaves();
                     menu.settings();
-                    menu.move(1);
                 });
             },()->{
                 if(canOpen()){
-                    returnToSettings=2;
+                    returnToSettings=1;
                     activity.startActivity(new android.content.Intent(activity,DsSettingsActivity.class));
                 }
             },()->{

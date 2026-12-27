@@ -11,28 +11,28 @@ Use disposable progress and turn off automatic Cloud and achievement uploads. Re
 - [ ] On a disposable 0.1.0 installation, suspend in a cleared room before upgrading. Compare edition, floor, room, character, pickups and items after Continue. Close and reopen to confirm successful consumption.
 - [ ] Export progress on 0.1.0. Install over it without uninstalling. Launch offline and check each installed edition, backups, undo, suspended rooms, controller remaps, display settings and map preferences.
 - [ ] Cold start with one edition and then several. Expect the intro and title without a chooser. With multiple editions use Options → Switch Edition, then verify the choice survives a cold start.
-- [ ] From title Options open Atlas. Close Atlas and check that the same edition loads with any approved changes. Repeat with no changes. Verify no title shortcut during a run.
+- [ ] From More Options open Mods & Extras. Select a tool, close it and check that the same edition loads with any approved changes. Repeat with no changes. Verify no title shortcut during a run.
 - [ ] Check Options, save details, Display & Map, Cocoon, achievements and setup dialogs for clipped handwriting, legible counts and arrow focus. Test long filenames and non-Latin account names.
-- [ ] Verify Atlas is available with one edition. Visit all five tools with the D-pad and touch. Check the chevron, shoulder paging, X focus and B back. Confirm dialogs block lower input and the upper screen receives each press once.
-- [ ] Detach and reconnect the lower display in Atlas and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
+- [ ] Verify Mods & Extras is available with one edition. Visit all five tools with the D-pad and touch. Check the chevron, shoulder paging, X focus and B back. Confirm dialogs block lower input and the upper screen receives each press once.
+- [ ] Detach and reconnect the lower display in a tool and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
 - [ ] Compare the same room with split HUD, upper HUD and several mods enabled. Record FPS, p95/p99 frame times and visible stalls. Repeat after wake.
 
-### Atlas and recovery
+### Mods & Extras and recovery
 
 - [ ] **Mods** — apply a preset, adjust StatOn opacity, cancel replacing the custom draft, save and reopen. Verify toggles, ranges, choices and paging.
 - [ ] **Challenge Lab** — create a slot, change goal, character, treasure and hard mode. Edit name, items and rules on top. Cancel leaving and check the draft. Test forced Bumba and The Gone activation, then verify the mods turn off when the challenge ends.
 - [ ] **Basementory** — check empty history, filters, reset, search, statistics and file actions. Change retention limits only on disposable history.
 - [ ] **GenesisConsole** — visit each category and Settings. Confirm switching categories clears the previous search.
 - [ ] **Save Editor** — visit all seven tabs. Change both characters in Wrath, cancel Another save, export Flash and confirm character changes remain pending. Save for IsaacRecomp, reopen and check both characters with their mods disabled.
-- [ ] **Atlas recovery** — on disposable private and shared storage, verify a combined save survives relaunch. With a partially committed test fixture, check that the main save and both characters revert together before Cloud preview. Keep all files if recovery stops.
+- [ ] **Save Editor recovery** — on disposable private and shared storage, verify a combined save survives relaunch. With a partially committed test fixture, check that the main save and both characters revert together before Cloud preview. Keep all files if recovery stops.
 - [ ] **Title → Save Management → Mod files** — export both characters. Change a flag, review a backup, cancel, then restore the matching copy. Verify wrong-edition rejection, an unchanged main save, no Bumba in Original and Back reopening the original edition.
 - [ ] **LAQ** — cancel the picker, select multiple tracks, repeat for duplicates and check counts. Test private and shared storage separately. Enable LAQ, save, relaunch and verify matching and fallback audio.
 
 ### Gameplay
 
 - [ ] With disposable unlocked characters, run Bumba and The Gone separately with Basementory, Continuum, StatOn, BaseTime, PillLog and Itemnomicon. Confirm character, items and timer after Continue. A failed save must keep tracking the same run.
-- [ ] While paging through Atlas, sleep and wake the device, then disconnect and reconnect the lower display. A tap started before disconnect must never select an item after wake. Check the arrow and both page controls.
-- [ ] Enable Flash Seed and Basementory. Start a Daily Run by controller and by touch. Check the countdown, Stats, first-attempt streak and practice replay. Suspend and continue in a cleared room. Verify one entry per attempt, Daily Practice on replay, one streak decision and unchanged stock unlocks. A practice win must leave Atlas Daily wins unchanged.
+- [ ] While paging through Mods, sleep and wake the device, then disconnect and reconnect the lower display. A tap started before disconnect must never select an item after wake. Check the arrow and both page controls.
+- [ ] Enable Flash Seed and Basementory. Start a Daily Run by controller and by touch. Check the countdown, Stats, first-attempt streak and practice replay. Suspend and continue in a cleared room. Verify one entry per attempt, Daily Practice on replay, one streak decision and unchanged stock unlocks. A practice win must leave Daily wins unchanged.
 - [ ] Disable Flash Seed or Challenge Lab after suspending the corresponding run. Verify the file survives a failed restore. Re-enable and resume. Check character inventory for duplicated starting items.
 - [ ] In Rebind Controls capture Back, left stick, X and Y with GenesisConsole, WideSaac and Flash Seed enabled. Check simultaneous buttons and releases. The seed panel and Daily Run must never launch together.
 - [ ] Check left/right wrap on Secrets, button icons, remaps, pause and held fire through doors, floor changes and boss intros. Check released charges and touch shooting. Bind Pause to Back and left-stick click against GenesisConsole and Minimap+.

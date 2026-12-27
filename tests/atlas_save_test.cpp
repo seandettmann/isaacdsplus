@@ -72,6 +72,7 @@ static void testLower(const atlas::Env& env) {
     render();
     auto mods=lower.page(app);
     assert(mods.rows.size()>5);
+    for(const auto& row:mods.rows) assert(row.find("Continuum")==std::string::npos);
     assert(!tap(320,45) && !tap(110,91) && !tap(639,558));
     assert(tap(500,91) && key(atlas::N_TABL));
     assert(key(atlas::N_TABR) && tap(350,91));
@@ -201,6 +202,17 @@ int main(){
     atlas::Env env;
     env.base="./";env.modsDir="mods/";env.savesDir="saves/";
     env.platform="android";env.touchFirst=true;env.games={"og","wotl","eternal"};
+    for(auto id:{"mods","runs","challenges","genesis","saves"}){
+        auto direct=env;
+        direct.directTool=id;
+        atlas::App tool(direct);
+        tool.go(id);
+        assert(tool.current==id && tool.openT<0);
+        if(direct.directTool!="saves"){
+            tool.go("saves");
+            assert(tool.current==id);
+        }
+    }
     testLower(env);
     // On POSIX a directory can open successfully and fail on the first read.
     assert(!fl::platformCopyFile("saves","failed-migration"));

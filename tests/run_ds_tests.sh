@@ -6,7 +6,7 @@ bin=$(mktemp -d)
 bin=$(cd "$bin" && pwd -P)
 trap 'rm -rf "$bin"' EXIT
 run_policies() {
-    for t in ds_mod_policy ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy thor_title_visit ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
+    for t in ds_extras ds_mod_policy ds_frame_timing thor_map_layout thor_map_motion thor_split_policy thor_hud_policy thor_preview_policy thor_title_visit ds_achievement_observer ds_save_backup ds_feedback ds_display_settings ds_map_settings thor_pixels; do
         "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -Irt "tests/${t}_test.cpp" -o "$bin/$t"
         "$bin/$t"
     done

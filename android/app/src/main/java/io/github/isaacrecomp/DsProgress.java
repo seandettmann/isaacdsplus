@@ -22,7 +22,7 @@ final class DsProgress {
     }
     static void requireStable(File dir) throws IOException {
         if(new File(dir,".ds-group").exists())
-            throw new IOException("Open DS+ to finish recovering the interrupted Atlas save.");
+            throw new IOException("Open DS+ to finish recovering the interrupted save edit.");
     }
     static byte[] read(File file, int limit) throws IOException {
         try (FileInputStream in = new FileInputStream(file); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
