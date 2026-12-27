@@ -40,9 +40,13 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     }
     volatile boolean multipleEditions;
     private final AtomicInteger titleAction = new AtomicInteger();
-    int takeTitleAction() {
+    private volatile DsTitleFocus titleFocus;
+    int takeTitleAction(int optionsGeneration) {
         int action = titleAction.getAndSet(0);
-        return titleActive ? action : 0;
+        DsTitleFocus focus=titleFocus;
+        if(!titleActive || focus==null)return 0;
+        focus.options=optionsGeneration==generation;
+        return action!=0 ? action : focus.lower() ? -1 : 0;
     }
     private volatile boolean titleActive;
     private int[] titleInk;
@@ -80,15 +84,20 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     private int returnToSettings;
     boolean menuMotion(android.view.MotionEvent event){
         if(!event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK))return false;
-        int step=menuAxis.step(event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y),
-                event.getAxisValue(android.view.MotionEvent.AXIS_Y));
+        float hat=event.getAxisValue(android.view.MotionEvent.AXIS_HAT_Y);
+        float y=event.getAxisValue(android.view.MotionEvent.AXIS_Y);
         if(saves!=null){
-            saves.panel.move(step);
+            saves.panel.move(menuAxis.step(hat,y));
             return true;
         }
-        if(!titleActive || presentation==null || presentation.menu==null || !presentation.menu.isOpen())return false;
-        presentation.menu.move(step);
-        return true;
+        if(!titleActive || presentation==null || presentation.menu==null)return false;
+        float x=event.getAxisValue(android.view.MotionEvent.AXIS_X);
+        DsTitleMenu menu=presentation.menu;
+        int step=menu.focus.step(hat,x,y);
+        boolean neutral=Math.abs(hat)<.35f && Math.abs(y)<.35f && Math.abs(x)<.35f;
+        boolean taken=menu.motion(step,neutral);
+        // Forward centered samples so SDL can release a previously held direction.
+        return taken && !(neutral && Math.abs(event.getAxisValue(android.view.MotionEvent.AXIS_HAT_X))<.35f);
     }
     private void closeSaves(){
         if(saves==null)return;
@@ -192,7 +201,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
     }
     private void close() {
         closeSaves();
-        titleActive=false;titleAction.set(0);titleInk=null;
+        titleActive=false;titleAction.set(0);titleInk=null;titleFocus=null;
         invalidateFrames();
         // Old views may receive a final ACTION_UP after a display swap.
         atlasTap=new AtomicInteger();
@@ -280,6 +289,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         private void hideMenu(){
             if(presentation==this)closeSaves();
             if(menu!=null && menu.getVisibility()==View.VISIBLE){
+                titleFocus=null;
                 menu.hide();
                 if(getWindow()!=null)getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
             }
@@ -389,6 +399,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         }
 
         private void showPhoto(Frame f) {
+            menu.photo(-1-f.token);
             clearPhoto();
             drawToken = 0;
             image.setImageDrawable(null);
@@ -402,7 +413,8 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
         private void showMenu(){
             if(canOpen() && getWindow()!=null){
                 savePanel.art(titleInk);
-                menu.show(titleInk,multipleEditions);
+                menu.show(multipleEditions);
+                titleFocus=menu.focus;
                 if(returnToSettings!=0){
                     menu.settings();
                     menu.move(returnToSettings);

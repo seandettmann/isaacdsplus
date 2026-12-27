@@ -167,3 +167,17 @@ bool dsRunMouse(double x, double y, int type) {
     pressedRun.clear();
     return true;
 }
+
+// Options is the top-row button to the right of Start on the main parchment.
+// Flash button IDs differ by edition. Exclude sheets and other menu pages.
+static bool dsTitleOptions() {
+    if (g_inGame || g_uiOpen || g_modalBtn || !g_focus || g_focus->removed ||
+        g_focus->kind != OK_BUTTON) return false;
+    auto* sheet = optionsSheet();
+    if (sheet && sheet->cur > 1) return false;
+    auto* start = startButton();
+    if (!start || start == g_focus || start->parent != g_focus->parent) return false;
+    auto r = stageBounds(start);
+    if (!r.valid()) r = hitStageBounds(static_cast<ButtonObj*>(start));
+    return r.valid() && g_focusRect.x0 > r.x1 && g_focusRect.y0 < r.y1 && g_focusRect.y1 > r.y0;
+}

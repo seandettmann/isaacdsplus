@@ -135,22 +135,29 @@ final class DsMenuArt {
 
     // Trimmed letters from the pinned setup labels (x, label row, width).
     // Preserve the 64px line box so the hand-drawn baselines stay intact.
-    private static final String LETTERS = "ABCDEFGHILMNORSTUW…";
+    private static final String LETTERS = "ABCDEFGHILMNORSTUW…KPVY";
     private static final int[][] GLYPHS = {
         {754,2,21}, {1906,15,21}, {715,2,35}, {920,4,36}, {863,2,32},
         {1009,1,44}, {767,0,28}, {1024,0,25}, {754,0,10}, {899,2,21},
         {1205,0,36}, {798,0,39}, {865,1,36}, {754,3,38}, {713,0,39},
-        {713,3,37}, {714,1,29}, {923,0,47}, {1944,11,34}
+        {713,3,37}, {714,1,29}, {923,0,47}, {1944,11,34},
+        {859,5,28}, {866,4,37}, {1455,5,23}, {795,3,30}
     };
 
-    static boolean lettering(Sheet sheet, String text, int x, int y, float scale, boolean centered) {
+    static int letteringWidth(String text) {
         int width = 0;
         for (int i = 0; i < text.length(); i++) {
             char c = Character.toUpperCase(text.charAt(i));
             int index = LETTERS.indexOf(c);
-            if (index < 0 && c != ' ') return false;
+            if (index < 0 && c != ' ') return -1;
             width += index < 0 ? 14 : GLYPHS[index][2] + 4;
         }
+        return width;
+    }
+
+    static boolean lettering(Sheet sheet, String text, int x, int y, float scale, boolean centered) {
+        int width=letteringWidth(text);
+        if(width<0)return false;
         scale = Math.min(scale, (centered ? 605f : 554f) / Math.max(1, width));
         float left = centered ? x - width * scale / 2 : x;
         int half = Math.round(32 * scale);

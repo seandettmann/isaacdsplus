@@ -1,5 +1,8 @@
 #pragma once
+#include <atomic>
 namespace isaac_ds {
+// Published by the renderer. The logic thread retains the upper selection.
+inline std::atomic<bool> lowerTitleFocus{false};
 // Menu subpages use the same root frame. Keep the selected photo through
 // loading and display changes until the first playable snapshot arrives.
 struct TitleVisit {

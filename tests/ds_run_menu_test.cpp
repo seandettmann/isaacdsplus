@@ -65,6 +65,25 @@ int main() {
     bounds[&other]={427,620,694,696};
     updateRunLabel(false);
     assert(!runLabel && ensureFocus(candidates())->d==&anchor);
+    // The real title's Options sits on the right of Start. Keep it selected
+    // while Android owns the lower arrow, with or without a suspended run.
+    bounds[&other]={1280,459,1496,509};
+    padNavEvent(NAV_RIGHT);
+    assert(g_focus==&other);
+    g_focusShown=true; g_focusShow=&other; g_focusRect=bounds[&other];
+    Snapshot snap;
+    menuUiFill(snap);
+    assert(snap.thor.titleOptions && snap.focusOn);
+    isaac_ds::lowerTitleFocus=true;
+    menuUiFill(snap);
+    assert(snap.thor.titleOptions && !snap.focusOn && !snap.focusUid && g_focus==&other);
+    isaac_ds::lowerTitleFocus=false;
+    menuUiFill(snap);
+    assert(snap.focusOn && g_focus==&other);
+    g_modalBtn=&anchor; assert(!dsTitleOptions()); g_modalBtn=nullptr;
+    g_inGame=true; assert(!dsTitleOptions()); g_inGame=false;
+    bounds[&other]={427,620,694,696};
+    g_focusRect=bounds[&other];assert(!dsTitleOptions());
     choice="Continue";
     updateRunLabel(false);
     auto r=stageBounds(runLabel);

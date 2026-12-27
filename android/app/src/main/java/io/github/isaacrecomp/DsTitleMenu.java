@@ -4,7 +4,9 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
-import android.graphics.Color;
+import android.graphics.Path;
+import android.animation.ValueAnimator;
+import android.view.animation.LinearInterpolator;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -15,21 +17,25 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
+
 
 /** Lower-display touch layer. Hidden and non-interactive outside the title. */
 final class DsTitleMenu extends FrameLayout {
     interface Launch { void request(int action); }
     private final Launch launch;
+    final DsTitleFocus focus=new DsTitleFocus();
+    private final Path noteArrow=new Path();
     private int count;
-    private final String[] labels={"Settings","Atlas","Save Management","Display & Map","Cocoon Integration","Switch Edition","Back"};
     private final ImageView options;
     private final LinearLayout panel;
     private final Runnable saves, display, cocoon;
-    private final android.graphics.Path arrow=new android.graphics.Path();
-    private final Paint arrowInk=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private int selection;
+    private final Path outline=new Path(), pin=new Path();
+    private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Bitmap[] words=new Bitmap[DsPhotoLayout.ACTIONS.length];
+    private final ValueAnimator transition=ValueAnimator.ofFloat(0,1);
+    private int selection,photoIndex;
     private boolean open;
+    private float progress;
 
     DsTitleMenu(Context context,Launch launch,Runnable saves,Runnable display,Runnable cocoon){
         super(context);
@@ -37,30 +43,73 @@ final class DsTitleMenu extends FrameLayout {
         this.saves=saves;
         this.display=display;
         this.cocoon=cocoon;
-        options=new ImageView(context);
-        options.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        options.setImageBitmap(optionsNote());
+        Bitmap ink=BitmapFactory.decodeResource(getResources(),R.drawable.ds_setup_ink);
+        if(ink!=null && (ink.getWidth()!=2048 || ink.getHeight()!=2048)) {
+            ink.recycle();
+            ink=null;
+        }
+        Bitmap more=optionsNote(ink),back=word(ink,"Back",1.53f,230);
+        for(int i=0;i<words.length;i++)words[i]=word(ink,DsPhotoLayout.ACTIONS[i],.96f,448);
+        if(ink!=null)ink.recycle();
+        options=new ImageView(context){
+            final android.graphics.drawable.Drawable paper=context.getDrawable(R.drawable.ds_options_paper);
+            @Override protected void onDraw(Canvas canvas){
+                canvas.save();
+                canvas.translate(getPaddingLeft(),getPaddingTop());
+                canvas.scale((getWidth()-getPaddingLeft()-getPaddingRight())/350f,
+                        (getHeight()-getPaddingTop()-getPaddingBottom())/170f);
+                paper.setBounds(0,0,350,170);
+                paper.draw(canvas);
+                paint.setAlpha(Math.round(255*Math.abs(1-2*progress)));
+                if(progress<.5f)canvas.drawBitmap(more,0,0,paint);
+                else{
+                    canvas.rotate(-3.3f,175,85);
+                    canvas.drawBitmap(back,(350-back.getWidth())/2f,88-back.getHeight()/2f,paint);
+                }
+                canvas.restore();
+            }
+        };
         options.setContentDescription("More Options");
-        options.setOnClickListener(v->toggle(!open));
+        options.setOnClickListener(v->toggle(!open,true));
         addView(options,new LayoutParams(1,1,Gravity.BOTTOM|Gravity.RIGHT));
         panel=new LinearLayout(context);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackgroundColor(0xfff2e6d5);
         addView(panel,new LayoutParams(1,1,Gravity.CENTER));
-        setOnClickListener(v->toggle(false));
+        setOnClickListener(v->{if(open)toggle(false,true);});
+        transition.setInterpolator(new LinearInterpolator());
+        transition.addUpdateListener(a->position((float)a.getAnimatedValue()));
+        position(0);
         setVisibility(GONE);
     }
-    // Compose once per presentation from the pinned setup sheet (LOCAL, DETAILS, STEAM).
-    private Bitmap optionsNote(){
+
+    private Bitmap word(Bitmap ink,String value,float scale,int limit){
+        String text=value.toUpperCase(java.util.Locale.ROOT);
+        int width=DsMenuArt.letteringWidth(text);
+        scale=Math.min(scale,limit/(float)width);
+        Bitmap b=Bitmap.createBitmap(Math.round(width*scale)+2,Math.round(64*scale)+4,Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(b);
+        Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        if(ink!=null){
+            brush.setColorFilter(new PorterDuffColorFilter(0xff45332b,PorterDuff.Mode.SRC_IN));
+            DsMenuArt.lettering((sx,sy,sw,sh,x,y,w,h)->canvas.drawBitmap(ink,
+                    new Rect(sx,sy,sx+sw,sy+sh),new Rect(x,y,x+w,y+h),brush),
+                    text,b.getWidth()/2,b.getHeight()/2,scale,true);
+        }else{
+            brush.setTypeface(DsType.face(getContext(),true));
+            brush.setColor(0xff45332b);
+            brush.setTextSize(b.getHeight()*.72f);
+            brush.setTextScaleX(Math.min(1,(b.getWidth()-4)/brush.measureText(text)));
+            canvas.drawText(text,2,b.getHeight()*.75f,brush);
+        }
+        return b;
+    }
+
+    private Bitmap optionsNote(Bitmap ink){
         Bitmap note=Bitmap.createBitmap(350,170,Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(note);
-        android.graphics.drawable.Drawable paper=getContext().getDrawable(R.drawable.ds_options_paper);
-        paper.setBounds(0,0,350,170);
-        paper.draw(canvas);
         canvas.rotate(-3.3f,175,85);
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        Bitmap ink=BitmapFactory.decodeResource(getResources(),R.drawable.ds_setup_ink);
-        if(ink!=null && ink.getWidth()==2048 && ink.getHeight()==2048){
+        if(ink!=null){
             int[][] letters={{864,1454,39},{865,1646,39},{791,1646,39},{753,1390,13},
                              {864,1454,39},{797,1390,41},{712,1390,40}};
             paint.setColorFilter(new PorterDuffColorFilter(0xff45332b,PorterDuff.Mode.SRC_IN));
@@ -83,16 +132,7 @@ final class DsTitleMenu extends FrameLayout {
             paint.setTextSize(48);
             canvas.drawText("OPTIONS",175,126,paint);
         }
-        if(ink!=null)ink.recycle();
         return note;
-    }
-    private TextView text(String value){
-        TextView view=new TextView(getContext());
-        view.setGravity(Gravity.CENTER);
-        view.setTextColor(0xff453736);
-        view.setTypeface(DsType.face(getContext(),true));
-        view.setText(value.toUpperCase(java.util.Locale.ROOT));
-        return view;
     }
     @Override protected void onMeasure(int ws,int hs){
         int w=MeasureSpec.getSize(ws),h=MeasureSpec.getSize(hs);
@@ -105,82 +145,116 @@ final class DsTitleMenu extends FrameLayout {
         options.getLayoutParams().width=Math.max(minTouch,noteWidth+inset);
         options.getLayoutParams().height=targetHeight;
         options.setPadding(0,targetHeight-noteHeight-inset,inset,inset);
-        int width=Math.min(w*9/10,h*4/5);
-        panel.getLayoutParams().width=width;
-        panel.getLayoutParams().height=width*4/5;
-        panel.setPadding(width/25,width/25,width/25,width/25);
-        for(int i=1;i<panel.getChildCount();i++){
-            TextView row=(TextView)panel.getChildAt(i);
-            row.setPadding(width/11,0,width/11,0);
-            row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,width*(count>6?.055f:.062f));
-            float measured=row.getPaint().measureText(row.getText().toString());
-            if(measured>width*.72f)row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-                    row.getTextSize()*width*.72f/measured);
-        }
+        DsPhotoLayout layout=new DsPhotoLayout(photoIndex,w,h);
+        panel.getLayoutParams().width=Math.round(layout.width);
+        panel.getLayoutParams().height=Math.round(layout.height);
+        panel.setTranslationX(layout.cx-w*.5f);
+        panel.setTranslationY(layout.cy-h*.5f);
+        panel.setRotation(layout.angle);
+        outline.reset();
+        outline.moveTo(layout.edge[0],layout.edge[1]);
+        for(int i=2;i<16;i+=2)outline.lineTo(layout.edge[i],layout.edge[i+1]);
+        outline.close();
+        pin.reset();
+        if(photoIndex<8)pin.addOval(w*.5f-194*layout.fit,h*.5f-2260*layout.fit,
+                w*.5f+194*layout.fit,h*.5f-1920*layout.fit,Path.Direction.CW);
+        float x=w-inset-noteWidth-noteWidth*.04f,y=h-inset-noteHeight*.5f,r=noteHeight*.12f;
+        noteArrow.reset();
+        noteArrow.moveTo(x-2*r,y-r);noteArrow.lineTo(x,y);
+        noteArrow.lineTo(x-2*r,y+r);noteArrow.lineTo(x-1.6f*r,y);noteArrow.close();
         super.onMeasure(ws,hs);
     }
-    // The heading uses the native display face. All actions use Atlas handwriting.
-    void show(int[] pixels,boolean multiple){
+
+    void photo(int index){
+        photoIndex=index;
+        requestLayout();
+    }
+    void show(boolean multiple){
         panel.removeAllViews();
-        count=multiple?labels.length:labels.length-1;
+        count=multiple?words.length:words.length-1;
         for(int i=0;i<count;i++){
-            String value=labels[i==count-1?labels.length-1:i];
-            View row;
-            Bitmap strip=null;
-            if(i==0 && pixels!=null && pixels.length>=640*96)
-                strip=Bitmap.createBitmap(pixels,0,640,640,96,Bitmap.Config.ARGB_8888);
-            if(strip!=null){
-                ImageView image=new ImageView(getContext());
-                image.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                image.setImageBitmap(strip);
-                row=image;
-            }else{
-                TextView label=text(value);
-                label.setSingleLine();
-                label.setIncludeFontPadding(false);
-                row=label;
-            }
-            row.setContentDescription(value);
+            final int index=i+1;
+            final Bitmap label=words[i];
+            View row=new View(getContext()){
+                final Path arrow=new Path();
+                @Override protected void onDraw(Canvas canvas){
+                    float scale=Math.min(getWidth()/486f,getHeight()/76f);
+                    scale=Math.min(scale,getWidth()/(label.getWidth()+80f));
+                    canvas.save();
+                    canvas.translate(getWidth()*.5f,getHeight()*.5f);
+                    canvas.scale(scale,scale);
+                    float left=-label.getWidth()*.5f;
+                    paint.setAlpha(255);
+                    canvas.drawBitmap(label,left,-label.getHeight()*.5f,paint);
+                    if(index==selection){
+                        arrow.reset();
+                        arrow.moveTo(left-38,-16);arrow.lineTo(left-8,0);
+                        arrow.lineTo(left-38,16);arrow.lineTo(left-32,0);arrow.close();
+                        paint.setColor(0xff45332b);
+                        canvas.drawPath(arrow,paint);
+                    }
+                    canvas.restore();
+                }
+            };
+            row.setContentDescription(DsPhotoLayout.ACTIONS[i]);
+            row.setOnClickListener(v->activate(index));
+            row.setOnFocusChangeListener((v,focused)->{if(focused && open)select(index);});
             if(android.os.Build.VERSION.SDK_INT>=26)row.setDefaultFocusHighlightEnabled(false);
-            final int index=i;
-            if(i>0){
-                row.setOnClickListener(v->activate(index));
-                row.setOnFocusChangeListener((v,focused)->{if(focused && open)select(index);});
-            }
             panel.addView(row,new LinearLayout.LayoutParams(-1,0,1));
         }
-        toggle(open);
+        select(1);
         setVisibility(VISIBLE);
     }
-    void settings(){toggle(true);}
-    void hide(){toggle(false);setVisibility(GONE);panel.removeAllViews();}
-    private void toggle(boolean value){
+    void settings(){toggle(true,false);}
+    void hide(){focus.reset();toggle(false,false);setVisibility(GONE);panel.removeAllViews();}
+    private void toggle(boolean value,boolean animate){
+        transition.cancel();
         open=value;
-        panel.setVisibility(open?VISIBLE:GONE);
-        setBackgroundColor(open?0x60261b18:Color.TRANSPARENT);
+        focus.panel(value);
         if(open)select(1);
+        options.setContentDescription(open?"Back":"More Options");
+        float target=open?1:0;
+        if(!animate || progress==target){position(target);return;}
+        transition.setFloatValues(progress,target);
+        transition.setDuration(Math.round(500*Math.abs(target-progress)));
+        transition.start();
+    }
+    private void position(float t){
+        progress=t;
+        float alpha=DsPhotoLayout.fade(2*t-1);
+        panel.setAlpha(alpha);
+        panel.setVisibility(alpha>0?VISIBLE:INVISIBLE);
+        options.invalidate();
+        invalidate();
     }
     @Override protected void dispatchDraw(Canvas canvas){
+        if(progress>0){
+            canvas.save();
+            canvas.clipPath(pin,android.graphics.Region.Op.DIFFERENCE);
+            int alpha=Math.round(255*DsPhotoLayout.fade(2*progress));
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeWidth(panel.getWidth()*.023f);
+            paint.setColor(0xff544c4c);paint.setAlpha(alpha);
+            canvas.drawPath(outline,paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xfff7eddb);paint.setAlpha(alpha);
+            canvas.drawPath(outline,paint);
+            canvas.restore();
+        }
         super.dispatchDraw(canvas);
-        if(!open || selection<1 || selection>=panel.getChildCount())return;
-        View row=panel.getChildAt(selection);
-        float x=panel.getLeft()+row.getLeft()+row.getWidth()*.04f;
-        float y=panel.getTop()+row.getTop()+row.getHeight()*.5f;
-        float r=row.getHeight()*.18f;
-        arrow.reset();
-        arrow.moveTo(x-r,y-r);arrow.lineTo(x+r,y);arrow.lineTo(x-r,y+r);
-        arrow.lineTo(x-r*.5f,y);arrow.close();
-        arrowInk.setColor(0xff453736);
-        canvas.drawPath(arrow,arrowInk);
+        if(focus.note()){
+            paint.setColor(0xff45332b);
+            canvas.drawPath(noteArrow,paint);
+        }
     }
     private void select(int index){
         selection=index;
-        invalidate();
+        for(int i=0;i<count;i++)panel.getChildAt(i).invalidate();
     }
     private void activate(int index){
-        if(!open)return;
-        toggle(false);
-        if(index==count-1)return;
+        if(!open || progress<1)return;
+        toggle(false,false);
         if(index==1)launch.request(1);
         if(index==2)saves.run();
         if(index==3)display.run();
@@ -189,23 +263,43 @@ final class DsTitleMenu extends FrameLayout {
     }
     boolean isOpen(){return open && getVisibility()==VISIBLE;}
     void move(int step){
-        int actions=count-1;
-        if(isOpen())select(1+Math.floorMod(selection-1+step,actions));
+        if(isOpen() && step!=0)select(DsPhotoLayout.move(selection,step,count));
+    }
+    boolean motion(int step,boolean neutral){
+        if(getVisibility()!=VISIBLE)return false;
+        boolean before=focus.note();
+        boolean taken=focus.motion(step,neutral);
+        if(before!=focus.note())invalidate();
+        if(open)move(step);
+        return taken;
     }
     boolean key(KeyEvent e){
         if(getVisibility()!=VISIBLE)return false;
         int code=e.getKeyCode();
-        if(!open && code!=KeyEvent.KEYCODE_MENU)return false;
+        if(!open && !focus.note() && code!=KeyEvent.KEYCODE_MENU){
+            if(code!=KeyEvent.KEYCODE_DPAD_DOWN || e.getAction()!=KeyEvent.ACTION_DOWN ||
+                    e.getRepeatCount()!=0 || !focus.direction(1))return false;
+            invalidate();
+            return true;
+        }
         if(code==KeyEvent.KEYCODE_VOLUME_UP || code==KeyEvent.KEYCODE_VOLUME_DOWN ||
                 code==KeyEvent.KEYCODE_VOLUME_MUTE)return false;
         if(e.isCanceled() || e.getAction()!=KeyEvent.ACTION_UP)return true;
         switch(code){
-            case KeyEvent.KEYCODE_MENU: toggle(!open);break;
-            case KeyEvent.KEYCODE_DPAD_UP: move(-1);break;
+            case KeyEvent.KEYCODE_MENU: toggle(!open,true);break;
+            case KeyEvent.KEYCODE_DPAD_UP:
+                if(open)move(-1);
+                else{focus.direction(-1);invalidate();}
+                break;
             case KeyEvent.KEYCODE_DPAD_DOWN: move(1);break;
             case KeyEvent.KEYCODE_BUTTON_A: case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER: activate(selection);break;
-            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B: toggle(false);break;
+            case KeyEvent.KEYCODE_ENTER:
+                if(open)activate(selection);else toggle(true,true);
+                break;
+            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_BUTTON_B:
+                if(open)toggle(false,true);
+                else{focus.direction(-1);invalidate();}
+                break;
             default: break;
         }
         return true;

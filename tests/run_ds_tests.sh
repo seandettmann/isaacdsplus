@@ -83,9 +83,12 @@ javac --release 17 -d "$bin" "$java_src/DsCocoonPackage.java" tests/DsCocoonPack
 java -cp "$bin" io.github.isaacrecomp.DsCocoonPackageTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsTitlePhotos.java" tests/DsTitlePhotosTest.java
 java -cp "$bin" io.github.isaacrecomp.DsTitlePhotosTest
+javac --release 17 -d "$bin" "$java_src/DsMenuAxis.java" "$java_src/DsTitleFocus.java" tests/DsTitleFocusTest.java
+java -cp "$bin" io.github.isaacrecomp.DsTitleFocusTest
 javac --release 17 -d "$bin" "$java_src/DsSaveNavigation.java" tests/DsSaveNavigationTest.java
 java -cp "$bin" io.github.isaacrecomp.DsSaveNavigationTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSetupTimer.java" tests/DsSetupTimerTest.java
 java -cp "$bin" io.github.isaacrecomp.DsSetupTimerTest
-javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" tests/DsMenuArtTest.java
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" tests/DsMenuArtTest.java "$java_src/DsPhotoLayout.java" tests/DsPhotoLayoutTest.java
 java -Djava.awt.headless=true -cp "$bin" io.github.isaacrecomp.DsMenuArtTest $(find android/app/src/main/res -name ds_setup_ink.png)
+java -Djava.awt.headless=true -cp "$bin" io.github.isaacrecomp.DsPhotoLayoutTest $(find android/app/src/main/res -name ds_setup_ink.png)

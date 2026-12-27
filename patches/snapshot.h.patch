@@ -16,7 +16,7 @@
      bool handCursor = false;   // the mouse is over something clickable (menuui.cpp)
 +#ifdef __ANDROID__
 +    struct ThorPreview {
-+        bool titleMenu = false, gameFrame = false;
++        bool titleMenu = false, titleOptions = false, gameFrame = false;
 +        uint32_t hudUid = 0, mapUid = 0, mapBitmapUid = 0;
 +        isaac_ds::HeartGrid hearts;
 +        isaac_ds::LowerHud strip;

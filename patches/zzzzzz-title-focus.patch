@@ -1,0 +1,71 @@
+--- a/rt/menuui.cpp
++++ b/rt/menuui.cpp
+@@ -7,6 +7,9 @@
+ // synthesized at run time (the text in the game's own HUD font) and placed in the display list, so they are drawn,
+ // scaled and layered like the rest of the game.
+ #include "menuui.h"
++#ifdef __ANDROID__
++#include "thor_title_visit.h"
++#endif
+ #include "mod_ui.h"
+ #include "mods.h"
+ #include "core.h"
+@@ -843,6 +846,7 @@
+     if (!f) return;
+ #ifdef __ANDROID__
+     if (f->d == runLabel && runArrow) {
++        if (isaac_ds::lowerTitleFocus) return;
+         runArrow->visible = true;
+         return; // keep the paper ink unchanged
+     }
+@@ -862,6 +866,16 @@
+     Value so = getMemK(Value((Object*)vm.root), intern("so"));
+     Value data = so.isObj() ? getMemK(so, intern("data")) : VUNDEF;
+     if (data.isObj()) { s.frog = truthy(getMemK(data, intern("frog"))); s.lefty = truthy(getMemK(data, intern("left"))); }
++#ifdef __ANDROID__
++    // Keep the original focus object so Up returns without a synthetic click.
++    s.thor.titleOptions = g_focusShown && dsTitleOptions();
++    if (!g_inGame && isaac_ds::lowerTitleFocus) {
++        s.focusOn = false;
++        s.focusUid = 0;
++        s.focusStrong = false;
++        return;
++    }
++#endif
+     s.focusOn = g_focusShown;
+     s.focusUid = g_focusShown && g_focusShow && !g_focusShow->removed ? g_focusShow->uid : 0;
+     s.focusStrong = s.focusUid && g_focus && g_focus == startButton();   // (the main menu's Start: the game's own deep red)
+--- a/rt/main.cpp
++++ b/rt/main.cpp
+@@ -324,6 +324,15 @@
+     jmethodID m = env->GetStaticMethodID(c, method, "(I)V");
+     if (m) env->CallStaticVoidMethod(c, m, (jint)arg);
+     env->DeleteLocalRef(c);
++}
++static int javaTitleAction(int optionsGeneration) {
++    JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv();
++    jclass c = activityClass(env);
++    jmethodID m = env->GetStaticMethodID(c,"dsTitleAction","(I)I");
++    int action = m ? env->CallStaticIntMethod(c,m,(jint)optionsGeneration) : 0;
++    if (env->ExceptionCheck()) { env->ExceptionClear(); action=0; }
++    env->DeleteLocalRef(c);
++    return action;
+ }
+ static bool javaThorCanAccept(int generation) {
+     JNIEnv* env = (JNIEnv*)SDL_AndroidGetJNIEnv(); jclass c = activityClass(env);
+@@ -2263,12 +2272,13 @@
+             if (title.showing && active) javaTitleLabels(generation,"",{});
+             if (cur) title.update(cur->thor.titleMenu, cur->gameplay);
+             if (running && title.showing && th > 0) {
+-                const int action = javaInt("dsTitleAction");
++                const int action = javaTitleAction(cur && cur->thor.titleMenu && cur->thor.titleOptions ? generation : 0);
++                isaac_ds::lowerTitleFocus = action == -1;
+                 if (cur && cur->thor.titleMenu && !active && (action == 1 || action == 2)) {
+                     titleAction = action;
+                     running = false;
+                 }
+-            }
++            } else isaac_ds::lowerTitleFocus = false;
+             if (title.due(generation,th) && javaThorCanAccept(generation)) {
+                 isaac_ds::TitleArt art;
+                 bool found=art.find(g_movie);

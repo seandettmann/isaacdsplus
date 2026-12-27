@@ -465,7 +465,7 @@
 +                    if (found) art.render(title.photo,th,thorPixels);
 +                    else thorPixels.assign(640*th,0xffe0dad1u);
 +                    // Negative token is decorative only, never a split acknowledgement.
-+                    if (javaThorFrame(generation,-1,640,th,&thorPixels)) title.sentGeneration=generation;
++                    if (javaThorFrame(generation,found ? -1-title.photo : -9,640,th,&thorPixels)) title.sentGeneration=generation;
 +                }
 +            }
 +            // Android draws the fly until the first title frame arrives.
