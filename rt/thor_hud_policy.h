@@ -139,13 +139,39 @@ inline std::optional<Offset> fitOverlay(Bounds b,Bounds room) {
                   loY<=hiY ? std::clamp(0.0,loY,hiY) : 0.};
 }
 
+// A measured banner and all its children must use the same tick as its bounds.
+// Leave color interpolation and other display-list branches alone.
+struct BannerScope {
+    bool& active;
+    bool previous;
+    BannerScope(bool& state, bool root):active(state),previous(state) { active |= root; }
+    ~BannerScope() { active=previous; }
+};
+
+template<class Matrix, class Nodes>
+Matrix bannerMatrix(const Nodes& nodes, int index, const Matrix& stage) {
+    Matrix world=nodes[index].m;
+    for (int parent=nodes[index].parent; parent>=0; parent=nodes[parent].parent)
+        world=nodes[parent].m*world;
+    return stage*world;
+}
+
+// Project all four corners, including reflected and tilted text fields.
+inline Bounds bannerLabel(Bounds ink, double a, double c, double tx, Bounds field) {
+    if (!valid(ink)) return field;
+    double x=a*ink.x0+tx, y=a*ink.x1+tx, u=c*ink.y0, v=c*ink.y1;
+    Bounds projected{std::min(x,y)+std::min(u,v),0,std::max(x,y)+std::max(u,v),1};
+    return valid(projected)?projected:field;
+}
+
 // Center the label independently of the original Flash field. Only stretch
 // separate background art. Reserve the same margins even at the width cap.
 inline void fitBanner(Overlay& o, Bounds& box, Bounds label, uint32_t uid, Bounds art, double roomWidth) {
     if (!valid(box) || !valid(label) || !valid(art) || !uid || !(roomWidth>0)) return;
     const double textWidth=label.x1-label.x0, padding=roomWidth*24/640;
-    const double scale=std::min(1.,(roomWidth*0.8-2*padding)/textWidth);
-    const double width=textWidth+2*padding/scale;
+    // The strip bounds include detached drops and tapering brush strokes.
+    // Keep titles in the middle 70% and retain the minimum inset on short ones.
+    const double width=std::max(textWidth+2*padding,textWidth/0.70);
     const double center=(label.x0+label.x1)*0.5;
     box.x0=center-width*0.5;
     box.x1=center+width*0.5;

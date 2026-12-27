@@ -6,6 +6,7 @@ Export your main save and keep the suggested filename. Turn off automatic upload
 
 ### New in this build
 
+- Pickup titles stay centered on the ink strip as it moves, with more room at the ends for long names.
 - IsaacRecomp 1.9.0 adds Atlas to the game list, even with one edition installed. Use the lower screen for Mods, Challenge Lab, Basementory, GenesisConsole and Save Editor. Press X to switch focus. Text entry and confirmations stay on top.
 - Choose **Mods → Presets** to start a draft. Save changes before launching a game. Flash Seed adds Daily Runs and streaks. Basementory labels new replays Daily Practice and excludes them from Atlas Daily wins. RainbowVision offers flash and blink controls.
 - **Save Management → Mod files** opens character recovery and LAQ soundtrack import. Back reopens the original edition. Copy your own tracks, then enable LAQ in Atlas.

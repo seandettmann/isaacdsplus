@@ -34,7 +34,41 @@ static void testHearts(){
     assert(grid.cell(13)->x==before->x);
     std::cout<<"PASS: zero to twelve hearts, two rows, sparse slots and stable return\n";
 }
+static void testBannerFrames() {
+    struct Transform {
+        double scale,x;
+        Transform operator*(Transform b) const { return {scale*b.scale,x+scale*b.x}; }
+    };
+    struct Node { int parent; Transform m; };
+    const Bounds field{30,5,250,25};
+    auto fallback=bannerLabel({},1,0,100,field);
+    assert(fallback.x0==30 && fallback.x1==250);
+    auto tilted=bannerLabel(field,-1,0.5,300,{});
+    assert(tilted.x0==52.5 && tilted.x1==282.5);
+    for (int slot : {1,3}) for (double alpha : {0.,0.25,0.5,1.,1.35}) {
+        bool active=false;
+        Node nodes[]={{-1,{1,10}},{0,{1,22}},{1,{1,0}}};
+        ContextOverlays overlays{};
+        std::array<Bounds,4> boxes{};
+        boxes[slot]={-200,380,900,430};
+        auto& o=overlays[slot];
+        fitBanner(o,boxes[slot],fallback,42,boxes[slot],640);
+        placeOverlays(overlays,boxes,{0,77.5,640,480});
+        {
+            BannerScope root(active,true);
+            Transform parent=bannerMatrix(nodes,1,Transform{2,15});
+            BannerScope child(active,false);
+            Transform local=active?nodes[2].m:Transform{1,32*(alpha-1)};
+            double drift=((parent*local).x-15)/2-32;
+            double text=(140+drift)*o.scale+o.dx;
+            double strip=320+drift*o.scale*o.art.stretch;
+            assert(std::abs(text-strip)<1e-8 && std::abs(text-320)<1e-8);
+        }
+        assert(!active);
+    }
+}
 int main(){
+    testBannerFrames();
     testHearts();
     for (int w : {320,640,960}) for (int h : {240,480,557,558,960}) {
         auto fit=LowerHud::fit(w,h);
@@ -129,7 +163,7 @@ int main(){
             assert(o.scale==(box.x1==520 ? 1.0 : 512.0/1080));
         }
     }
-    for (int slot : {1,3}) for (double width : {36.,220.,464.,720.}) {
+    for (int slot : {1,3}) for (double width : {36.,112.,220.,358.4,464.,720.}) {
         ContextOverlays banners{};
         std::array<Bounds,4> boxes{};
         boxes[slot]={-200,380,900,430};
@@ -138,10 +172,11 @@ int main(){
         fitBanner(banner,boxes[slot],{30,0,30+width,20},42,{-200,380,900,430},640);
         placeOverlays(banners,boxes,room);
         double drawn=1100*banner.art.stretch*banner.scale;
-        assert(std::abs(drawn-std::min(width+48,512.))<1e-8);
-        assert(std::abs(drawn-width*banner.scale-48)<1e-8);
+        assert(std::abs(drawn-std::min(std::max(width+48,width/0.70),512.))<1e-8);
+        assert(drawn-width*banner.scale>=48-1e-8);
+        assert(width*banner.scale<=drawn*0.70+1e-8);
         assert(std::abs((30+width/2)*banner.scale+banner.dx-320)<1e-8);
-        assert(width>464 || banner.scale==1);
+        assert(width>=358.4 || banner.scale==1);
         assert(banners[0].scale==1 && !banners[0].art.uid);
     }
     ContextOverlays out{};

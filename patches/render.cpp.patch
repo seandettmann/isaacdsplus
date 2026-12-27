@@ -24,7 +24,7 @@
  
  static void growR(RectF& r, bool& any, const Mat& m, double x0, double y0, double x1, double y1) {
      double xs[4] = {x0, x1, x0, x1}, ys[4] = {y0, y0, y1, y1};
-@@ -837,16 +847,72 @@
+@@ -837,16 +847,78 @@
  }
  static void compileNode(uint32_t i, const Mat& parent, const CX& pcx, bool maskPass) {
      const SnapNode& n = g_curSnap->nodes[i];
@@ -43,6 +43,12 @@
      Mat local = p ? lerpMat(p->m, n.m, g_alpha) : n.m;
      Mat m = parent * local;
 +#ifdef __ANDROID__
++    static bool inBanner=false;
++    const bool bannerRoot=g_thorPass==isaac_ds::Pass::Primary && thor.roomValid &&
++        contextual && !maskPass && (contextual==&thor.contextual[1] || contextual==&thor.contextual[3]);
++    isaac_ds::BannerScope bannerScope(inBanner,bannerRoot);
++    if (bannerRoot) m=isaac_ds::bannerMatrix(g_curSnap->nodes,i,g_stageToWindow);
++    else if (inBanner) m=parent*n.m;
 +    if (g_thorPass==isaac_ds::Pass::Lower && !maskPass && n.parent>=0) {
 +        auto owner=g_curSnap->nodes[n.parent].uid;
 +        if (owner==thor.hudUid || owner==thor.strip.cacher) {
@@ -97,7 +103,7 @@
      // option selected with a controller (menuui.cpp): everything drawn inside it goes through the shader's "ink"
      // mode (dark ink -> one fixed red). It is told how bright the parents leave it (for slightly tinted screens)
      struct InkScope { float saved = g_inkFade; ~InkScope() { g_inkFade = saved; } } inkScope;
-@@ -1709,6 +1775,16 @@
+@@ -1709,6 +1781,16 @@
  static void updateView() {
      double tgt[4] = {0, 0, (double)g_stageW, (double)g_stageH}; bool clip = true;
      static const char* env = getenv("ISAAC_VIEW");   // (testing) "x0 y0 x1 y1 clip"
@@ -114,7 +120,7 @@
      if (env) { int c = 1; sscanf(env, "%lf %lf %lf %lf %d", &tgt[0], &tgt[1], &tgt[2], &tgt[3], &c); clip = c != 0; }
      else if (g_curSnap && g_curSnap->viewSet && g_curSnap->view[2] > g_curSnap->view[0] && g_curSnap->view[3] > g_curSnap->view[1]) {
          for (int i = 0; i < 4; i++) tgt[i] = g_curSnap->view[i];
-@@ -1795,7 +1871,13 @@
+@@ -1795,7 +1877,13 @@
      g_stencilLevel = 0; g_off = Mat();
      g_cmds.clear();
      Uint64 t0 = SDL_GetPerformanceCounter();
@@ -128,7 +134,7 @@
      g_rstats.compileMs += msSince(t0); t0 = SDL_GetPerformanceCounter();
      g_rstats.nodes = (int)g_curSnap->nodes.size(); g_rstats.cmds = (int)g_cmds.size();
      prerasterize();
-@@ -1811,6 +1893,110 @@
+@@ -1811,6 +1899,110 @@
      if (qlog) { static double tot = 0; static int n = 0; tot += g_fillPx; g_fillPx = 0; if (++n % 100 == 0) logf("[fill] %.1f window-areas per frame\n", tot / n / ((double)g_winW * g_winH)); }
  }
  
