@@ -2,11 +2,10 @@
 
 ## Current build
 
-[v0.2.0-test.32](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0-test.32/isaacdsplus-0.2.0-test.32.apk)
-shipped from `8d21a6c9851299af611bdfcf7fc8c24589322ae6`, Android code 224.
-[Run 11](https://github.com/seandettmann/isaacdsplus/actions/runs/51899336719)
-passed host, release unit, signing, alignment and package checks. Public APK
-checksum and tag verified. Stable remains v0.1.0 (223).
+[v0.2.0-test.33](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0-test.33/isaacdsplus-0.2.0-test.33.apk)
+shipped from `097e9c523c10a7a92ddae30e1397149631b159ac`, Android code 225.
+[Run 12](https://github.com/seandettmann/isaacdsplus/actions/runs/52193545859)
+passed host, release unit, signing, alignment and package checks. APK download and tag verified. GitHub SHA-256 matches the build. Stable remains v0.1.0 (223).
 
 ## Development • 0.2.0-dev
 
@@ -14,8 +13,7 @@ Work `adf464a90d28a397e68ab709f8203379a733f4b1` puts read-only Run History
 directly in More Options (B). Recording is automatic. No mod browser,
 editor or console. [Checks](https://github.com/seandettmann/isaacdsplus/actions/runs/52162352523)
 passed assembly, host tests and unsigned Android resources, Java and unit
-tests. Local assembly lacked tarfile filters and GitHub DNS. No APK,
-Thor or live Steam test.
+tests. Thor and live Steam testing remain pending. README still mentions the title gear for Display & Map. Use More Options.
 
 ## Compatibility decisions
 
