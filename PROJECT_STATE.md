@@ -9,45 +9,37 @@ passed host, release unit, signing, alignment and package checks. APK download a
 
 ## Development • 0.2.0-dev
 
-Work `f0f4b53ec09f62fef0cfd44e3e6d0b3a5824a7f6` hardens Steam sync and recovery (B).
-[Checks #39](https://github.com/seandettmann/isaacdsplus/actions/runs/52247352496)
+Prerelease readiness work `6149d935589a23bfe2f53c2d4a562d18a3388ff5`.
+[Checks #40](https://github.com/seandettmann/isaacdsplus/actions/runs/52252203646)
 passed assembly, host tests, unsigned Android resources, Java compilation
-and unit tests. Local tests used simulated Steam transfers and preferences.
-No new APK, Thor verification or live Steam writes.
-
-Fresh private setup requires confirmation, remembered login and verified
-installation. Preserve upgrades and local play. Background checks hold
-uploads for **Sync now** because a concurrent PC write can still race
-commit. Close other clients. Only durable pending awards qualify for
-automatic submission. Review replacements with suspended runs. Keep four
-copies per side and recover interrupted undo using both save hashes.
-See the [sync audit](docs/steam-sync.md).
+and unit tests. Upgrade fixtures cover v0.1.0 and test.33. Local assembly
+lacked Python tarfile filters. Steam transfers and preferences were simulated.
+No new APK, Thor results or live Steam writes.
 
 ## Compatibility decisions
 
-Keep DS+ independent of Atlas. More Options has automatic read-only Run
-History, no editors, console or mod browser. Ignore legacy toggles.
-Exclude other mods and modded resumes from awards. Preserve unknown stats,
-slots 230–235 locally, recovery names, group rollback, character saves,
-suspensions, engine requirements and Practice exclusions.
+Fresh private Steam setup requires consent, remembered login and verified
+installation. Preserve upgrades and local play. Only **Sync now** sends
+saves. Close other clients because concurrent writes can race commit.
+Submit only durable pending awards automatically. Review replacements with
+suspensions. Keep four copies per side and recover interrupted undo using
+both hashes. See [sync audit](docs/steam-sync.md).
 
-Keep signer, art pin, direct launch, intro return, bindings, display retries,
-HUD fallback, cross-screen focus, sequential 250 ms fades, pickup padding
-and left-aligned hearts. Save & Exit requires a cleared room. Default to
-Back on pause and Continue below Start. Start preserves the slot.
+Keep direct launch, read-only Run History and native Save & Exit. Leave
+old mod selections dormant except for required Continue engines. Preserve
+LAQ files without exposing custom playback, editors, console or mods.
+Exclude modded resumes from Steam awards until restart. Preserve character
+saves, unknown stats, local slots 230–235, Practice exclusions, rollback,
+signer, art pin, bindings, HUD fallback and cross-screen navigation.
 
 ## Pending device verification
 
-After the next authorized prerelease, start [Thor stage 1](docs/thor.md)
-offline. Stop between stages. Use disposable data after stage 1.
-Simulate fresh consent, cancellation, test.33 upgrades, both editions,
-account changes, expired login, offline restart, interrupted transfers,
-low storage, pending unlocks and recovery with a suspension. Check touch,
-stick, D-pad, masked ID, settings shortcut, conflicts and default Cancel.
-
-Test history filters, X, Back, cold Continue and single recording. Verify
-switch cancellation, reinstall, isolation, photos, wake, disconnect and
-overlays. Cocoon setup confirmed. Scrape Home before artwork. Check Rebirth routing.
+After an authorized prerelease, start [Thor stage 1](docs/thor.md) offline.
+Back up first. Stop between stages. Use disposable data for the upgrade
+matrix and later stages. Verify progress, preferences, Continue, legacy
+engines, stock play after resume, history, navigation, wake, HUD, edition
+switching and Cocoon routing. Test cancellation, account isolation, expired
+login, conflicts, offline awards, low storage, interruption and recovery.
 
 Only with separate live-write approval, verify disposable PC and Thor saves,
 filenames, batch visibility, concurrent edits, lost replies, exact readback,
