@@ -2,10 +2,10 @@
 
 ## Current build
 
-[v0.2.0-test.33](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0-test.33/isaacdsplus-0.2.0-test.33.apk)
-shipped from `097e9c523c10a7a92ddae30e1397149631b159ac`, Android code 225.
-[Run 12](https://github.com/seandettmann/isaacdsplus/actions/runs/52193545859)
-passed host, release unit, signing, alignment and package checks. APK download and tag verified. GitHub SHA-256 matches the build. Stable remains v0.1.0 (223).
+[v0.2.0-test.34](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0-test.34/isaacdsplus-0.2.0-test.34.apk)
+shipped from `83cd2174ea9193ab1f4ab9f1a4026315c2062994`, Android code 226.
+[Run 13](https://github.com/seandettmann/isaacdsplus/actions/runs/52252993205)
+passed host, release unit, signing, alignment and package checks. APK download and tag verified. Downloaded APK SHA-256 matches GitHub and the signed build. Stable remains v0.1.0 (223).
 
 ## Development • 0.2.0-dev
 
@@ -14,7 +14,7 @@ Prerelease readiness work `6149d935589a23bfe2f53c2d4a562d18a3388ff5`.
 passed assembly, host tests, unsigned Android resources, Java compilation
 and unit tests. Upgrade fixtures cover v0.1.0 and test.33. Local assembly
 lacked Python tarfile filters. Steam transfers and preferences were simulated.
-No new APK, Thor results or live Steam writes.
+Test.34 published as a prerelease. No Thor results or live Steam writes.
 
 ## Compatibility decisions
 
@@ -34,7 +34,7 @@ signer, art pin, bindings, HUD fallback and cross-screen navigation.
 
 ## Pending device verification
 
-After an authorized prerelease, start [Thor stage 1](docs/thor.md) offline.
+On test.34, start [Thor stage 1](docs/thor.md) offline.
 Back up first. Stop between stages. Use disposable data for the upgrade
 matrix and later stages. Verify progress, preferences, Continue, legacy
 engines, stock play after resume, history, navigation, wake, HUD, edition
