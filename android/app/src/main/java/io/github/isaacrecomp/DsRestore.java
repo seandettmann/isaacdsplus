@@ -18,6 +18,7 @@ final class DsRestore {
     private final boolean displayOnly;
     final DsSaveInventory.Entry previous;
     final int edition, gained, lost;
+    private final String beforeWins,afterWins;
     final String fingerprint;
 
     static File undo(File root, int edition) {
@@ -71,6 +72,8 @@ final class DsRestore {
         check(dir.isDirectory() && dir.canRead() && dir.canWrite());
         target = new File(dir, DsSaveInventory.filename(edition,0));
         safe(target);
+        DsProgress.requireStable(target.getParentFile());
+        check(!new File(target + ".ds-candidates.pending").exists());
         check(!new File(target + ".tmp").exists());
         previous = DsSaveInventory.inspectOne(root,edition,0);
         check(previous.status == DsSaveInventory.Status.PARSEABLE ||
@@ -80,13 +83,35 @@ final class DsRestore {
         fingerprint = DsSaveInventory.hash(incoming);
         String[] ids = DsCatalog.IDS[edition];
         BitSet next = DsProgress.saved(incoming, ids.length);
-        BitSet current = previous.status == DsSaveInventory.Status.MISSING ? new BitSet() :
-                DsProgress.saved(DsSaveInventory.snapshot(root, previous), ids.length);
+        byte[] prior=previous.status==DsSaveInventory.Status.MISSING?null:DsSaveInventory.snapshot(root,previous);
+        beforeWins=wins(prior);
+        afterWins=wins(incoming);
+        BitSet current = prior==null?new BitSet():DsProgress.saved(prior,ids.length);
         BitSet extra = (BitSet)next.clone();
         extra.andNot(current);
         current.andNot(next);
         gained = DsProgress.namedCount(ids,extra);
         lost = DsProgress.namedCount(ids,current);
+    }
+
+    private static String wins(byte[] data){
+        if(data==null)return "no save";
+        DsProgress.Reader r=new DsProgress.Reader(data);
+        r.p="ISAACSO1o".length();
+        int fields=r.size();
+        for(int i=0;i<fields;i++){
+            if("wins".equals(r.text())){
+                if(r.get()!='n')break;
+                double value=r.number();
+                if(value>=0 && value<=Integer.MAX_VALUE && value==(int)value)return (int)value+" wins";
+                break;
+            }
+            r.skip(1);
+        }
+        return "wins unknown";
+    }
+    String comparison(){
+        return "Local "+beforeWins+"    Steam "+afterWins+"\nUnlocks gained "+gained+"    Lost "+lost;
     }
 
     static File stage(File dir, byte[] bytes) throws IOException {
@@ -131,6 +156,8 @@ final class DsRestore {
 
     private void recheck() throws IOException {
         safe(target);
+        DsProgress.requireStable(target.getParentFile());
+        check(!new File(target + ".ds-candidates.pending").exists());
         check(!new File(target + ".tmp").exists());
         if (previous.status == DsSaveInventory.Status.MISSING)
             check(!target.exists() && !new File(root,target.getName()).exists());

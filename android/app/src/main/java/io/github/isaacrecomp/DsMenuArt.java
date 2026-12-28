@@ -149,6 +149,7 @@ final class DsMenuArt {
         for (int i = 0; i < text.length(); i++) {
             char c = Character.toUpperCase(text.charAt(i));
             int index = LETTERS.indexOf(c);
+            if(c>='0' && c<='9'){width+=36;continue;}
             if (index < 0 && c != ' ') return -1;
             width += index < 0 ? 14 : GLYPHS[index][2] + 4;
         }
@@ -163,6 +164,13 @@ final class DsMenuArt {
         int half = Math.round(32 * scale);
         for (int i = 0; i < text.length(); i++) {
             int index = LETTERS.indexOf(Character.toUpperCase(text.charAt(i)));
+            char ch=text.charAt(i);
+            if(ch>='0' && ch<='9'){
+                int side=Math.round(44*scale);
+                sheet.draw((ch-'0')*60,1980,60,60,Math.round(left-5*scale),y-side/2,side,side);
+                left+=36*scale;
+                continue;
+            }
             if (index < 0) { left += 14 * scale; continue; }
             int[] glyph = GLYPHS[index];
             sheet.draw(glyph[0], 1380 + glyph[1] % 10 * 64, glyph[2], 64,

@@ -26,7 +26,8 @@ final class DsSaveMenu implements ServiceConnection {
     private String summary="No checks yet",last="No checks yet";
     private int token,waiting;
     private String scope;
-    private boolean twoWay,awards;
+    private boolean twoWay,awards,privateAwards;
+    private String accountLabel="";
     private String awardStatus="";
     private static final int OPEN=1701,CREATE=1702;
     private int picker;
@@ -143,8 +144,16 @@ final class DsSaveMenu implements ServiceConnection {
         return ()->{
             SharedPreferences prefs=owner.getSharedPreferences("steam-pull-baselines",Context.MODE_PRIVATE);
             if(same){
-                if(scope!=null)prefs.edit().putString(scope,plan.fingerprint).remove("keep-"+scope).apply();
+                if(scope!=null)prefs.edit().putString("owner-"+edition,scope).putString(scope,plan.fingerprint).remove("keep-"+scope).apply();
                 notice("Already using this save.",back);
+                return;
+            }
+            if(scope!=null){
+                paper("Compare saves",plan.comparison(),back,
+                        new Row("Keep local",()->{
+                            prefs.edit().putString("keep-"+scope,plan.fingerprint).apply();
+                            back.run();
+                        }),new Row("Review replacement",()->confirmCopy(plan,scope,back)));
                 return;
             }
             page("Review",source+"\nUnlocks gained "+plan.gained+" / lost "+plan.lost+
@@ -231,6 +240,7 @@ final class DsSaveMenu implements ServiceConnection {
         if(waiting!=0){cancel();notice("Steam unavailable. Local saves remain available.",this::main);}
         else if(home)panel.status(status());
     }
+    void openSteam(){cloud();}
     private void cloud(){
         if(!known && bound){
             openingCloud=true;
@@ -241,36 +251,82 @@ final class DsSaveMenu implements ServiceConnection {
         if(service==null || !known){
             notice("Steam settings unavailable. Try again or keep playing offline.",this::main);return;
         }
-        if(signed)page("Steam",twoWay?"Two-way sync":"Downloads only",this::main,
-                new Row("Check Steam",()->send(CHECK)),new Row("Sync settings",this::syncSettings),
-                new Row("Last check",this::details),new Row("Sign out",()->send(SIGN_OUT)));
-        else page("Steam","Sign in with Steam Guard. Downloads only.",this::main,
+        if(signed)paper("Steam sync",accountLabel+"    "+(twoWay?"Two way sync":auto?"Downloads only":"Save sync off"),this::main,
+                new Row("Sync settings",this::syncSettings),new Row("Achievements",this::awardSettings),
+                new Row("Recovery",this::recovery),new Row("Sign out",()->send(SIGN_OUT)),
+                new Row("Back",this::main));
+        else paper("Steam","Steam Guard    Downloads only",this::main,
                 new Row("Sign in once",()->send(CHECK)),new Row("Remember me",()->send(CHECK,true)),
-                new Row("Last check",this::details));
+                new Row("Last check",this::details),new Row("Back",this::main));
+    }
+    private void paper(String title,String info,Runnable back,Row... rows){
+        home=false;
+        panel.paper(title,DsProgress.TITLES[edition],info,back,rows);
     }
     private void awardSettings(){
         if(awards){
-            page("Achievements","Auto sync on. "+awardStatus,this::syncSettings,
-                    new Row("Check now",()->send(AWARD_CHECK)),new Row("Turn off",()->send(AWARD_OFF)));
+            paper("Achievements",awardStatus.isEmpty()?"Waiting for Steam":awardStatus,this::cloud,
+                    new Row("Check again",()->send(AWARD_CHECK)),new Row("Turn off",()->send(AWARD_OFF)),
+                    new Row("Back",this::cloud));
+        }else if(!privateAwards){
+            paper("Achievements","Automatic unlocks need private storage",this::cloud,new Row("Back",this::cloud));
         }else{
-            page("Achievements","Permanently unlock new awards on the remembered Steam account at title or pause? Prior progress excluded.",
-                    this::syncSettings,new Row("Keep off",this::syncSettings),new Row("Enable auto sync",()->send(AWARD_ON)));
+            paper("Achievements","New eligible unlocks are permanent\nPending unlocks resume",this::cloud,
+                    new Row("Keep off",this::cloud),new Row("Enable auto sync",()->send(AWARD_ON)));
         }
     }
     private void syncSettings(){
-        Row achievementSettings=new Row(awards?"Achievements: on":"Achievements: off",this::awardSettings);
-        if(!auto){
-            page("Sync","Save uploads require downloads on launch.",this::cloud,
-                    new Row("Enable downloads",()->send(AUTO)),achievementSettings);
-        }else if(twoWay){
-            page("Sync","Uploads on title visits and app pause.",this::cloud,
+        paper("Sync settings",auto&&!twoWay?"Downloads only":"Pending unlocks stay here",this::cloud,
+                new Row("Sync saves",twoWay,this::saveSettings),
+                new Row("Sync achievements",awards,this::awardSettings),
+                new Row("Check Steam",()->send(CHECK)),new Row("Last check",this::details),
+                new Row("Back",this::cloud));
+    }
+    private void saveSettings(){
+        if(twoWay){
+            paper("Save sync","Load on start   Send at title or pause",this::syncSettings,
                     new Row("Sync now",()->send(SYNC)),new Row("Stop uploads",()->send(DISABLE)),
-                    new Row("Stop save sync",()->send(AUTO)),achievementSettings);
+                    new Row("Stop save sync",()->send(AUTO)),new Row("Back",this::syncSettings));
         }else{
-            page("Sync","Allow automatic updates to Steam serial.txt for this edition? Close Isaac on PC first.",this::cloud,
-                    new Row("Keep downloads",this::cloud),new Row("Enable two-way",()->send(ENABLE)),
-                    new Row("Stop save sync",()->send(AUTO)),achievementSettings);
+            paper("Save sync","Close Isaac on PC first\nAllow uploads and downloads",this::syncSettings,
+                    new Row("Back",this::syncSettings),new Row("Enable both ways",()->send(ENABLE)),
+                    new Row(auto?"Stop downloads":"Downloads only",()->send(AUTO)));
         }
+    }
+    private void recovery(){
+        paper("Recovery","Choose a copy to review",this::cloud,
+                new Row("Local copies",()->copies(true)),new Row("Steam copies",()->copies(false)),
+                new Row("Game backups",this::backups),new Row("Back",this::cloud));
+    }
+    private void copies(boolean local){
+        final String target=scope;
+        work(()->{
+            File[] files=DsCloudRecovery.list(root(),edition,target,local);
+            java.util.ArrayList<Row> rows=new java.util.ArrayList<>();
+            for(File f:files){
+                String name=(rows.isEmpty()?"Latest   ":"Earlier   ")+
+                        new java.text.SimpleDateFormat("MMM d  HH:mm:ss",java.util.Locale.US).format(new java.util.Date(f.lastModified()));
+                rows.add(new Row(name,()->work(()->{
+                    File location=root();
+                    byte[] bytes=DsCloudRecovery.restore(location,edition,target,local,f);
+                    DsRestore plan=DsRestore.preview(location,edition,bytes);
+                    return ()->{
+                        if(!target.equals(scope)){cloud();return;}
+                        if(plan.previous.sha256.equals(plan.fingerprint)){
+                            notice("Already using this save.",this::recovery);return;
+                        }
+                        confirmCopy(plan,null,this::recovery);
+                    };
+                },"Copy changed or unreadable. No changes made.",this::recovery)));
+            }
+            String info=rows.isEmpty()?"No copies yet":"Choose a copy to review";
+            rows.add(new Row("Back",this::recovery));
+            return ()->paper(local?"Local copies":"Steam copies",info,this::recovery,rows.toArray(new Row[0]));
+        },"Cannot read recovery copies.",this::recovery);
+    }
+    private void confirmCopy(DsRestore plan,String target,Runnable back){
+        paper("Restore save","Unlocks gained "+plan.gained+"    Lost "+plan.lost+"\nReplace local and keep undo    Steam unchanged",
+                back,new Row("Cancel",back),new Row("Restore local copy",()->replace(plan,target)));
     }
     private void details(){notice(summary,this::cloud);}
     private void send(int command){send(command,false);}
@@ -282,7 +338,7 @@ final class DsSaveMenu implements ServiceConnection {
         Bundle b=new Bundle();
         b.putInt("edition",edition);b.putBoolean("auto",!auto);b.putBoolean("remember",remember);
         b.putString("scope",scope);
-        if(command==SYNC && scope!=null)b.putString("baseline",DsCloudAuto.prefs(owner).getString(scope,null));
+        if(command==SYNC && scope!=null)b.putString("baseline",DsCloudAuto.baseline(owner,edition,scope));
         m.setData(b);
         if(command!=STATUS){
             waiting=id;
@@ -311,7 +367,7 @@ final class DsSaveMenu implements ServiceConnection {
             }catch(RuntimeException bad){cancel();notice("Could not display QR code.",this::cloud);}
             return true;
         }
-        if(m.what==SYNCED)DsCloudAuto.record(owner,scope,b);
+        if(m.what==SYNCED)DsCloudAuto.record(owner,edition,scope,b);
         boolean requested=waiting!=0;
         token++;
         waiting=0;known=true;
@@ -319,6 +375,8 @@ final class DsSaveMenu implements ServiceConnection {
         signed=b.getBoolean("signed");auto=b.getBoolean("auto");summary=b.getString("summary");
         scope=b.getString("scope");
         twoWay=b.getBoolean("twoWay");
+        accountLabel=b.getString("accountLabel","");
+        privateAwards=b.getBoolean("privateAwards");
         awards=b.getBoolean("awards");
         awardStatus=b.getString("awardStatus","");
         if(m.what!=ERROR){
@@ -327,6 +385,7 @@ final class DsSaveMenu implements ServiceConnection {
         }
         if(m.what==AWARD_ON || m.what==AWARD_OFF || m.what==AWARD_CHECK)awardSettings();
         else if(m.what==ENABLE)send(SYNC);
+        else if(requested && (m.what==DISABLE || m.what==AUTO))syncSettings();
         else if(m.what==SYNCED)details();
         else if(m.what==ERROR)notice(b.getString("error"),this::cloud);
         else if(m.what==RESULT){
@@ -335,7 +394,11 @@ final class DsSaveMenu implements ServiceConnection {
                 String scope=b.getString("scope");
                 if(scope==null || !scope.matches("[a-f0-9]{64}") ||
                         !DsCloudPull.storageKey(root,edition).equals(b.getString("storage")))throw new IOException();
-                return review(root,DsCloudSave.verifiedImport(b.getByteArray("serial"),edition),scope,this::cloud,"Steam Cloud");
+                byte[] remote=b.getByteArray("serial");
+                DsSaveInventory.Entry active=DsSaveInventory.inspectOne(root,edition,0);
+                if(active.status==DsSaveInventory.Status.PARSEABLE)
+                    DsCloudRecovery.retain(root,edition,scope,DsSaveInventory.snapshot(root,active),remote);
+                return review(root,DsCloudSave.verifiedImport(remote,edition),scope,this::cloud,"Steam Cloud");
             },"Cannot compare saves. Check storage and edition.",this::cloud);
         }else if(requested || openingCloud)cloud();
         else if(home)panel.status(status());

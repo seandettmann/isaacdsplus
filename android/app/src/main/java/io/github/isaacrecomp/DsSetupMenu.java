@@ -34,8 +34,8 @@ import java.io.InputStream;
 
 /** Native focus and accessibility targets over the monochrome setup drawings. */
 public final class DsSetupMenu extends ViewGroup {
-    private final Button[] buttons = new Button[4];
-    private final Label[] labels = new Label[4];
+    private final Button[] buttons = new Button[5];
+    private final Label[] labels = new Label[5];
     private final View title;
     private final TextView detail;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -90,8 +90,80 @@ public final class DsSetupMenu extends ViewGroup {
         }
     }
 
+    private DsSteamPage steam;
+    private final DsMenuAxis axis=new DsMenuAxis();
+
+    void steam(DsSteamPage page){steam(page,null);}
+    void steam(DsSteamPage page,Bitmap code){
+        show(code==null?Scene.CLOUD:Scene.SCAN,page.heading,"",code);
+        steam=page;
+        title.setVisibility(GONE);
+        detail.setVisibility(GONE);
+    }
+    boolean steamBack(){
+        if(steam==null)return false;
+        if(steam.back!=null)steam.back.run();
+        return true;
+    }
+    void focus(int index){
+        select(index);
+        buttons[index].requestFocus();
+    }
+    boolean joystick(MotionEvent event){
+        if(!event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) || rows==0)return false;
+        int step=axis.step(event.getAxisValue(MotionEvent.AXIS_HAT_Y),event.getAxisValue(MotionEvent.AXIS_Y));
+        if(step!=0)focus(Math.max(0,Math.min(rows-1,selected+step)));
+        return true;
+    }
+    private void words(Canvas c,DsMenuArt.Sheet src,String text,int x,int y,float size){
+        if(ink.getWidth()!=2048 || !DsMenuArt.lettering(src,text,x,y,size,false))
+            line(c,text,x,y,Math.round(48*size),554,false);
+    }
+    private void drawSteam(Canvas c){
+        DsMenuArt.Sheet src=(sx,sy,sw,sh,x,y,w,h)->{
+            source.set(sx,sy,sx+sw,sy+sh);dest.set(x,y,x+w,y+h);
+            c.drawBitmap(ink,source,dest,paint);
+        };
+        if(steam.figure!=null && loadLoops())drawLoop(c,steam.figure);
+        if(qr!=null)c.drawBitmap(qr,null,new Rect(80,127,546,593),sharp);
+        boolean consent=steam.checks!=null;
+        words(c,src,steam.heading,620,consent?66:152,1.12f);
+        for(int i=0;i<steam.details.length;i++){
+            String text=steam.details[i];
+            if(i==0 || !consent)words(c,src,text,620,consent?129:235+i*48,.55f);
+            else words(c,src,text,674,steam.center(i-1,rows)+45,.46f);
+        }
+        if(percent>=0){
+            paint.setColor(Color.DKGRAY);c.drawRect(621,316,1171,325,paint);
+            paint.setColor(Color.WHITE);c.drawRect(621,316,621+Math.min(100,percent)*5.5f,325,paint);
+        }
+        for(int i=0;i<rows;i++){
+            int y=center(i);
+            if(i==selected){
+                if(ink.getWidth()==2048)src.draw(frame*60,1700,60,60,554,y-25,50,50);
+                else line(c,">",565,y,38,40,false);
+            }
+            boolean check=consent && i<steam.checks.length;
+            if(check){
+                paint.setColor(Color.WHITE);paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(4);paint.setStrokeCap(Paint.Cap.ROUND);
+                android.graphics.Path path=new android.graphics.Path();
+                path.moveTo(623,y-15);path.lineTo(652,y-16);path.lineTo(654,y+14);
+                path.lineTo(624,y+16);path.close();
+                if(steam.checks[i]){
+                    path.moveTo(628,y-1);path.lineTo(637,y+8);path.lineTo(658,y-22);
+                }
+                c.drawPath(path,paint);paint.setStyle(Paint.Style.FILL);
+            }
+            words(c,src,buttons[i].getContentDescription().toString(),check?675:620,y,check?.65f:.78f);
+        }
+    }
+
     void show(Scene next, String description, String message, Bitmap code) {
         if (scene != next) seconds = -1;
+        steam=null;
+        title.setVisibility(VISIBLE);
+        detail.setVisibility(VISIBLE);
         scene = next;
         qr = code;
         percent = -1;
@@ -150,6 +222,10 @@ public final class DsSetupMenu extends ViewGroup {
     boolean canCancel() { return rows > 0 && labels[rows - 1] == Label.CANCEL; }
 
     boolean handleKey(KeyEvent event) {
+        if(steam!=null && (event.getKeyCode()==KeyEvent.KEYCODE_BUTTON_B || event.getKeyCode()==KeyEvent.KEYCODE_BACK)){
+            if(event.getAction()==KeyEvent.ACTION_UP && !event.isCanceled())steamBack();
+            return true;
+        }
         if (rows == 0) return false;
         int key = event.getKeyCode();
         if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -181,6 +257,10 @@ public final class DsSetupMenu extends ViewGroup {
         int w = MeasureSpec.getSize(widthSpec), h = MeasureSpec.getSize(heightSpec);
         setMeasuredDimension(w, h);
         layout.resize(w, h, getResources().getDisplayMetrics().density, scene, rows);
+        if(steam!=null){
+            for(int i=0;i<rows;i++)buttons[i].measure(exact(px(670)),exact(px(72)));
+            return;
+        }
         title.measure(exact(px(660)), exact(px(260)));
         int available = rows == 0 ? px(260) : layout.firstCenter - layout.rowHeight / 2 - headerY(388);
         int size = Math.max(1, px(28));
@@ -194,6 +274,13 @@ public final class DsSetupMenu extends ViewGroup {
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         int left = Math.round(layout.left + 565 * layout.scale);
+        if(steam!=null){
+            for(int i=0;i<rows;i++){
+                int y=Math.round(layout.top+layout.scale*center(i));
+                buttons[i].layout(left,y-px(36),left+px(670),y+px(36));
+            }
+            return;
+        }
         title.layout(left, headerY(62), left + title.getMeasuredWidth(), headerY(322));
         int top = headerY(388);
         detail.layout(left, top, left + detail.getMeasuredWidth(), top + detail.getMeasuredHeight());
@@ -203,6 +290,7 @@ public final class DsSetupMenu extends ViewGroup {
     }
 
     private int center(int row) {
+        if(steam!=null)return steam.center(row,rows);
         return Math.round((layout.firstCenter + row * layout.rowHeight - layout.top) / layout.scale);
     }
 
@@ -334,6 +422,7 @@ public final class DsSetupMenu extends ViewGroup {
         canvas.save();
         canvas.translate(layout.left, layout.top);
         canvas.scale(layout.scale, layout.scale);
+        if(steam!=null){drawSteam(canvas);canvas.restore();return;}
         if (overlayLoop != null) {
             drawLoop(canvas, overlayLoop);
             canvas.restore();

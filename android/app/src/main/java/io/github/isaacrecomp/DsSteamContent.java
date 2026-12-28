@@ -153,7 +153,7 @@ final class DsSteamContent {
             throw new Problem("Steam didn’t offer a licensed Windows copy of Isaac.exe for this account.");
         // Hold only metadata during the decision. Reauthorize the selected depot before transfer.
         session.checkActive();
-        DsEdition choice = session.view.chooseEdition(new ArrayList<>(available.keySet()));
+        DsEdition choice = session.selectEdition(new ArrayList<>(available.keySet()));
         session.checkActive();
         Depot selected = sources.get(choice);
         if (selected == null) throw new Problem("That edition is unavailable.");

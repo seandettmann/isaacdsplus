@@ -63,12 +63,30 @@ final class DsSteamSession {
     final View view;
     interface Account {
         String expectedId();
+        default String requiredId(){return expectedId();}
         DsSteamLogin load() throws Exception;
         void remember(String id,DsSteamLogin login) throws Exception;
     }
     // Null keeps the original ephemeral QR flow. A remembered login must
     // never silently fall through to a QR prompt during offline startup.
     Account account;
+    // Worker-only temporary login. It is never passed through an Intent or stored
+    // while the player is choosing an edition or reviewing the consent page.
+    interface Enrollment {
+        DsSyncConsent choose(String verified,DsEdition edition)throws Exception;
+        boolean install(String verified,DsSteamLogin login,DsEdition edition,DsSyncConsent choice)throws Exception;
+    }
+    Enrollment enrollment;
+    private DsSteamLogin temporary;
+    private DsEdition chosen;
+    DsSyncConsent consent;
+    boolean enrolled,loginRejected;
+    DsEdition selectEdition(List<DsEdition> editions)throws Exception{
+        chosen=view.chooseEdition(editions);
+        checkActive();
+        if(enrollment!=null)consent=enrollment.choose(verifiedId,chosen);
+        return chosen;
+    }
     DsCloudReport report=new DsCloudReport();
     String verifiedId;
     boolean rememberFailed;
@@ -182,7 +200,8 @@ final class DsSteamSession {
         DsSteamLogin login;
         if(expected!=null){
             view.stage(DsSetupTimer.Stage.LOGIN,"Checking Steam account…");
-            login=account.load();
+            try{login=account.load();}
+            catch(Exception expired){loginRejected=true;throw expired;}
         }else{
             view.stage(DsSetupTimer.Stage.REQUEST, "Requesting a Steam Guard QR code…");
             login=signIn();
@@ -191,6 +210,8 @@ final class DsSteamSession {
         String id=Long.toString(user.getSteamID().convertToUInt64());
         if(!id.matches("[0-9]{17}") || (expected!=null && !expected.equals(id)))
             throw new Problem("Steam account changed. Sign in again.");
+        if(account!=null && account.requiredId()!=null && !account.requiredId().equals(id))
+            throw new Problem("Steam account changed. Sign in again.");
         report.step=DsCloudReport.Step.LICENSE;
         view.stage(DsSetupTimer.Stage.LICENSE, "Checking your Steam license…");
         AppOwnershipTicketCallback ticket = await(apps.getAppOwnershipTicket(APP).toFuture());
@@ -198,6 +219,7 @@ final class DsSteamSession {
             throw new Problem("Steam couldn’t verify ownership. Sign in with an account that owns the original The Binding of Isaac (2011).");
         checkActive();
         verifiedId=id;
+        if(enrollment!=null)temporary=login;
         if(account!=null && expected==null){
             try{account.remember(id,login);}
             catch(Exception unavailable){rememberFailed=true;}
@@ -302,6 +324,19 @@ final class DsSteamSession {
                 view.stage(DsSetupTimer.Stage.CATALOG, "Finding the Windows edition…");
                 new DsSteamContent(this, cdn).download(root, keepExisting);
             }
+            checkActive();
+            if(enrollment!=null){
+                pull=false;
+                if(consent!=null && consent.confirmed){
+                    try{
+                        enrolled=enrollment.install(verifiedId,temporary,chosen,consent);
+                        rememberFailed=!enrolled;
+                        pull=enrolled && consent.saves;
+                    }catch(InterruptedException cancelled){throw cancelled;}
+                    catch(Exception unavailable){rememberFailed=true;}
+                }
+                temporary=null;
+            }
             if(!pull)return null;
             checkActive();
             view.stage(DsSetupTimer.Stage.CLOUD,"Checking Steam progress…");
@@ -318,6 +353,7 @@ final class DsSteamSession {
     }
 
     private void close() {
+        temporary=null;
         try {
             SteamUser user = client.getHandler(SteamUser.class);
             if (client.isConnected() && user.getSteamID() != null) user.logOff();
@@ -368,8 +404,10 @@ final class DsSteamSession {
         login.setAccessToken(credentials.refresh);
         checkActive();
         user.logOn(login);
-        if(callback(LoggedOnCallback.class,30).getResult()!=EResult.OK || user.getSteamID()==null)
+        if(callback(LoggedOnCallback.class,30).getResult()!=EResult.OK || user.getSteamID()==null){
+            loginRejected=true;
             throw new Problem("Steam declined this session. Sign in again with Steam Guard.");
+        }
     }
 
     private void checkConnection(CallbackMsg msg) throws Problem {

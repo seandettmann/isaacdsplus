@@ -360,15 +360,7 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             layers.addView(photo);
             menu=new DsTitleMenu(getContext(),action->{
                 if(canOpen() && saves==null)titleAction.compareAndSet(0,action);
-            },()->{
-                if(!canOpen() || saves!=null)return;
-                getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-                savePanel.setVisibility(View.VISIBLE);
-                saves=new DsSaveMenu(activity,savePanel,titleEdition,()->{
-                    closeSaves();
-                    menu.settings();
-                });
-            },()->{
+            },this::openSaves,()->{
                 if(canOpen()){
                     returnToSettings=1;
                     activity.startActivity(new android.content.Intent(activity,DsSettingsActivity.class));
@@ -408,6 +400,15 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
             showMenu();
             photo.animate().alpha(1f).setDuration(350).start();
         }
+        private void openSaves(){
+            if(!canOpen() || saves!=null)return;
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+            savePanel.setVisibility(View.VISIBLE);
+            saves=new DsSaveMenu(activity,savePanel,titleEdition,()->{
+                closeSaves();
+                menu.settings();
+            });
+        }
         private void showMenu(){
             if(canOpen() && getWindow()!=null){
                 savePanel.art(titleInk);
@@ -417,6 +418,11 @@ final class ThorPresentationController implements DisplayManager.DisplayListener
                     menu.settings();
                     menu.move(returnToSettings);
                     returnToSettings=0;
+                }
+                if(activity.getIntent().getBooleanExtra("openSteamSettings",false) && saves==null){
+                    activity.getIntent().removeExtra("openSteamSettings");
+                    openSaves();
+                    if(saves!=null)saves.openSteam();
                 }
                 titleInk=null;
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);

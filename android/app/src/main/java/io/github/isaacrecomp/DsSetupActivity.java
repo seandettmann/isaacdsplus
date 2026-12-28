@@ -100,7 +100,7 @@ public class DsSetupActivity extends Activity {
     private boolean downloading;
     private DsCloudOptions options;
     private Intent pendingPull;
-    private boolean optionalRead;
+    private boolean optionalRead,openSync;
     private DsCloudReport currentReport=new DsCloudReport();
     private final Runnable playOffline=()->offline(currentReport.describe(true));
     private void offline(String summary){
@@ -202,15 +202,17 @@ public class DsSetupActivity extends Activity {
                 System.loadLibrary("main");
                 boolean found = localGame();
                 if (found) DsStorage.resolveRootDir(this, true);
+                String idToUse=found && !manual && !switching ? options.automatic() : null;
+                boolean pull=idToUse!=null && DsStorage.steamFile(this).isFile() &&
+                        options.canPull(idToUse,java.util.Arrays.asList(DsProgress.TAGS)
+                                .indexOf(editionTag(DsStorage.steamFile(this).getAbsolutePath())));
                 post(id, () -> {
                     if (switching && !manual) {
                         stopTimer();
                         busy=false;
                         steamOptions();
                     } else if (found) {
-                        String idToUse=options.automatic();
-                        if(!manual && idToUse!=null && DsStorage.steamFile(this).isFile())
-                            signIn(idToUse,true,true,true);
+                        if(pull && idToUse.equals(options.automatic()))signIn(idToUse,true,true,true);
                         else launch();
                     }
                     else prompt(manual ? "No compatible game found in IsaacFlash. Check storage access or use Steam." : null);
@@ -259,10 +261,10 @@ public class DsSetupActivity extends Activity {
         if(cloud){
             options.checked(summary);
             show(Scene.CLOUD,"Steam Cloud","",null,false);
-            menu.beside(DsType.dialog(this).setTitle("Steam Cloud").setMessage(summary+"\nYour local save is unchanged.")
-                    .setPositiveButton("Try again",(dialog,which)->steamOptions())
-                    .setNegativeButton("Back",(dialog,which)->finish())
-                    .setOnCancelListener(dialog->finish()).create(), Loop.DAZED);
+            menu.steam(new DsSteamPage("Steam Cloud",Loop.DAZED,this::finish,null,
+                    summary,"Your local save is unchanged"));
+            menu.action(null,"Try again",this::steamOptions);
+            menu.action(Label.CANCEL,"Back",this::finish);
             return;
         }
         String report = getString(R.string.ds_build_identity) + "\n" +
@@ -295,8 +297,14 @@ public class DsSetupActivity extends Activity {
         busy = working;
         downloading = false;
         menu.show(scene, heading, detail, qr);
+        if(working && (scene==Scene.SCAN || scene==Scene.DOWNLOAD || scene==Scene.CLOUD)){
+            if(scene==Scene.SCAN)menu.steam(new DsSteamPage("Steam Guard",null,this::cancel,null,
+                    "Scan with the Steam app","Then approve sign in"),qr);
+            else if(scene==Scene.DOWNLOAD)menu.steam(new DsSteamPage("Downloading",Loop.DRAWING,this::cancel,null));
+            else menu.steam(new DsSteamPage("Steam Cloud",Loop.DRAWING,this::cancel,null,"Checking both saves"));
+        }
         if (working && scene != Scene.CHECK && scene != Scene.EDITION)
-            menu.action(Label.CANCEL, getString(android.R.string.cancel), this::cancel);
+            menu.action(Label.CANCEL, scene==Scene.CLOUD && optionalRead?"Play offline":getString(android.R.string.cancel), this::cancel);
         if (working) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
@@ -328,6 +336,7 @@ public class DsSetupActivity extends Activity {
         post(id, () -> {
             stopTimer();
             show(Scene.EDITION, "Choose an edition", "", null, true);
+            menu.steam(new DsSteamPage("Pick an edition",Loop.LIGHT,this::cancel,null));
             for (DsEdition edition : choices) {
                 menu.action(null, edition == DsEdition.ORIGINAL ? "The Binding of Isaac" : edition.title, () -> {
                     if (generation != id || !selected.complete(edition)) return;
@@ -343,6 +352,53 @@ public class DsSetupActivity extends Activity {
             throw new DsGameInstall.Problem("Edition selection expired. Sign in again.");
         } finally {
             selected.cancel(false);
+        }
+    }
+
+    private DsSyncConsent consent(int id,String verified,DsEdition edition)throws Exception{
+        java.util.concurrent.CompletableFuture<DsSyncConsent> answer=new java.util.concurrent.CompletableFuture<>();
+        post(id,()->{
+            stopTimer();
+            DsSyncConsent initial=DsSyncConsent.initial(true,false,false);
+            boolean[] values={true,initial.saves,initial.awards};
+            DsSteamPage page=new DsSteamPage("Steam sync",Loop.WARNING,this::cancel,values,
+                    "Steam ID …"+verified.substring(13)+"    "+edition.title,
+                    "Needed for automatic sync","Load on start   Send at title or pause",
+                    "Eligible Steam unlocks are permanent");
+            menu.steam(page);
+            String[] labels={"Remember me here","Sync saves both ways","Sync new achievements"};
+            for(int i=0;i<labels.length;i++){
+                int row=i;
+                menu.action(null,labels[i],()->{page.toggle(row);menu.invalidate();});
+            }
+            menu.action(null,"Agree and continue",()->{
+                if(generation!=id || !answer.complete(values[0]?initial.confirm(true,values[1],values[2]):null))return;
+                watch(DsSetupTimer.Stage.DOWNLOAD);
+                show(Scene.DOWNLOAD,"Downloading "+edition.title,"",null,true);
+            });
+            menu.action(Label.CANCEL,"Back",this::cancel);
+            menu.focus(3);
+        });
+        try{return answer.get(3,TimeUnit.MINUTES);}
+        finally{answer.cancel(false);}
+    }
+
+    private void disconnected(String expected,boolean expired){
+        optionalRead=false;
+        main.removeCallbacks(playOffline);
+        stopTimer();
+        generation++;
+        if(job!=null)job.cancel(true);
+        busy=false;
+        menu.steam(new DsSteamPage(expired?"Sign in again":"Offline",expired?Loop.WARNING:Loop.DAZED,
+                this::launch,null,expired?"Steam sign in has ended":"Local progress stays here",
+                expired?"Pending unlocks are safe":"We will retry later"));
+        if(expired){
+            menu.action(null,"Use Steam Guard",()->signIn(expected,true,true,false,true));
+            menu.action(null,"Play offline",this::launch);
+        }else{
+            menu.action(null,"Keep playing",this::launch);
+            menu.action(null,"Try again",()->signIn(expected,true,true,true));
         }
     }
 
@@ -385,14 +441,44 @@ public class DsSetupActivity extends Activity {
                     this::cancel), Loop.account(false));
             return;
         }
-        menu.beside(options.dialog(cloud,(id,remember,pull)->signIn(id,remember,pull,false),
-                ()->{if(cloud)finish();else prompt(null);}), Loop.account(cloud));
+        if(!cloud && options.newInstall()){
+            signIn(null,false,false,false);
+            return;
+        }
+        // Returning players and one-time Cloud checks never inherit fresh
+        // install defaults. Opening this page or backing out writes nothing.
+        String account=options.account();
+        Runnable back=()->{if(cloud)finish();else prompt(null);};
+        if(account!=null){
+            menu.steam(new DsSteamPage("Steam Cloud",Loop.WARNING,back,null,
+                    "Steam ID …"+account.substring(13),options.automatic()==null?
+                    "Automatic downloads off":"Automatic downloads on"));
+            menu.action(null,cloud?"Check now":"Continue",()->signIn(account,true,options.automatic()!=null,false));
+            menu.action(null,"Sign out",()->{
+                if(!options.signOut())android.widget.Toast.makeText(this,"Could not verify sign out.",android.widget.Toast.LENGTH_LONG).show();
+                back.run();
+            });
+        }else{
+            boolean[] choice={false,false};
+            DsSteamPage page=new DsSteamPage("Steam Cloud",Loop.WARNING,back,choice,
+                    "Downloads only","Needed for automatic downloads","Check Steam on launch");
+            menu.steam(page);
+            menu.action(null,"Remember me here",()->{page.toggle(0);menu.invalidate();});
+            menu.action(null,"Auto download",()->{page.toggle(1);menu.invalidate();});
+            menu.action(null,"Sign in with Steam Guard",()->signIn(null,choice[0],choice[1],false));
+            menu.focus(2);
+        }
+        menu.action(Label.CANCEL,"Back",back);
     }
     private void signIn(String expected,boolean remember,boolean pull,boolean silent) {
+        signIn(expected,remember,pull,silent,false);
+    }
+    private void signIn(String expected,boolean remember,boolean pull,boolean silent,boolean renew) {
         int id = ++generation;
         final DsCloudReport report=new DsCloudReport();
         currentReport=report;
         if(silent)boundRead();
+        final boolean fresh=!cloud && !switching && !silent && !renew && !remember && options.newInstall();
         show(silent?Scene.CLOUD:Scene.CONNECT, silent?"Checking Steam progress…":"Starting Steam", "", null, true);
         watch(DsSetupTimer.Stage.START);
         submit(() -> {
@@ -440,7 +526,10 @@ public class DsSetupActivity extends Activity {
                     }
                 });
                 session.report=report;
-                if(remember)session.account=options.session(expected,pull,session.view);
+                if(fresh && !DsStorage.hasChoice(this))
+                    session.enrollment=options.enrollment(session.view,(verified,edition)->consent(id,verified,edition));
+                if(remember)session.account=renew ? options.renew(expected,session.view) :
+                        options.session(expected,pull,session.view);
                 step = DsSetupTimer.Startup.INSTALL;
                 if(achievements){
                     DsSteamAchievements snapshot=achievementRequest==null ? session.readAchievements() :
@@ -466,9 +555,22 @@ public class DsSetupActivity extends Activity {
                     });
                     return;
                 }
-                byte[] serial=cloud || silent ? session.readCloud()
+                byte[] serial;
+                try{
+                    serial=cloud || silent || renew ? session.readCloud()
                         : session.install(DsStorage.steamRoot(this),
                                 existing -> !switching && game(existing),pull);
+                }catch(Exception failure){
+                    if(!silent && !renew)throw failure;
+                    post(id,()->{
+                        options.checked(report.describe(false));
+                        if(session.loginRejected || (renew && session.verifiedId==null))disconnected(expected,true);
+                        else if(report.step==DsCloudReport.Step.CONNECT || report.step==DsCloudReport.Step.LOGIN)
+                            disconnected(expected,false);
+                        else if(optionalRead)offline(report.describe(false));else launch();
+                    });
+                    return;
+                }
                 session.checkActive();
                 if(serial!=null)report.step=DsCloudReport.Step.STORAGE;
                 File root=DsStorage.resolveRootDir(this,true);
@@ -492,8 +594,10 @@ public class DsSetupActivity extends Activity {
                     if(session.rememberFailed)android.widget.Toast.makeText(this,
                             "Couldn’t remember Steam. Sign in again next time.",android.widget.Toast.LENGTH_LONG).show();
                     if(result!=null)report.step=DsCloudReport.Step.VERIFIED;
-                    if(cloud || pull)options.checked(report.describe(false));
-                    if(!cloud && !silent && pull && result==null)
+                    if(cloud || pull || session.enrolled && session.consent.saves)options.checked(report.describe(false));
+                    if(result!=null && session.enrolled)result.putExtra("firstSync",true)
+                            .putExtra("awardConsent",session.consent.awards);
+                    if(!cloud && !silent && (pull || session.enrolled && session.consent.saves) && result==null)
                         android.widget.Toast.makeText(this,"Game installed. Steam progress unavailable. Check Save Management.",android.widget.Toast.LENGTH_LONG).show();
                     if(cloud){
                         stopTimer();
@@ -502,7 +606,17 @@ public class DsSetupActivity extends Activity {
                     }else{
                         if (switching) nextGame="ds-installed:"+installed;
                         pendingPull=result;
-                        launch();
+                        if(session.enrolled && result==null){
+                            optionalRead=false;
+                            main.removeCallbacks(playOffline);
+                            stopTimer();
+                            busy=false;
+                            menu.steam(new DsSteamPage("Ready to play",Loop.LIGHT,this::launch,null,
+                                    session.consent.saves?"Steam save unavailable":"Save sync is off",
+                                    session.consent.awards?"Achievement sync is on":"Achievement sync is off"));
+                            menu.action(null,"Play",this::launch);
+                            menu.action(null,"Sync settings",()->{openSync=true;launch();});
+                        }else launch();
                     }
                 });
             } catch (DsStorage.Unavailable e) {
@@ -581,7 +695,7 @@ public class DsSetupActivity extends Activity {
         if (!resumed) return;
         ready = false;
         if(pendingPull==null) {
-            Intent game=new Intent(this, IsaacActivity.class);
+            Intent game=new Intent(this, IsaacActivity.class).putExtra("openSteamSettings",openSync);
             if(nextGame!=null)game.putExtra("args",new String[]{"--game",nextGame});
             startActivity(game);
         }
@@ -603,6 +717,9 @@ public class DsSetupActivity extends Activity {
         else if (cloud) finish(); else check(false);
     }
 
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event){
+        return menu!=null && menu.isShown() && menu.joystick(event) || super.dispatchGenericMotionEvent(event);
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         event = DsThorKeys.translate(event);
         // After a touch there may be no focused child to receive the first controller press.
@@ -611,6 +728,7 @@ public class DsSetupActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if(menu!=null && menu.steamBack())return;
         if (switching || (busy && menu.canCancel())) cancel();
         else super.onBackPressed();
     }

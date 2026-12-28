@@ -5,7 +5,7 @@
  #include "platform.h"
  #include "snapshot.h"
 +#ifdef __ANDROID__
-+#include "ds_achievement_observer.h"
++#include "ds_candidate_journal.h"
 +#include "ds_mod_policy.h"
 +#include "ds_save_backup.h"
 +#include "ds_feedback.h"
@@ -31,7 +31,7 @@
      if (s.empty()) return 0;
      if (s.compare(0, 8, "ISAACSO1") != 0) return -1;
      size_t i = 8; bool bad = false; Value d = deser(s, i, 0, bad);
-@@ -728,19 +742,130 @@
+@@ -728,19 +742,145 @@
  static Object* g_so = nullptr;
  bool g_saveLocked = false;
  void (*g_soSaveHook)(const Value& data, bool before) = nullptr;   // (GenesisConsole: nothing is written to the save while it is on)
@@ -80,6 +80,10 @@
 +        }
 +        if(!g_dsLedgerWritable) logf("IsaacDS: candidate ledger unreadable; leaving it untouched\n");
 +    }
++    if(g_dsLedgerWritable && !isaac_ds::recoverCandidates(g_dsLedgerPath,g_savePath,g_dsEdition,previous)) {
++        g_dsLedgerWritable=false;
++        logf("IsaacDS: unresolved achievement journal; preserving evidence for review\n");
++    }
 +    // Existing, recovered or imported game save is a baseline, never a batch of new unlocks.
 +    g_dsObserver.begin(dsFlags(data),previous);
 +}
@@ -91,11 +95,8 @@
 +    if(!g_dsObserver.dirty()) return;
 +    const auto encoded=isaac_ds::encodeCandidates(g_dsEdition,g_dsObserver.candidates());
 +    if(encoded.empty()) return;
-+    std::string tmp=g_dsLedgerPath+".tmp";
-+    FILE* f=platformFopen(tmp,"wb");
-+    bool ok=false;
-+    if(f) {ok=fwrite(encoded.data(),1,encoded.size(),f)==encoded.size();if(fclose(f)!=0)ok=false;}
-+    if(ok&&platformReplaceFile(tmp,g_dsLedgerPath)) {
++    if(isaac_ds::writeBackup(g_dsLedgerPath,encoded)) {
++        std::remove((g_dsLedgerPath+".pending").c_str());
 +        isaac_ds::feedback.publish((unsigned)g_dsObserver.pending().count());
 +        g_dsObserver.persisted();
 +    }
@@ -151,7 +152,21 @@
      bool ok = fwrite(o.data(), 1, o.size(), f) == o.size();
      if (fclose(f) != 0) ok = false;
 -    if (!ok || !platformReplaceFile(tmp, g_savePath)) { logf("save: can't write %s\n", g_savePath.c_str()); return VFALSE; }
++#ifdef __ANDROID__
++    bool staged=false;
++    if(ok && g_dsLedgerWritable) {
++        auto preview=g_dsObserver;
++        preview.committed(dsSavedFlags,g_dsStockSession && dsStock());
++        if(preview.dirty()) {
++            staged=isaac_ds::stageCandidates(g_dsLedgerPath,g_dsEdition,preview.candidates(),o);
++            if(!staged) logf("IsaacDS: could not stage achievement evidence; attempting normal commit\n");
++        }
++    }
++#endif
 +    if (!ok || !platformReplaceFile(tmp, g_savePath)) {
++#ifdef __ANDROID__
++        if(staged) std::remove((g_dsLedgerPath+".pending").c_str());
++#endif
 +#ifdef __ANDROID__
 +        isaac_ds::feedback.failed();
 +#endif
@@ -159,14 +174,14 @@
 +#ifdef __ANDROID__
 +    isaac_ds::feedback.committed();
 +    g_dsQuarantined.reset();
++    dsCommitted(dsSavedFlags);
 +    if(isaac_ds::retainSave(g_savePath,o)==isaac_ds::BackupResult::Failed)
 +        logf("IsaacDS: committed-save backup failed\n");
-+    dsCommitted(dsSavedFlags);
 +#endif
      return VTRUE;
  }
  void sharedObjectFlushAll() { if (g_so) { Act a{vm.globalScope, VUNDEF, vm.root, nullptr}; so_flush(a, Value(g_so), 0, nullptr); } }
-@@ -758,15 +883,41 @@
+@@ -758,15 +898,41 @@
          if (r == 1) data = d;
          else {
              Value t; int rt = readSaveFile(g_savePath + ".tmp", t);

@@ -5,6 +5,7 @@ import in.dragonbra.javasteam.steam.handlers.steamcloud.AppFileInfo;
 import in.dragonbra.javasteam.steam.handlers.steamcloud.FileDownloadInfo;
 import in.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud;
 import java.util.Arrays;
+import io.github.isaacrecomp.DsCloudSync.Remote;
 import java.util.Collections;
 import java.io.File;
 import java.security.MessageDigest;
@@ -23,13 +24,6 @@ final class DsSteamCloud {
 
     static byte[] download(DsSteamSession session, OkHttpClient http) throws Exception {
         return read(session,http).bytes;
-    }
-
-    private static final class Remote {
-        String path;
-        long change,build;
-        int platforms;
-        byte[] bytes;
     }
 
     private static Remote read(DsSteamSession session,OkHttpClient http)throws Exception {
@@ -99,6 +93,7 @@ final class DsSteamCloud {
         session.report.step=EDITION;
         byte[] local=DsCloudSync.snapshot(root,edition);
         DsCloudSync plan=new DsCloudSync(local,before.bytes,edition,baseline);
+        DsCloudRecovery.retain(root,edition,DsCloudPull.scope(session.verifiedId,root,edition),local,before.bytes);
         if(plan.action!=DsCloudSync.Action.UPLOAD)return plan;
 
         SteamCloud cloud=session.client.getHandler(SteamCloud.class);
@@ -128,10 +123,7 @@ final class DsSteamCloud {
             for(var header:block.getRequestHeaders())request.addHeader(header.getName(),header.getValue());
             Remote current=read(session,http);
             session.report.step=CHANGED;
-            if(!before.path.equals(current.path) || !Arrays.equals(current.bytes,before.bytes) ||
-                    current.platforms!=before.platforms ||
-                    (current.change!=before.change && current.change!=batch.getAppChangeNumber()) ||
-                    !Arrays.equals(local,DsCloudSync.snapshot(root,edition)))throw new Problem("Save changed");
+            before.unchanged(current,batch.getAppChangeNumber(),local,DsCloudSync.snapshot(root,edition));
             session.report.step=UPLOAD;
             session.checkActive();
             try(Response response=http.newBuilder().followRedirects(false).retryOnConnectionFailure(false)
@@ -139,7 +131,11 @@ final class DsSteamCloud {
                 if(!response.isSuccessful())throw new Problem("Upload failed");
             }
             session.checkActive();
-            if(!Arrays.equals(local,DsCloudSync.snapshot(root,edition)))throw new Problem("Save changed");
+            Remote staged=read(session,http);
+            session.report.step=CHANGED;
+            current.unchanged(staged,current.change,local,DsCloudSync.snapshot(root,edition));
+            session.report.step=UPLOAD;
+            session.checkActive();
             committed=session.await(cloud.commitFileUpload(true,APP,sha,before.path));
             if(!committed)throw new Problem("Steam declined save");
         } finally {
@@ -148,8 +144,7 @@ final class DsSteamCloud {
         }
         Remote after=read(session,http);
         session.report.step=UPLOAD;
-        if(!after.path.equals(before.path) || !Arrays.equals(data,after.bytes))
-            throw new Problem("Upload not verified");
+        before.verify(after,data);
         return plan;
     }
 }

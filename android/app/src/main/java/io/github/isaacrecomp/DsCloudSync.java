@@ -26,6 +26,27 @@ final class DsCloudSync {
         else action=Action.REVIEW;
     }
 
+    // Only the first re-list may observe the change number assigned to our
+    // own batch. A second writer (even with identical bytes) invalidates it.
+    static final class Remote {
+        String path;
+        long change,build;
+        int platforms;
+        byte[] bytes;
+
+        void unchanged(Remote next,long allowedChange,byte[] local,byte[] now)throws IOException{
+            if(!path.equals(next.path) || !Arrays.equals(bytes,next.bytes) ||
+                    platforms!=next.platforms || build!=next.build ||
+                    (next.change!=change && next.change!=allowedChange) ||
+                    !Arrays.equals(local,now))throw new IOException("Save changed");
+        }
+
+        void verify(Remote after,byte[] sent)throws IOException{
+            if(!path.equals(after.path) || after.platforms!=platforms || !Arrays.equals(sent,after.bytes))
+                throw new IOException("Upload not verified");
+        }
+    }
+
     static byte[] snapshot(File root,int edition)throws IOException {
         File dir=DsProgress.saveDirectory(root);
         File file=new File(dir,DsSaveInventory.filename(edition,0));

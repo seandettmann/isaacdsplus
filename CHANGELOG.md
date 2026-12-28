@@ -6,6 +6,12 @@ Export your main save and keep the suggested filename. Turn off automatic upload
 
 ### New in this build
 
+- On a new private Steam setup, choose your edition, then review save and achievement sync. Both start checked. Clear either one before continuing. Existing preferences stay in place.
+- **More Options → Save Management → Steam Cloud → Recovery** lets you review earlier local and Steam copies before restoring one on your device.
+
+- Steam sync keeps up to four earlier copies of each side for recovery and checks again for changes before committing an upload. Imports and undo require a fresh comparison.
+- Pending Steam achievements survive a local rollback. Turning sync off or signing out pauses the queue. Sign back into the same account and enable achievements to resume. Automatic awards require private game storage.
+
 - **More Options → Switch Edition** now works with just one edition installed. Download another edition from Steam or reinstall the current one. Each edition keeps its own saves and suspended run.
 
 - On the title screen, press Down from **Options** with the D-pad or left stick to reach **More Options**. Press A to open it, B to return to the note and Up to go back to **Options**.

@@ -27,30 +27,44 @@ final class DsAchievementSync {
         ledger=new File(dir,save.getName()+".ds-candidates");
     }
 
+    private void stable() throws IOException {
+        DsProgress.requireStable(save.getParentFile());
+        if(new File(ledger+".pending").exists())throw new IOException("Achievement commit in progress");
+        for(File f:new File[]{save,ledger})
+            if(!f.equals(f.getCanonicalFile()) || new File(f+".tmp").exists())
+                throw new IOException("Achievement evidence unavailable");
+    }
+
     private BitSet history() throws IOException {
+        stable();
         if(!ledger.exists() && ledger.getParentFile().canRead())return new BitSet();
         return DsProgress.ledger(DsProgress.read(ledger,256),DsProgress.TAGS[edition],ids.length);
     }
 
     private BitSet saved() throws IOException {
-        DsProgress.requireStable(save.getParentFile());
+        stable();
         return DsProgress.saved(DsProgress.read(save,DsProgress.MAX_SAVE),ids.length);
     }
 
     // Establish consent from current progress. No historical awards, even if
     // they were already pending in the separate manual review queue.
-    String baseline() throws IOException {
+    String baseline() throws IOException {return baseline(null);}
+    String baseline(String held) throws IOException {
         BitSet observed=history();
         BitSet local=!save.exists() && save.getParentFile().canRead() ? new BitSet() : saved();
-        return new DsAchievementQueue(null,scope,ids,local,observed,new byte[ids.length]).checkpoint;
+        return DsAchievementQueue.resume(held,scope,ids,local,observed);
     }
 
-    boolean needsCheck(String checkpoint) throws IOException {
+    DsAchievementQueue capture(String checkpoint) throws IOException {
         BitSet observed=history();
-        if(observed.isEmpty())return false;
-        DsAchievementQueue q=new DsAchievementQueue(checkpoint,scope,ids,saved(),observed,new byte[ids.length]);
+        BitSet local=!save.exists() && save.getParentFile().canRead() ? new BitSet() : saved();
+        if(!observed.equals(history()))throw new IOException("Achievement evidence changed");
+        DsAchievementQueue q=new DsAchievementQueue(checkpoint,scope,ids,local,observed,new byte[ids.length]);
         if(q.reset)throw new IOException("Achievement baseline changed");
-        return !q.pending.isEmpty();
+        return q;
+    }
+    boolean needsCheck(String checkpoint) throws IOException {
+        return !capture(checkpoint).pending.isEmpty();
     }
 
     static final class Result {
@@ -78,6 +92,8 @@ final class DsAchievementSync {
                 DsAchievementQueue.revalidate(checkpoint,scope,ids,selection,local,observed,states);
         if(batch.isEmpty())return new Result(current,before);
         Map<Integer,Integer> changes=current.verifiedChanges(ids,batch);
+        if(!local.equals(saved()) || !observed.equals(history()))
+            throw new IOException("Achievement evidence changed");
         remote.store(current.crc,changes);
         DsSteamAchievements after=remote.read();
         if(!after.verifiedSchema())throw new IOException("Steam schema changed");

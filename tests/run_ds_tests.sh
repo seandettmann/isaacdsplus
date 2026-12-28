@@ -71,8 +71,9 @@ javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudSave.java" tests/DsClo
 java -cp "$bin" io.github.isaacrecomp.DsCloudSaveTest "$bin/cloud"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudReport.java" tests/DsCloudReportTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCloudReportTest
-javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" "$java_src/DsCloudSync.java" tests/DsCloudPullTest.java
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" "$java_src/DsCloudSync.java" "$java_src/DsCloudRecovery.java" "$java_src/DsAchievementSync.java" "$java_src/DsSyncConsent.java" tests/DsCloudPullTest.java tests/DsSyncSafetyTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCloudPullTest "$bin/pulls"
+java -cp "$bin" io.github.isaacrecomp.DsSyncSafetyTest "$bin/safety"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSave}.java tests/DsPortableSaveTest.java
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsModRecovery,DsSoundtrack}.java tests/DsModFilesTest.java
@@ -91,6 +92,6 @@ javac --release 17 -d "$bin" "$java_src/DsSaveNavigation.java" tests/DsSaveNavig
 java -cp "$bin" io.github.isaacrecomp.DsSaveNavigationTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsSetupTimer.java" tests/DsSetupTimerTest.java
 java -cp "$bin" io.github.isaacrecomp.DsSetupTimerTest
-javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" tests/DsMenuArtTest.java "$java_src/DsPhotoLayout.java" tests/DsPhotoLayoutTest.java
+javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsMenuArt.java" "$java_src/DsSteamPage.java" tests/DsMenuArtTest.java "$java_src/DsPhotoLayout.java" tests/DsPhotoLayoutTest.java
 java -Djava.awt.headless=true -cp "$bin" io.github.isaacrecomp.DsMenuArtTest $(find android/app/src/main/res -name ds_setup_ink.png)
 java -Djava.awt.headless=true -cp "$bin" io.github.isaacrecomp.DsPhotoLayoutTest $(find android/app/src/main/res -name ds_setup_ink.png)

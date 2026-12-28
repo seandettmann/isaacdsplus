@@ -113,6 +113,22 @@ public final class DsMenuArtTest {
 
     public static void main(String[] args) throws Exception {
         loops();
+        boolean[] choices={true,true,true};
+        DsSteamPage steam=new DsSteamPage("Steam sync",Loop.WARNING,null,choices);
+        steam.toggle(0);
+        check(!choices[0] && !choices[1] && !choices[2],"forget must disable both");
+        steam.toggle(2);
+        check(choices[0] && !choices[1] && choices[2],"independent awards");
+        steam.toggle(1);steam.toggle(2);
+        check(choices[0] && choices[1] && !choices[2],"independent saves");
+        for(int i=0;i<5;i++){
+            int y=steam.center(i,5);
+            check(y>=36 && y<=684 && (i==0 || y-steam.center(i-1,5)>=72),"consent hit regions");
+        }
+        for(String copy:new String[]{"Steam ID …0123    Eternal Edition","Remember me here",
+                "Sync saves both ways","Sync new achievements","Agree and continue","Pending unlocks stay here",
+                "Eligible Steam unlocks are permanent","Load on start   Send at title or pause"})
+            check(DsMenuArt.letteringWidth(copy)>0,copy);
         for (int p = 0; p <= 100; p++) {
             int[] digits = {0};
             DsMenuArt.draw((sx, sy, sw, sh, x, y, w, h) -> {

@@ -27,6 +27,17 @@ public final class DsSaveNavigationTest {
             nav.down(450,nav.center(0));
             check(nav.up(450,nav.center(1))==-1);
         }
+        for(int n=1;n<=5;n++){
+            nav.reset(n);nav.paper=true;
+            for(int i=0;i<n;i++){
+                int y=nav.center(i);
+                check(y>240 && y<472);
+                for(int x:new int[]{110,320,530})
+                    check(nav.hit(x,y-(x-320)*.0349f)==i);
+                nav.down(330,y);check(nav.up(40,y)==-1);
+            }
+            check(nav.hit(200,200)==-1);
+        }
         nav.reset(0);
         nav.move(1);
         check(nav.hit(550,530)==-1);

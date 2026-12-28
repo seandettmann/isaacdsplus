@@ -98,10 +98,11 @@ unchanged. Preserve original chapter 11 IDs even when titles disagree.
 The schema uses numeric child keys and skips stat 3 bit 20. Never infer
 unreported stat values or map by title.
 
-On Thor, keep the PC game closed. With a remembered account and save sync
-off, open Steam Cloud → Sync settings → Achievements. Confirm it defaults
-off. Enable it before playing, earn one new unlock offline, then reconnect
-and return to title or pause the app. Check now should confirm it once.
+Use a simulated service or a separately authorized disposable Steam account.
+Keep the PC game closed. On a clean private install verify both features
+start checked after selecting the edition. Disable save sync only. Verify
+Steam Cloud → Achievements, earn one eligible unlock offline, then reconnect
+and return to title or pause the app. Check again should confirm it once.
 Verify the unlock independently in Steam. Try again with save sync enabled.
 Check that turning achievements off leaves save sync alone and that signing
 out clears achievement consent. Never test with disposable unlocks on an

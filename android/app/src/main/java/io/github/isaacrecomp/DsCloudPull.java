@@ -48,6 +48,11 @@ final class DsCloudPull {
         else if(plan.previous.status==DsSaveInventory.Status.MISSING) {
             // A deleted active save with recovery history is not a fresh install.
             boolean history=baseline!=null || DsRestore.undo(root,edition).exists();
+            File[] files=DsProgress.saveDirectory(root).listFiles();
+            if(files==null)throw new IOException("Cannot inspect recovery history");
+            for(File file:files)
+                history|=file.getName().startsWith(".ds-cloud-"+DsProgress.TAGS[edition]+"-") ||
+                        file.getName().startsWith(DsProgress.FILES[edition]+".");
             for(int i=1;i<DsSaveInventory.SLOTS;i++)
                 history|=DsSaveInventory.inspectOne(root,edition,i).status!=DsSaveInventory.Status.MISSING;
             decision=history ? Decision.REVIEW : Decision.INSTALL;
@@ -57,7 +62,9 @@ final class DsCloudPull {
             int slots=DsCatalog.IDS[edition].length;
             BitSet lost=DsProgress.saved(local,slots);
             lost.andNot(DsProgress.saved(incoming,slots));
-            decision=lost.isEmpty() && DsCloudSave.nonDecreasing(local,incoming,edition)
+            // Only an exact Steam projection is replaceable. Native-only fields
+            // (including future versions) must survive an automatic pull.
+            decision=DsCloudSave.sameProgress(local,local,edition) && lost.isEmpty() && DsCloudSave.nonDecreasing(local,incoming,edition)
                     ? Decision.INSTALL : Decision.REVIEW;
         }
     }

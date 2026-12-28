@@ -97,15 +97,65 @@ public final class DsSaveActivity extends Activity {
     }
     @Override protected void onResume(){super.onResume();resumed=true;if(ready){if(getIntent().hasExtra("ticket"))finish();else play();}}
     @Override protected void onPause(){resumed=false;super.onPause();}
+    private DsSetupMenu steamMenu;
+    private boolean openSync;
+    private void screen(DsSteamPage page){
+        if(steamMenu==null){
+            steamMenu=new DsSetupMenu(this,null);
+            setContentView(steamMenu);
+        }
+        steamMenu.steam(page);
+    }
+    private void matched(){
+        if(closed || isFinishing())return;
+        if(!getIntent().getBooleanExtra("firstSync",false)){play();return;}
+        screen(new DsSteamPage("Ready to play",DsMenuArt.Loop.LIGHT,this::play,null,
+                "Both saves match",getIntent().getBooleanExtra("awardConsent",false)?
+                "Achievement sync is on":"Achievement sync is off"));
+        steamMenu.action(null,"Play",this::play);
+        steamMenu.action(null,"Sync settings",()->{openSync=true;play();});
+    }
+    private void conflict(DsRestore plan,String scope){
+        screen(new DsSteamPage("Saves differ",DsMenuArt.Loop.WARNING,this::play,null,
+                "Local and Steam saves differ","Nothing was replaced"));
+        steamMenu.action(null,"Keep local",()->{
+            baselines().edit().putString("keep-"+scope,plan.fingerprint).apply();
+            play();
+        });
+        steamMenu.action(null,"Review Steam save",()->{
+            screen(new DsSteamPage("Compare saves",DsMenuArt.Loop.WARNING,this::play,null,
+                    plan.comparison().split("\n")));
+            steamMenu.action(null,"Keep local",this::play);
+            steamMenu.action(null,"Review replacement",()->{
+                screen(new DsSteamPage("Restore save",DsMenuArt.Loop.WARNING,this::play,null,
+                        "Replace local progress and settings",
+                        "Steam stays unchanged","Unlocks lost "+plan.lost+"    Gained "+plan.gained));
+                steamMenu.action(null,"Cancel",this::play);
+                steamMenu.action(null,"Restore local copy",()->{
+                    screen(new DsSteamPage("Saving",DsMenuArt.Loop.DRAWING,null,null));
+                    apply(plan);
+                });
+            });
+        });
+        steamMenu.action(null,"Back",this::play);
+    }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event){
+        if(steamMenu!=null && steamMenu.handleKey(DsThorKeys.translate(event)))return true;
+        return super.dispatchKeyEvent(event);
+    }
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event){
+        return steamMenu!=null && steamMenu.joystick(event) || super.dispatchGenericMotionEvent(event);
+    }
     private void play(){
         if(closed || isFinishing())return;
         ready=true;
         if(!resumed)return;
         ready=false;
-        startActivity(new Intent(this,IsaacActivity.class));
+        startActivity(new Intent(this,IsaacActivity.class).putExtra("openSteamSettings",openSync));
         finish();
     }
     @Override public void onBackPressed(){
+        if(steamMenu!=null && steamMenu.steamBack())return;
         if(!automatic && !getIntent().hasExtra("ticket"))super.onBackPressed();
     }
     @Override public void finish(){
@@ -259,13 +309,15 @@ public final class DsSaveActivity extends Activity {
             try{
                 File root=DsStorage.resolveRootDir(this,false);
                 if(!DsCloudPull.storageKey(root,selected).equals(storage))throw new IOException("Storage changed");
-                String baseline=baselines().getString(scope,null);
+                String baseline=DsCloudAuto.baseline(this,selected,scope);
                 DsCloudPull pull=new DsCloudPull(root,selected,serial,baseline);
                 DsRestore plan=pull.plan;
+                if(plan.previous.status==DsSaveInventory.Status.PARSEABLE)
+                    DsCloudRecovery.retain(root,selected,scope,DsSaveInventory.snapshot(root,plan.previous),serial);
                 if(closed)return;
                 if(pull.decision==DsCloudPull.Decision.CURRENT){
-                    baselines().edit().putString(scope,plan.fingerprint).remove("keep-"+scope).commit();
-                    runOnUiThread(()->{if(automatic)play();else if(!closed)finishAction("This save is already active.");});
+                    baselines().edit().putString("owner-"+selected,scope).putString(scope,plan.fingerprint).remove("keep-"+scope).commit();
+                    runOnUiThread(()->{if(automatic)matched();else if(!closed)finishAction("This save is already active.");});
                     return;
                 }
                 if(automatic){
@@ -275,21 +327,14 @@ public final class DsSaveActivity extends Activity {
                     }
                     if(pull.decision==DsCloudPull.Decision.INSTALL){
                         install(plan,scope);
-                        runOnUiThread(this::play);return;
+                        runOnUiThread(this::matched);return;
                     }
                 }
                 runOnUiThread(()->{
                     if(closed || isFinishing())return;
                     pendingScope=scope;
-                    if(automatic){
-                        DsType.dialog(this).setTitle("Steam and local saves differ")
-                            .setMessage(DsProgress.TITLES[selected]+" • Your local save is still active.")
-                            .setNegativeButton("Keep local",(dialog,w)->{
-                                baselines().edit().putString("keep-"+scope,plan.fingerprint).apply();
-                                play();
-                            }).setPositiveButton("Review Steam save",(dialog,w)->reviewCloud(plan))
-                            .setOnCancelListener(dialog->play()).show();
-                    }else reviewCloud(plan);
+                    if(automatic)conflict(plan,scope);
+                    else reviewCloud(plan);
                 });
             }catch(Exception e){
                 runOnUiThread(()->{if(!closed)finishAction("Cannot apply Steam progress. Check the edition and storage in Save Management.");});
@@ -300,8 +345,12 @@ public final class DsSaveActivity extends Activity {
         confirm("Steam Cloud • serial.txt. Verify the edition. Only progress in this file transfers. Steam stays unchanged.",plan);
     }
     private void install(DsRestore plan,String scope)throws IOException{
+        String key="owner-"+plan.edition;
+        // Invalidate before replacing the save. A crash between commits must
+        // require a fresh comparison, including after a local import or undo.
+        if(!baselines().edit().putString(key,"").commit())throw new IOException("Cannot invalidate baseline");
         plan.commit(DsStorage.resolveRootDir(this,true));
-        if(scope!=null)baselines().edit().putString(scope,plan.fingerprint).remove("keep-"+scope).apply();
+        if(scope!=null)baselines().edit().putString(key,scope).putString(scope,plan.fingerprint).remove("keep-"+scope).apply();
     }
     private void confirm(String source,DsRestore plan){
         if(plan.previous.sha256.equals(plan.fingerprint)){finishAction("This save is already active.");return;}

@@ -10,7 +10,9 @@ final class DsSavePanel extends View {
     static final class Row {
         final String label;
         final Runnable action;
-        Row(String label,Runnable action){this.label=label;this.action=action;}
+        final Boolean checked;
+        Row(String label,Runnable action){this(label,null,action);}
+        Row(String label,Boolean checked,Runnable action){this.label=label;this.checked=checked;this.action=action;}
     }
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final DsSaveNavigation nav=new DsSaveNavigation();
@@ -56,6 +58,10 @@ final class DsSavePanel extends View {
         nav.reset(rows.length);
         held=-1;
         invalidate();
+    }
+    void paper(String title,String edition,String detail,Runnable back,Row... rows){
+        page(title,edition,detail,null,back,rows);
+        nav.paper=true;
     }
     private void select(int i){
         if(i==rows.length && back!=null)back.run();
@@ -139,10 +145,71 @@ final class DsSavePanel extends View {
             break;
         }
     }
+    private Bitmap lettering;
+    private final Paint brown=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.ANTI_ALIAS_FLAG);
+    private void paperText(Canvas c,String text,int x,int y,float size,int max,boolean centered){
+        if(lettering==null)lettering=BitmapFactory.decodeResource(getResources(),R.drawable.ds_setup_ink);
+        String upper=text.toUpperCase(Locale.ROOT);
+        int width=DsMenuArt.letteringWidth(upper);
+        if(width<=0 || lettering.getWidth()!=2048){
+            paint.setTextAlign(centered?Paint.Align.CENTER:Paint.Align.LEFT);
+            paint.setTextSize(size*48);
+            paint.setTextSize(paint.getTextSize()*Math.min(1,max/Math.max(1,paint.measureText(upper))));
+            c.drawText(upper,x,y-(paint.ascent()+paint.descent())/2,paint);
+            paint.setTextAlign(Paint.Align.CENTER);
+            return;
+        }
+        DsMenuArt.lettering((sx,sy,sw,sh,left,top,w,h)->
+                c.drawBitmap(lettering,new Rect(sx,sy,sx+sw,sy+sh),new Rect(left,top,left+w,top+h),brown),
+                upper,x,y,Math.min(size,max/(float)width),centered);
+    }
+    private void drawPaper(Canvas c){
+        c.drawColor(0xffe0dad1);
+        brown.setColorFilter(new PorterDuffColorFilter(0xff45352f,PorterDuff.Mode.SRC_IN));
+        c.rotate(-2,320,279);
+        Path paper=new Path();
+        paper.moveTo(51,42);paper.lineTo(314,37);paper.lineTo(585,45);paper.lineTo(589,252);
+        paper.lineTo(584,490);paper.lineTo(550,520);paper.lineTo(311,512);paper.lineTo(55,516);
+        paper.lineTo(48,283);paper.close();
+        paint.setColor(0xfff9eed9);c.drawPath(paper,paint);
+        paint.setColor(0xff45352f);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(6);
+        paint.setStrokeJoin(Paint.Join.ROUND);c.drawPath(paper,paint);
+        c.drawLine(550,518,548,487,paint);c.drawLine(548,487,584,490,paint);
+        paint.setStyle(Paint.Style.FILL);
+        c.drawCircle(320,42,17,paint);paint.setColor(0xffaaa5a1);c.drawCircle(320,40,15,paint);
+        paint.setColor(0xffdedad3);c.drawCircle(315,35,5,paint);
+        paint.setColor(0xff45352f);
+        paperText(c,title,320,100,.75f,443,true);
+        paint.setStrokeWidth(3);c.drawLine(138,140,323,137,paint);c.drawLine(323,137,501,141,paint);
+        paperText(c,edition,320,165,.37f,430,true);
+        String[] lines=detail.split("\n");
+        for(int i=0;i<lines.length;i++)paperText(c,lines[i],320,198+i*28,.41f,449,true);
+        for(int i=0;i<rows.length;i++){
+            int y=nav.center(i);
+            if(i==nav.selected){
+                Path arrow=new Path();
+                arrow.moveTo(87,y-13);arrow.lineTo(111,y);arrow.lineTo(87,y+12);
+                arrow.lineTo(93,y);arrow.close();c.drawPath(arrow,paint);
+            }
+            Row row=rows[i];
+            if(row.checked!=null){
+                paint.setStyle(Paint.Style.STROKE);
+                c.drawRect(134,y-11,157,y+11,paint);
+                if(row.checked){
+                    c.drawLine(137,y,145,y+6,paint);c.drawLine(145,y+6,161,y-17,paint);
+                }
+                paint.setStyle(Paint.Style.FILL);
+            }
+            paperText(c,row.label,row.checked==null?134:176,y,.55f,row.checked==null?414:375,false);
+        }
+        paint.setColor(0xff342e2e);
+    }
+
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         c.save();
         c.scale(getWidth()/640f,getHeight()/558f);
+        if(nav.paper){drawPaper(c);c.restore();return;}
         if(background!=null)c.drawBitmap(background,null,new Rect(0,0,640,558),paint);
         else {
             paint.setColor(0xffefe5df);

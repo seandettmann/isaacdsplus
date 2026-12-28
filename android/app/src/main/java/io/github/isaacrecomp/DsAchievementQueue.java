@@ -41,17 +41,30 @@ final class DsAchievementQueue {
             boolean local=saved.get(i), observed=history.get(i);
             char state=reset?OPEN:old.charAt(i);
             if(ids[i]==null || steam[i]==DsSteamAchievements.EARNED ||
-                    (reset && (local || observed)) || (state==OPEN && local!=observed) ||
-                    (state==WAITING && !local))state=EXCLUDED;
+                    (reset && (local || observed)) || (state==OPEN && local!=observed))state=EXCLUDED;
             else if(state==OPEN && local && observed)state=WAITING;
             if(state==WAITING){
                 pending.set(i);
-                if(!observed)missingHistory.set(i);
+                if(!observed || !local)missingHistory.set(i);
                 else if(steam[i]==DsSteamAchievements.LOCKED)review.set(i);
             }
             next.append(state);
         }
         checkpoint=seal(next.toString());
+    }
+
+    // Reconsent starts with today's baseline. Carry only outstanding requests
+    // across the signed-out interval, never newly observed flags from that gap.
+    static String resume(String held,String scope,String[] ids,BitSet local,BitSet history){
+        DsAchievementQueue fresh=new DsAchievementQueue(null,scope,ids,local,history,new byte[ids.length]);
+        if(held==null)return fresh.checkpoint;
+        DsAchievementQueue old=new DsAchievementQueue(held,scope,ids,new BitSet(),new BitSet(),new byte[ids.length]);
+        if(old.reset)throw new IllegalArgumentException("Invalid suspended queue");
+        int end=fresh.checkpoint.lastIndexOf('|');
+        StringBuilder payload=new StringBuilder(fresh.checkpoint.substring(0,end));
+        for(int i=old.pending.nextSetBit(0);i>=0;i=old.pending.nextSetBit(i+1))
+            payload.setCharAt(end-ids.length+i,WAITING);
+        return seal(payload.toString());
     }
 
     // The checkpoint must already mark every requested slot WAITING.

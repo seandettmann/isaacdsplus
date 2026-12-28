@@ -1,4 +1,4 @@
-#include "ds_save_backup.h"
+#include "ds_candidate_journal.h"
 #include <cassert>
 #include <filesystem>
 #include <iostream>
@@ -9,6 +9,23 @@ int main(){
     char dir[]="/tmp/isaacds-save-XXXXXX"; assert(mkdtemp(dir));
     const std::string p=std::string(dir)+"/isaac_save.sol";
     const std::string a="ISAACSO1o1:4:locka2:tf", b="ISAACSO1o1:4:locka2:tt", c="ISAACSO1o1:4:locka3:ttt", d="ISAACSO1o1:4:locka3:ttf";
+    const auto ledger=p+".ds-candidates";
+    SecretFlags old(1), next(3);
+    assert(writeBackup(p,a));
+    assert(stageCandidates(ledger,"wotl",next,b));
+    assert(!recoverCandidates(ledger,p,"wotl",old)); // killed before primary rename
+    assert(!fs::exists(ledger) && old==SecretFlags(1));
+    assert(writeBackup(p,b)); // killed after primary rename
+    assert(!recoverCandidates(ledger,p,"eternal",old));
+    fs::create_directory(ledger+".tmp");
+    assert(!recoverCandidates(ledger,p,"wotl",old));
+    assert(fs::exists(ledger+".pending"));
+    fs::remove(ledger+".tmp");
+    assert(recoverCandidates(ledger,p,"wotl",old) && old==next);
+    assert(!fs::exists(ledger+".pending"));
+    assert(recoverCandidates(ledger,p,"wotl",old));
+    fs::remove(ledger);
+    fs::remove(p);
     std::string got;
     auto expect=[&](int slot,const std::string& want){assert(readSaveBytes(backupPath(p,slot),got)==SaveRead::Valid&&got==want);};
     assert(readSaveBytes(p,got)==SaveRead::Missing);

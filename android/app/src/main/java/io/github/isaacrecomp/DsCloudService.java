@@ -35,8 +35,12 @@ public final class DsCloudService extends Service {
     private void syncAwards(DsCloudOptions options,String id,File root,int edition,
             String scope,String checkpoint,int request) throws Exception {
         DsAchievementSync sync=new DsAchievementSync(root,edition,id);
-        if(!scope.equals(sync.scope) || checkpoint==null)throw new java.io.IOException();
-        if(!sync.needsCheck(checkpoint)){
+        if(!root.equals(DsStorage.steamRoot(this)) || !scope.equals(sync.scope) || checkpoint==null)throw new java.io.IOException();
+        DsAchievementQueue queue=sync.capture(checkpoint);
+        if(!checkpoint.equals(queue.checkpoint) &&
+                !options.updateAwards(edition,id,checkpoint,queue.checkpoint))throw new java.io.IOException();
+        final String durable=queue.checkpoint;
+        if(queue.pending.isEmpty()){
             options.awardStatus(edition,"No new local achievements.");
             return;
         }
@@ -45,15 +49,16 @@ public final class DsCloudService extends Service {
         DsSteamSession session=new DsSteamSession(new DsSteamSession.View(){
             public boolean active(){
                 return revision==request && id.equals(options.account()) &&
-                        checkpoint.equals(options.awards(edition,scope));
+                        root.equals(DsStorage.resolveRootDir(DsCloudService.this,false)) &&
+                        durable.equals(options.awards(edition,scope));
             }
             public void status(String text,int percent){}
             public void challenge(String url){throw new IllegalStateException();}
         });
         session.account=options.session(id,false,session.view);
-        DsAchievementSync.Result result=session.syncAchievements(root,edition,checkpoint,null,id);
+        DsAchievementSync.Result result=session.syncAchievements(root,edition,durable,null,id);
         session.checkActive();
-        if(!options.updateAwards(edition,id,checkpoint,result.checkpoint))throw new java.io.IOException();
+        if(!options.updateAwards(edition,id,durable,result.checkpoint))throw new java.io.IOException();
         options.awardStatus(edition,result.pending==0 ? "Steam confirmed all queued achievements." :
                 result.pending+" pending. Will check Steam again.");
     }
@@ -68,16 +73,27 @@ public final class DsCloudService extends Service {
         boolean awards=command==AWARD_ON || command==AWARD_OFF || command==AWARD_CHECK;
         try{
             if(command==SIGN_OUT && !options.signOut())throw new java.io.IOException();
-            if(command==AUTO && !options.setAuto(args.getBoolean("auto")))throw new java.io.IOException();
+
             String account=options.account();
             if(account!=null && selected>=0 && selected<DsProgress.TAGS.length){
                 File location=DsStorage.resolveRootDir(this,false);
                 String scope=DsCloudPull.scope(account,location,selected);
                 out.putString("scope",scope);
+                out.putString("accountLabel","Steam ID …"+account.substring(13));
+                out.putBoolean("privateAwards",location.equals(DsStorage.steamRoot(this)));
+                if((command==AUTO || command==DISABLE) && !scope.equals(args.getString("scope")))
+                    throw new java.io.IOException();
+                if(command==AUTO){
+                    if(!options.setAuto(args.getBoolean("auto"),scope))throw new java.io.IOException();
+                    kind=AUTO;
+                }
                 if(command==ENABLE && (!scope.equals(args.getString("scope")) || !options.allowUploads(scope)))
                     throw new java.io.IOException();
                 if(command==ENABLE)kind=ENABLE;
-                if(command==DISABLE && !options.allowUploads(null))throw new java.io.IOException();
+                if(command==DISABLE){
+                    if(!scope.equals(options.uploadScope()) || !options.allowUploads(null))throw new java.io.IOException();
+                    kind=DISABLE;
+                }
                 out.putBoolean("twoWay",scope.equals(options.uploadScope()));
                 String checkpoint=options.awards(selected,scope);
                 if(awards){
@@ -88,8 +104,10 @@ public final class DsCloudService extends Service {
                     if(command==AWARD_CHECK){
                         syncAwards(options,account,location,selected,scope,checkpoint,request);
                     }else{
-                        if(command==AWARD_ON && checkpoint!=null)throw new java.io.IOException();
-                        String next=command==AWARD_ON ? new DsAchievementSync(location,selected,account).baseline() : null;
+                        if(command==AWARD_ON && (checkpoint!=null || !location.equals(DsStorage.steamRoot(this))))throw new java.io.IOException();
+                        if(command==AWARD_OFF && checkpoint==null)throw new java.io.IOException();
+                        String next=command==AWARD_ON ? new DsAchievementSync(location,selected,account)
+                                .baseline(options.held(scope)) : null;
                         if(request!=revision || !options.updateAwards(selected,account,checkpoint,next))
                             throw new java.io.IOException();
                         options.awardStatus(selected,next==null ? "" : "Watching for new unlocks.");
@@ -112,7 +130,11 @@ public final class DsCloudService extends Service {
                 DsSetupActivity.prepareSteamCrypto();
                 okhttp3.OkHttp.INSTANCE.initialize(getApplicationContext());
                 DsSteamSession session=new DsSteamSession(new DsSteamSession.View(){
-                    public boolean active(){return revision==request;}
+                    public boolean active(){
+                        return revision==request && (command!=SYNC ||
+                                (out.getString("scope").equals(options.uploadScope()) &&
+                                root.equals(DsStorage.resolveRootDir(DsCloudService.this,false))));
+                    }
                     public void status(String text,int percent){}
                     public void challenge(String url){
                         if(!active())return;
@@ -166,7 +188,7 @@ public final class DsCloudService extends Service {
         out.putString("last",options.lastCheck());
         out.putString("summary",options.summary());
         out.putBoolean("signed",options.account()!=null);
-        out.putBoolean("auto",options.automatic()!=null);
+        out.putBoolean("auto",options.canPull(options.account(),selected));
         reply(client,kind,token,out);
     }
 }
