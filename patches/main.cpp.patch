@@ -453,7 +453,7 @@
 +            int generation=javaInt("thorPreviewGeneration");
 +            int th=javaInt("thorPreviewHeight");
 +            bool stock=cur && !cur->viewSet && !cur->viewCut && !wiz.isOpen() && !genesisOpen() &&
-+                !getenv("ISAAC_VIEW") && !getenv("ISAAC_MODS") && cfg.mods.empty();
++                !getenv("ISAAC_VIEW");
 +            bool clean=isaac_ds::cleanPrimary(cfg.thorSplit,th,cur && cur->thor.gameFrame,stock,touchUI);
 +            bool eligible=clean && cur->gameplay && cur->thor.roomValid && cur->thor.roomId>=0 &&
 +                cur->thor.hudUid && isaac_ds::mapEligible(cur->thor.mapState) && cur->thor.mapUid;

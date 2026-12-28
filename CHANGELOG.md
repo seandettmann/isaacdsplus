@@ -2,21 +2,25 @@
 
 ### Before upgrading
 
-Export your main save and keep the suggested filename. Turn off save and achievement sync before testing with disposable progress. Install over 0.1.0 to keep private storage. If Android reports a signing conflict, stop before uninstalling.
+Export your main save and keep the suggested filename. Turn off save and achievement sync before testing with disposable progress. Install over v0.1.0 or test.33 to keep private storage. Export character files separately. Finish any irreplaceable suspended run first because exports exclude it. If Android reports a signing conflict, stop before uninstalling.
 
-### New in this build
+### Since test.33
 
 - On a new private Steam setup, choose your edition, then review save and achievement sync. Both start checked. Clear either one before continuing. Existing preferences stay in place.
 - **More Options → Save Management → Steam Cloud → Recovery** lets you review earlier local and Steam copies before restoring one on your device.
-
 - Save uploads now wait for **Sync now**. Close Isaac on other devices first. Automatic downloads and achievement sync still follow your choices.
 - DS+ asks before replacing progress when a suspended run or its backup is present.
 - If a restore is interrupted, DS+ checks which save was installed before updating your undo copy.
 - Steam sync keeps up to four earlier copies of each side for recovery and checks again for changes before committing an upload. Imports and undo require a fresh comparison.
 - Pending Steam achievements survive a local rollback. Turning sync off or signing out pauses the queue. Sign back into the same account and enable achievements to resume. Automatic awards require private game storage.
+- Old mod settings no longer change new games, hide the lower HUD or block Steam achievements. DS+ keeps the settings and any LAQ files. Soundtrack import and playback of custom tracks are unavailable in DS+.
+- Continue can temporarily use previously enabled features needed by an older run. If a required feature is unavailable, DS+ keeps the run. Restart after a modded Continue before playing for Steam achievements.
 
+### Also new since v0.1.0
+
+- DS+ now runs IsaacRecomp 1.9.0. With a game installed, DS+ opens directly into Isaac without a launcher choice.
+- The lower HUD is larger. Hearts fill from the left in two rows of up to six.
 - **More Options → Switch Edition** now works with just one edition installed. Download another edition from Steam or reinstall the current one. Each edition keeps its own saves and suspended run.
-
 - On the title screen, press Down from **Options** with the D-pad or left stick to reach **More Options**. Press A to open it, B to return to the note and Up to go back to **Options**.
 - On the Welcome screen, **More Options** fades the photo into a handwritten menu. Tap **Back** or press B to bring the same photo back.
 - **Save & Exit** now sits below **Exit to Main Menu** on the pause sheet. When a run is saved, **Continue** appears below **Start** and gets controller focus first.
@@ -28,22 +32,12 @@ Export your main save and keep the suggested filename. Turn off save and achieve
 
 ### Save protection and compatibility
 
-- Daily countdowns follow local midnight through daylight-saving changes. Earlier dates and repeat attempts count as practice. Continue preserves the suspended attempt's date.
-- Seed and Daily shortcuts defer to controller rebinding. Only one shortcut queues per input batch.
-- Continue keeps a readable suspension when its mod is disabled. Steam conversion rejects mod-only collection flags.
-
-- Run history keeps tracking after a failed suspension and identifies Bumba and The Gone correctly.
-- Smaller Android garbage collection batches reduce peak memory in host simulations. Display reconnection discards stale taps and resets retries for a newly added panel.
-- DS+ recovers interrupted multi-file edits on launch. Partial edits roll back together. Completed edits stay in place. Interrupted staging files no longer block a normal retry. Legacy migration preserves the original on a failed read or write.
-- Back up The Gone and Bumba separately. Steam and main-save recovery files exclude character files and suspensions.
-- Resume Daily Runs with Flash Seed enabled and custom challenges with Challenge Lab enabled. A modded resume stops new Steam achievement candidates until restart.
-- WideSaac, StatOn, BaseTime, PillLog and Itemnomicon temporarily move the HUD to the upper screen.
+- Continuing an older Daily Run keeps its original date. Practice attempts do not add a Daily win.
+- If a save or character restore is interrupted, DS+ checks the files together on launch. If they conflict, it stops before loading them. Keep the entire saves folder and avoid clearing app data.
 
 ### Known limitations
 
-- If recovery finds conflicting changes, DS+ stops before loading saves. Preserve the whole saves folder. Recovery requires storage that supports directory sync.
-- LAQ checks file structure during import. Playback depends on decoding and matching the recording. Unmatched music uses the game's audio.
-- Device upgrade, display reconnection, soundtrack playback and live Steam transfers still require [Thor testing](docs/thor.md).
+- Device upgrade, display reconnection, legacy Continue and live Steam transfers still require [Thor testing](docs/thor.md).
 
 ## 0.1.0
 

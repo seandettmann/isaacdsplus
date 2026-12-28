@@ -1,0 +1,161 @@
+--- a/rt/mods.h
++++ b/rt/mods.h
+@@ -21,6 +21,9 @@
+     std::vector<std::string> optKeys;                 // the options in the file's order
+     std::map<std::string, std::string> optNotes;      // the comment just above each option (its explanation)
+     bool enabled = false, known = false;   // known: the program has the engine it asks for
++#ifdef __ANDROID__
++    bool legacy = false; // Selected on disk, dormant until a compatible Continue.
++#endif
+     bool forced = false;                   // on for now though off in mods.txt (a Challenge Lab run with that mod's character or items)
+     std::string opt(const std::string& k, const std::string& def = "") const { auto it = options.find(k); return it == options.end() ? def : it->second; }
+ };
+@@ -28,6 +31,10 @@
+ // creates the folder, with the built-in mods, when it doesn't exist. Main thread, at startup.
+ void modsInit(const std::string& dir, const std::string& enabledList);
+ const std::vector<ModInfo>& modsAll();
++#ifdef __ANDROID__
++bool dsResumeEngines(bool seed, bool lab, bool gone, bool bumba, bool timer);
++void dsLeaveLegacyRun();
++#endif
+ ModInfo* modFind(const std::string& idOrName);   // (GenesisConsole: a mod turned on or off, its options changed, for the session)
+ const ModInfo* modActive(const char* engine);   // the enabled (or forced) mod run by that engine, or null
+ // (Challenge Lab) a mod's engine on for a run, as if it were on in mods.txt; off again with false. No effect on a mod already on
+--- a/rt/mods.cpp
++++ b/rt/mods.cpp
+@@ -224,6 +224,15 @@
+         logf("mods: %s %s%s%s (%s)\n", m.enabled ? "ON " : "off", m.name.c_str(), m.version.empty() ? "" : " ", m.version.c_str(), n.c_str());
+         g_mods.push_back(m);
+     }
++#ifdef __ANDROID__
++    // Keep the resolved selections (including aliases and duplicate checks)
++    // for old suspensions. Never serialize the dormant state to mods.txt.
++    for (auto& m : g_mods) {
++        m.legacy = m.enabled;
++        m.enabled = false;
++    }
++    return;
++#endif
+     for (auto& m : g_mods) if (m.enabled && m.engine == "genesis") genesisInit(m);
+     // (re)write mods.txt when it doesn't exist yet or a mod isn't in it (a new one: listed, off), keeping what it said
+     bool write = (!haveTxt || migrate) && !forced;
+@@ -265,6 +274,28 @@
+     }
+ }
+ const std::vector<ModInfo>& modsAll() { return g_mods; }
++#ifdef __ANDROID__
++void dsLeaveLegacyRun() {
++    for (auto& m : g_mods) if (m.enabled || m.forced) m.enabled = m.forced = false;
++}
++bool dsResumeEngines(bool seed, bool lab, bool gone, bool bumba, bool timer) {
++    // Validate the complete set before enabling anything. Challenge Lab
++    // handles its own forced characters, as it does on other platforms.
++    auto find = [](const char* engine) -> ModInfo* {
++        for (auto& m : g_mods) if (m.legacy && m.engine == engine) return &m;
++        return nullptr;
++    };
++    auto* flash = seed ? find("flashseed") : nullptr;
++    auto* challenge = lab ? find("challengelab") : nullptr;
++    auto* ghost = gone ? find("thegone") : nullptr;
++    auto* child = bumba ? find("bumba") : nullptr;
++    auto* clock = timer ? find("basetime") : nullptr;
++    if ((seed && !flash) || (lab && !challenge) || (gone && !ghost) ||
++        (bumba && !child) || (timer && !clock)) return false;
++    for (auto* m : {flash, challenge, ghost, child, clock}) if (m) m->enabled = true;
++    return true;
++}
++#endif
+ ModInfo* modFind(const std::string& q) {
+     auto norm = [](const std::string& x) { std::string o; for (char c : x) if (isalnum((unsigned char)c)) o += (char)tolower((unsigned char)c); return o; };
+     std::string k = norm(q);
+--- a/rt/mod_continuum.cpp
++++ b/rt/mod_continuum.cpp
+@@ -424,14 +424,15 @@
+ #ifdef __ANDROID__
+     if (decoded) *decoded = true;
+     // Never start a challenge in stock mode without its save lock and rules.
+-    bool challenge = false;
++    bool daily = false, lab = false;
+     for (const auto& kv : vals) if (kv.first->s == "clabRun" && kv.second.t == T_STR) {
+-        if (!isaac_ds::canRestoreChallenge(kv.second.s->s, modActive("flashseed") != nullptr,
+-                                          modActive("challengelab") != nullptr)) return false;
+-        challenge = true;
+-    }
+-    if ((!s.seed.empty() && !modActive("flashseed")) ||
+-        (!challenge && ((s.gone && !modActive("thegone")) || (s.bumba && !modActive("bumba"))))) return false;
++        daily = isaac_ds::canRestoreChallenge(kv.second.s->s, true, false);
++        lab = isaac_ds::canRestoreChallenge(kv.second.s->s, false, true);
++        if (!daily && !lab) return false;
++    }
++    const bool challenge = daily || lab;
++    if (!dsResumeEngines(daily || !s.seed.empty(), lab, !challenge && s.gone,
++                         !challenge && s.bumba, !s.basetime.empty())) return false;
+     if (s.modded || challenge || s.gone || s.bumba || !s.seed.empty() ||
+         !s.basetime.empty()) isaac_ds::resumedModded = true;
+ #endif
+@@ -623,6 +624,8 @@
+             failureTick = g_player.tick;
+         }
+         if (s_resume == 1) keepCharacter();
++        // Keep the Steam exclusion until restart, even after returning to title.
++        if (!s_resume && !inGame && V(V(R, "men"), "men").isObj() && isaac_ds::resumedModded) dsLeaveLegacyRun();
+     }
+ #else
+         Value sheet = V(V(R, "men"), "men");
+--- a/rt/mod_flashseed.cpp
++++ b/rt/mod_flashseed.cpp
+@@ -182,6 +182,9 @@
+ // it, so the floor is made the same way both times
+ GameHook g_wNewstats{"newstats"};
+ Value wNewstats(Act& ac, Value t, int argc, Value* argv) {
++#ifdef __ANDROID__
++    if (!modActive("flashseed")) return callGameOrig(g_wNewstats, ac, t, argc, argv);
++#endif
+     if (s_seed.empty()) return callGameOrig(g_wNewstats, ac, t, argc, argv);
+     if (clabDaily()) {   // (the Daily Run starting again - Retry, R held -: its collection empty again, as Challenge Lab
+                          //  makes it, so each attempt meets the same items)
+@@ -195,10 +198,19 @@
+     reseed(s_seed, 0x464c4f4f52000000ull + (uint64_t)s_floorSalt, "floor (after newstats)");
+     return r;
+ }
+-void runStartOnce() { if (s_startTick != g_player.tick) { s_startTick = g_player.tick; runStarts(); } }
++void runStartOnce() {
++#ifdef __ANDROID__
++    // The VM retains these hooks after a legacy Continue returns to title.
++    if (!modActive("flashseed")) return;
++#endif
++    if (s_startTick != g_player.tick) { s_startTick = g_player.tick; runStarts(); }
++}
+ // darky(150): a run starts (newstats: the menu's start, Retry after dying, R held); darky(120): a floor is being made (the game may call it more than once while it does: once per tick counts)
+ GameHook g_wDarky{"darky"};
+ Value wDarky(Act& ac, Value t, int argc, Value* argv) {
++#ifdef __ANDROID__
++    if (!modActive("flashseed")) return callGameOrig(g_wDarky, ac, t, argc, argv);
++#endif
+     if (seedLog() && argc > 0 && num(argv[0]) >= 100) logf("[seed] darky(%g) tick %u chaps %g\n", num(argv[0]), g_player.tick, num(V(root(), "chaps")));
+     if (argc > 0 && num(argv[0]) == 150) runStartOnce();   // (newstats: a run starts from the menu)
+     if (argc > 0 && num(argv[0]) == 120 && !s_seed.empty() && s_floorTick != g_player.tick) {
+@@ -217,6 +229,9 @@
+ // _root.lev written: a room is entered (it is made right after). Its first entry on this floor is the seed's.
+ WriteGuardFn s_prevGuard = nullptr; Str* kLev = nullptr;
+ bool seedGuard(Object* o, Str* k, Value& v) {
++#ifdef __ANDROID__
++    if (!modActive("flashseed")) return s_prevGuard ? s_prevGuard(o, k, v) : true;
++#endif
+     if (s_apart && (o == s_lk || o == s_ulk) && truthy(v) && !truthy(getProp(o, k))) return false;   // (no unlock)
+     if (o == (Object*)vm.root && k == kLev && !s_seed.empty() && g_player.tick != s_floorTick) {
+         double lev = num(v, -1), was = num(getProp(o, k), -1);
+@@ -737,7 +752,12 @@
+     if (seedLog()) logf("[seed] nav %d\n", nav);
+     if (nav >= 0 && nav < 6) push(map[nav]);
+ }
+-std::string seedCurrent() { return s_seed; }
++std::string seedCurrent() {
++#ifdef __ANDROID__
++    if (!modActive("flashseed")) return {};
++#endif
++    return s_seed;
++}
+ void seedResume(const std::string& seed) {   // (a random seed's run: a chosen seed's is never saved)
+     s_seed.clear();
+     for (char c : seed) if (seedChar(c)) s_seed += c;

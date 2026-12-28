@@ -54,6 +54,15 @@ int main() {
         assert(legacy.ok && !legacy.modded && decodeRun(legacy.vars,legacy.nvars,old));
         assert(old[1].second.n==42 && old[2].second.n==2);
         assert(suspend::consume(path));
+        // Synthetic test.33 native history header. A backup alone is a valid slot.
+        auto previous=game()=="og"?"138326985":game()=="wotl"?"611969409":"2466900042";
+        std::ofstream(path+".bak")<<"dsplus 1 "<<previous<<"\ncontinuum 1\ngame "<<game()
+            <<"\ngone 0\nspawn 320 280\ndshistory sample\nvars 3 37\n4:levzA2;d7;r0;-0;3:levd42;5:chapsd2;";
+        auto recent=readSave(path+".bak");
+        RunValues room;
+        assert(continuumHasSave() && recent.ok && !recent.modded && recent.basementory=="sample");
+        assert(decodeRun(recent.vars,recent.nvars,room) && room[1].second.n==42 && room[2].second.n==2);
+        assert(suspend::consume(path));
         assert(!continuumHasSave());
         s_resume=1; assert(continuumResuming());
         s_resume=0; assert(!continuumResuming());

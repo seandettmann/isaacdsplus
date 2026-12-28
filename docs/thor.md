@@ -68,35 +68,46 @@ both devices before any retry.
 
 Use disposable progress and turn off automatic Cloud and achievement uploads. Record the build, edition, storage location, enabled mods and any failed step. Stop on unexpected save changes and keep the recovery copies.
 
-### Upgrade and displays
+### Offline upgrade matrix
 
-- [ ] On a disposable 0.1.0 installation, suspend in a cleared room before upgrading. Compare edition, floor, room, character, pickups and items after Continue. Close and reopen to confirm successful consumption.
-- [ ] Export progress on 0.1.0. Install over it without uninstalling. Launch offline and check each installed edition, backups, undo, suspended rooms, controller remaps, display settings and map preferences.
-- [ ] Cold start with one edition and then several. Expect the intro and title without a chooser. With multiple editions use Options → Switch Edition, then verify the choice survives a cold start.
+Use two independent disposable installations. Repeat per installed edition. Keep the primary installation offline and separate. Stop on signing errors, missing progress, a changed account or a missing Continue.
+
+| Starting build | Prepare before installing the candidate over it | Verify offline after a cold start |
+| --- | --- | --- |
+| v0.1.0 | Use Suspend Run in a cleared room. Export a recovery copy and record remaps, map settings, unlocks and sync choices. | No enrollment. Check edition, backups, undo, controls and Steam preferences. Continue once and compare floor, room, character, pickups and items. |
+| test.33 | Use Save & Exit. Record history count and settings. Include a copy with downloads only and a separate fixture with pending awards. | No enrollment or new upload permission. Check history, Continue, backups, pending queue and account. Finish the disposable run and check history increments once. |
+
+For both, relaunch after Continue and verify the slot was consumed. Check a different edition and return. Verify the untouched edition retains its own save and suspension. Keep Steam offline throughout.
+
+### Normal startup and displays
+
+- [ ] Cold start with one edition and then several. Expect the intro and title without a chooser. With multiple editions use More Options → Switch Edition, then verify the choice survives a cold start.
 - [ ] Choose More Options → Run History by touch, D-pad and left stick. Verify row three goes straight to history and B returns through the intro to the same edition. Check every other row and its return focus.
-- [ ] Check Options, save details, Display & Map, Cocoon, achievements and setup dialogs for clipped handwriting, legible counts and arrow focus. Test long filenames and non-Latin account names.
+- [ ] Check More Options, save details, Display and Map, Cocoon, achievements and setup dialogs for clipped handwriting, legible counts and arrow focus. Test long filenames and non-Latin account names.
 - [ ] With empty and populated logs, verify neither screen offers Mods, Save Editor, Practice, setup, clearing, retention or file actions. Cycle shoulders, switch focus with X, check filters, reset, search, statistics and Back. Confirm viewing leaves the file unchanged.
 - [ ] Detach and reconnect the lower display in Run History and during a run. Verify single-screen access, return to split mode, title controls and wake from sleep.
-- [ ] Compare the same room with split HUD, upper HUD and several mods enabled. Record FPS, p95/p99 frame times and visible stalls. Repeat after wake.
+- [ ] Compare the same room with split HUD and upper HUD. Record FPS, p95/p99 frame times and visible stalls. Repeat after wake.
 
 ### Run History and recovery
 
 - [ ] Test a win, death, quit, failed suspension and Save & Exit followed by a cold Continue. Verify no entry on suspension and one on completion. Reopen with both editions and confirm prior records remain.
-- [ ] On an upgraded install with legacy Continuum, Basementory and GenesisConsole settings, check the console stays closed. Verify a stock run can still earn a Steam candidate and a previously modded suspension cannot.
 - [ ] **Interrupted edit recovery from older builds** — on disposable private and shared storage, verify a combined save survives relaunch. With a partially committed test fixture, check that the main save and both characters revert together before Cloud preview. Keep all files if recovery stops.
-- [ ] **Title → Save Management → Character recovery** — export both characters. Change a flag, review a backup, cancel, then restore the matching copy. Verify wrong-edition rejection, an unchanged main save, no Bumba in Original and Back reopening the original edition.
+- [ ] **More Options → Save Management → Character recovery** — export both characters. Change a flag, review a backup, cancel, then restore the matching copy. Verify wrong-edition rejection, an unchanged main save, no Bumba in Original and Back reopening the original edition.
 
-### Gameplay
+### Normal gameplay
 
-The following legacy mod cases need preconfigured test data. DS+ has no mod browser.
-- [ ] With disposable unlocked characters, run Bumba and The Gone separately with Basementory, Continuum, StatOn, BaseTime, PillLog and Itemnomicon. Confirm character, items and timer after Continue. A failed save must keep tracking the same run.
-- [ ] While paging through Run History, sleep and wake the device, then disconnect and reconnect the lower display. A tap started before disconnect must never select an item after wake. Check the arrow and both page controls.
-- [ ] Enable Flash Seed and Basementory. Start a Daily Run by controller and by touch. Check the countdown, Stats, first-attempt streak and practice replay. Suspend and continue in a cleared room. Verify one entry per attempt, Daily Practice on replay, one streak decision and unchanged stock unlocks. A practice win must leave Daily wins unchanged.
-- [ ] Disable Flash Seed or Challenge Lab after suspending the corresponding run. Verify the file survives a failed restore. Re-enable and resume. Check character inventory for duplicated starting items.
-- [ ] In Rebind Controls capture Back, left stick, X and Y with legacy WideSaac and Flash Seed settings. Check simultaneous buttons and releases. The seed panel and Daily Run must never launch together.
-- [ ] Check left/right wrap on Secrets, button icons, remaps, pause and held fire through doors, floor changes and boss intros. Check released charges and touch shooting. Bind Pause to Back and left-stick click against GenesisConsole and Minimap+.
-- [ ] Test RainbowVision and verify upper HUD fallback individually with WideSaac, StatOn, BaseTime, PillLog and Itemnomicon. Disable them and check split HUD returns.
+- [ ] Check left/right wrap on Secrets, button icons, remaps, pause and held fire through doors, floor changes and boss intros. Check released charges and touch shooting.
+- [ ] While paging through Run History, sleep and wake the device, then reconnect the lower display. A tap started before disconnect must never select an item after wake.
 - [ ] Finish setup, controls, suspension and launcher checks below before testing live Steam.
+
+### Legacy compatibility only
+
+Use preconfigured disposable fixtures, never the primary installation. Keep Steam offline. These are upgrade tests. DS+ has no mod browser.
+
+- [ ] Start a new game with old HUD mods, Flash Seed, GenesisConsole, Continuum, Basementory and LAQ selected. Expect split HUD, original music, no console or seed shortcuts and one history entry. Check that a stock unlock creates a local candidate. Compare original settings, character files and LAQ files before and after.
+- [ ] Continue The Gone and Bumba separately. Check items, character, timer and no duplicate starting items. For Daily and Challenge Lab fixtures, verify original date, practice exclusion and no stock progress changes. Check Save & Exit and a second Continue.
+- [ ] Disable a required engine in a fixture with a valid primary and older backup. Continue must fail without consuming either. Restore the fixture selection and retry.
+- [ ] Return to title after a modded Continue. Start a regular game and check for leftover timers, seeded floors, challenge rules or save locks. No new Steam candidates until a full restart. Restart and verify a new stock unlock is eligible again.
 
 ## Setup and Options
 
@@ -108,8 +119,8 @@ pause and reduced motion, and portrait dialog icons. Source-only builds
 without ds_setup_loops.png retain legacy illustrations.
 
 The selected OLED #3 direction puts white art left, handwriting right and
-hints below. Use Options for Settings. Options uses #21 Gamekid, Saves
-#6 floppy disk and Display + Map #10 compass. Alternate original chevrons
+hints below. Use More Options for Settings. More Options uses #21 Gamekid, Saves
+#6 floppy disk and Display and Map #10 compass. Alternate original chevrons
 every 240 ms with fixed tips. Apply to setup and dialogs.
 
 ## Controls and display

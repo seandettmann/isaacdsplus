@@ -17,6 +17,10 @@ if [[ ${1:-} == --policies ]]; then
 fi
 gc_sections=-Wl,--gc-sections
 if [[ $(uname -s) == Darwin ]]; then gc_sections=-Wl,-dead_strip; fi
+# CMake normally embeds .mod files. This test supplies its own disposable definitions.
+: > "$bin/mods_builtin.inc"
+"${CXX:-c++}" -std=c++17 -Irt -I"$bin" -ffunction-sections -fdata-sections tests/ds_legacy_mod_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/ds_legacy_mod"
+"$bin/ds_legacy_mod"
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_suspend_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/ds_suspend"
 "$bin/ds_suspend"
 "${CXX:-c++}" -std=c++17 -Irt -ffunction-sections -fdata-sections tests/ds_history_test.cpp rt/core.cpp rt/platform.cpp "$gc_sections" -o "$bin/history"

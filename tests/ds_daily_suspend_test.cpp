@@ -1,6 +1,8 @@
 // Test upstream daily planning and records without starting a game or using real saves.
 #include <cassert>
 #include <filesystem>
+#include <unistd.h>
+#define __ANDROID__ 1
 #include "../rt/mod_flashseed.cpp"
 namespace fl {
 const KnownGame* g_game = nullptr;
@@ -19,6 +21,10 @@ bool continuumHasSave() { return saved; }
 }
 int main() {
     using namespace fl;
+    // A dormant hook must not put the prior seed into a later stock suspension.
+    s_seed="ABCDEFGH";
+    assert(seedCurrent().empty());
+    s_seed.clear();
     char dir[]="/tmp/ds-daily-XXXXXX";
     assert(mkdtemp(dir));
     g_modsSaveDir=std::string(dir)+"/";
