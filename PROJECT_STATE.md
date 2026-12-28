@@ -9,41 +9,44 @@ passed host, release unit, signing, alignment and package checks. APK download a
 
 ## Development • 0.2.0-dev
 
-Work `adf464a90d28a397e68ab709f8203379a733f4b1` puts read-only Run History
-directly in More Options (B). Recording is automatic. No mod browser,
-editor or console. [Checks](https://github.com/seandettmann/isaacdsplus/actions/runs/52162352523)
-passed assembly, host tests and unsigned Android resources, Java and unit
-tests. Thor and live Steam testing remain pending. README still mentions the title gear for Display & Map. Use More Options.
+Work `d56268b1f0ee0117add51f2cce4cd1b8d537b4eb` adds Steam sync and recovery (B).
+[Checks #38](https://github.com/seandettmann/isaacdsplus/actions/runs/52211493835)
+passed assembly, host tests, unsigned Android resources, Java compilation
+and unit tests. Local enrollment tests used simulated preferences and
+credentials. Local Python lacks tarfile filters and Git DNS failed.
+No APK published, Thor verification or live Steam writes.
+
+Fresh private Steam setup preselects both options after edition choice.
+Enrollment requires confirmation, remembered login and verified installation.
+Preserve upgrades, switches and local-only play. [Sync audit](docs/steam-sync.md)
+covers four generations per side, pending awards and the remaining race
+between the final Steam read and commit.
 
 ## Compatibility decisions
 
-Launch the configured edition directly. History returns through the intro.
-X switches focus. Ignore legacy Basementory, Continuum and console toggles.
-Other enabled or forced mods block Steam candidates. Modded resumes stay
-excluded until restart. Preserve unknown stats, recovery filenames,
-saves/.ds-group rollback and separate character backups. Cloud excludes
-slots 230–235. Daily and challenge restores require their engines.
-Practice excludes Daily wins.
+Keep DS+ independent of Atlas. More Options has automatic read-only Run
+History, no editors, console or mod browser. Ignore legacy toggles.
+Exclude other mods and modded resumes from awards. Preserve unknown stats,
+slots 230–235 locally, recovery names, group rollback, character saves,
+suspensions, engine requirements and Practice exclusions.
 
-Preserve signer, art pin, bindings over shortcuts, display retries and upper
-HUD fallback for five mods. Keep cross-screen focus, sequential 250 ms fades,
-pickup ink padding and two left-aligned rows of six hearts. Save & Exit
-requires a cleared room. Default to Back on pause and Continue below Start
-when available. Start preserves the slot.
+Keep signer, art pin, direct launch, intro return, bindings, display retries,
+HUD fallback, cross-screen focus, sequential 250 ms fades, pickup padding
+and left-aligned hearts. Save & Exit requires a cleared room. Default to
+Back on pause and Continue below Start. Start preserves the slot.
 
 ## Pending device verification
 
-On Thor, use touch, stick and D-pad. Check empty and populated history,
-X, search, filters, shoulders, Back and same-edition return. Verify neither
-screen allows editing, clearing, mods or console access. Suspend, cold
-Continue and finish once. Expect one entry. Check Steam eligibility with
-legacy toggles and exclusion after modded resumes.
-
-Test both editions, eight photos, focus, wake and disconnect. Cancel Steam
-switches at login and mid-download. Verify reinstall, offline selection,
-save isolation and unchanged Cloud preferences. Replace only verified
-downloads and skip Cloud import on switch.
-
 Follow the [Thor checklist](docs/thor.md) with backups and uploads off.
-Cocoon setup confirmed. Scrape Home before choosing art. Verify resume,
-overlays, Rebirth routing, Steam filenames and real uploads separately.
+Simulate fresh consent, cancellation, test.33 upgrades, both editions,
+account changes, expired login, offline restart, interrupted transfers,
+low storage, pending unlocks and recovery with a suspension. Check touch,
+stick, D-pad, masked ID, settings shortcut, conflicts and default Cancel.
+
+Test history filters, X, Back, cold Continue and single recording. Verify
+switch cancellation, reinstall, isolation, photos, wake, disconnect and
+overlays. Cocoon setup confirmed. Scrape Home before artwork. Check Rebirth routing.
+
+Only with separate live-write approval, verify disposable PC and Thor saves,
+filenames, batch visibility, concurrent edits, lost replies, exact readback,
+unrelated stats and duplicate prevention before rollout.
