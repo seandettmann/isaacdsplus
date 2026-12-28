@@ -24,6 +24,35 @@ final class DsRestore {
     static File undo(File root, int edition) {
         return new File(new File(root, "saves"), DsSaveInventory.filename(edition, 0) + ".ds-before-import");
     }
+    // The old undo remains live until the primary rename succeeds. A process
+    // death between renames leaves a pinned, self-identifying pending backup.
+    static synchronized String readyRoot(File root)throws IOException {
+        for(int e=0;e<DsProgress.TAGS.length;e++)recoverUndo(root,e);
+        return root.getAbsolutePath();
+    }
+    static synchronized void recoverUndo(File root,int edition)throws IOException {
+        File rollback=undo(root,edition), dir=rollback.getParentFile();
+        if(!dir.exists())return;
+        check(dir.equals(dir.getCanonicalFile()));
+        String prefix=rollback.getName()+".pending-";
+        File[] found=dir.listFiles((d,n)->n.startsWith(prefix));
+        check(found!=null && found.length<=1);
+        if(found.length==0)return;
+        File staged=found[0];
+        safe(staged);
+        safe(rollback);
+        File active=new File(dir,DsProgress.FILES[edition]);
+        safe(active);
+        DsProgress.requireStable(dir);
+        String pair=staged.getName().substring(prefix.length());
+        check(pair.matches("[a-f0-9]{64}-[a-f0-9]{64}"));
+        String before=pair.substring(0,64),after=pair.substring(65);
+        check(before.equals(DsSaveInventory.hash(DsProgress.read(staged,DsProgress.MAX_SAVE))));
+        String current=DsSaveInventory.hash(DsProgress.read(active,DsProgress.MAX_SAVE));
+        if(before.equals(current))check(staged.delete());
+        else check(after.equals(current) && staged.renameTo(rollback));
+    }
+
     private static void check(boolean ok) throws IOException {
         if (!ok) throw new IOException("Storage unavailable, save changed, or game running");
     }
@@ -70,6 +99,7 @@ final class DsRestore {
         this.edition = edition;
         File dir = new File(root,"saves");
         check(dir.isDirectory() && dir.canRead() && dir.canWrite());
+        recoverUndo(root,edition);
         target = new File(dir, DsSaveInventory.filename(edition,0));
         safe(target);
         DsProgress.requireStable(target.getParentFile());
@@ -115,6 +145,7 @@ final class DsRestore {
     }
 
     static File stage(File dir, byte[] bytes) throws IOException {
+        check(dir.getUsableSpace() >= bytes.length);
         File temp = File.createTempFile(".ds-import-", ".part", dir);
         boolean complete = false;
         try {
@@ -178,13 +209,19 @@ final class DsRestore {
             // even briefly since preview invalidates this transaction.
             synchronized (DsRestore.class) {
                 check(game == null && epoch == previewEpoch);
+                File pending=null;
+                File rollback=undo(root,edition);
                 if (backup != null) {
-                    File rollback = undo(root,edition);
                     safe(rollback);
-                    check(backup.renameTo(rollback));
+                    pending=new File(rollback+".pending-"+previous.sha256+"-"+fingerprint);
+                    check(!pending.exists() && backup.renameTo(pending));
                 }
-                check(replacement.renameTo(target));
+                if(!replacement.renameTo(target)){
+                    if(pending!=null)pending.delete(); // active still contains these bytes
+                    throw new IOException("Save replacement failed");
+                }
                 epoch++;
+                if(pending!=null)check(pending.renameTo(rollback));
             }
         } finally {
             if (backup != null) backup.delete();

@@ -87,7 +87,7 @@ public final class DsAchievementSyncTest {
         assertFalse(sync().needsCheck(start));
         progress("ft","01");
         assertTrue(sync().needsCheck(start));
-        DsAchievementSync.Result missing=sync().run(start,null,steam);
+        DsAchievementSync.Result missing=sync().run(sync().capture(start).checkpoint,null,steam);
         assertEquals(1,missing.pending);
         assertEquals(0,steam.writes);
         steam.masks.put(2,0);
@@ -107,15 +107,15 @@ public final class DsAchievementSyncTest {
             Steam steam=new Steam();
             steam.masks.put(2,Integer.MIN_VALUE);
             steam.offline=true;
-            assertThrows(IOException.class,()->sync().run(start,null,steam));
+            assertThrows(IOException.class,()->sync().run(sync().capture(start).checkpoint,null,steam));
             assertEquals(0,steam.writes);
             steam.offline=false;
             steam.dropAck=ack;
             steam.dropReadback=!ack;
-            assertThrows(IOException.class,()->sync().run(start,null,steam));
+            assertThrows(IOException.class,()->sync().run(sync().capture(start).checkpoint,null,steam));
             assertEquals(Integer.valueOf(Integer.MIN_VALUE|16),steam.masks.get(2));
             steam.dropAck=steam.dropReadback=false;
-            assertEquals(0,sync().run(start,null,steam).pending);
+            assertEquals(0,sync().run(sync().capture(start).checkpoint,null,steam).pending);
             assertEquals(1,steam.writes);
         }
     }
@@ -136,7 +136,7 @@ public final class DsAchievementSyncTest {
         assertNotEquals(sync().scope,new DsAchievementSync(temp.getRoot(),1,USER).scope);
         assertNotEquals(sync().scope,new DsAchievementSync(temp.newFolder(),EDITION,USER).scope);
         assertEquals(0,steam.writes);
-        assertEquals(0,sync().run(start,null,steam).pending);
+        assertEquals(0,sync().run(sync().capture(start).checkpoint,null,steam).pending);
         assertEquals(Integer.valueOf(32),steam.masks.get(2));
     }
 
@@ -145,7 +145,7 @@ public final class DsAchievementSyncTest {
         steam.masks.put(1,0);
         String start=sync().baseline();
         progress("ftfft","01001");
-        DsAchievementSync.Result partial=sync().run(start,null,steam);
+        DsAchievementSync.Result partial=sync().run(sync().capture(start).checkpoint,null,steam);
         assertEquals(1,partial.pending);
         assertEquals(Map.of(1,1<<12),steam.masks);
         steam.masks.put(2,1);
@@ -159,7 +159,7 @@ public final class DsAchievementSyncTest {
         Steam steam=new Steam();
         steam.masks.put(2,0);
         steam.ignoreWrite=true;
-        DsAchievementSync.Result pending=sync().run(start,null,steam);
+        DsAchievementSync.Result pending=sync().run(sync().capture(start).checkpoint,null,steam);
         assertEquals(2,pending.pending);
         steam.ignoreWrite=false;
         BitSet approved=new BitSet();approved.set(1);

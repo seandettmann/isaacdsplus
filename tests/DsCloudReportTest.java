@@ -23,6 +23,7 @@ public class DsCloudReportTest {
         r.missing();
         check(r.step==LOCATION && r.describe(false).contains("3 listed, 2 active"));
         check("%GameInstall%serial.txt".equals(r.candidate("","%GameInstall%serial.txt")));
+        check(r.ambiguous() && r.step==LOCATION);
         for(DsCloudReport.Step step:DsCloudReport.Step.values()){
             r.step=step;
             for(boolean timeout:new boolean[]{true,false}){

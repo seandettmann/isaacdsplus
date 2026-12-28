@@ -127,7 +127,7 @@ public final class DsMenuArtTest {
         }
         for(String copy:new String[]{"Steam ID …0123    Eternal Edition","Remember me here",
                 "Sync saves both ways","Sync new achievements","Agree and continue","Pending unlocks stay here",
-                "Eligible Steam unlocks are permanent","Load on start   Send at title or pause"})
+                "Eligible Steam unlocks are permanent","Load on start   Send with Sync now","Close Isaac on PC before Sync now"})
             check(DsMenuArt.letteringWidth(copy)>0,copy);
         for (int p = 0; p <= 100; p++) {
             int[] digits = {0};

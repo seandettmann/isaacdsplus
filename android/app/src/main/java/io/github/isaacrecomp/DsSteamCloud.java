@@ -51,6 +51,7 @@ final class DsSteamCloud {
             path=candidate;
             match=file;
         }
+        if(report.ambiguous())throw new Problem("Another serial.txt is in an unsupported location.");
         if(match==null){
             report.missing();
             throw new Problem("No supported Steam save found.");
@@ -88,11 +89,11 @@ final class DsSteamCloud {
     }
 
     static DsCloudSync sync(DsSteamSession session,OkHttpClient http,File root,int edition,
-                            String baseline,long clientId)throws Exception {
+                            String baseline,long clientId,boolean syncNow)throws Exception {
         Remote before=read(session,http);
         session.report.step=EDITION;
         byte[] local=DsCloudSync.snapshot(root,edition);
-        DsCloudSync plan=new DsCloudSync(local,before.bytes,edition,baseline);
+        DsCloudSync plan=new DsCloudSync(local,before.bytes,edition,baseline,syncNow);
         DsCloudRecovery.retain(root,edition,DsCloudPull.scope(session.verifiedId,root,edition),local,before.bytes);
         if(plan.action!=DsCloudSync.Action.UPLOAD)return plan;
 
@@ -121,22 +122,28 @@ final class DsSteamCloud {
             Request.Builder request=new Request.Builder().url("https://"+block.getUrlHost()+block.getUrlPath())
                     .put(RequestBody.create(data,null));
             for(var header:block.getRequestHeaders())request.addHeader(header.getName(),header.getValue());
-            Remote current=read(session,http);
-            session.report.step=CHANGED;
-            before.unchanged(current,batch.getAppChangeNumber(),local,DsCloudSync.snapshot(root,edition));
-            session.report.step=UPLOAD;
-            session.checkActive();
-            try(Response response=http.newBuilder().followRedirects(false).retryOnConnectionFailure(false)
-                    .build().newCall(request.build()).execute()){
-                if(!response.isSuccessful())throw new Problem("Upload failed");
-            }
-            session.checkActive();
-            Remote staged=read(session,http);
-            session.report.step=CHANGED;
-            current.unchanged(staged,current.change,local,DsCloudSync.snapshot(root,edition));
-            session.report.step=UPLOAD;
-            session.checkActive();
-            committed=session.await(cloud.commitFileUpload(true,APP,sha,before.path));
+            committed=plan.transfer(before,batch.getAppChangeNumber(),local,new DsCloudSync.Transfer(){
+                public Remote read()throws Exception{
+                    Remote result=DsSteamCloud.read(session,http);
+                    session.report.step=CHANGED;
+                    return result;
+                }
+                public byte[] local()throws Exception{return DsCloudSync.snapshot(root,edition);}
+                public void put()throws Exception{
+                    session.report.step=UPLOAD;
+                    session.checkActive();
+                    try(Response response=http.newBuilder().followRedirects(false).retryOnConnectionFailure(false)
+                            .build().newCall(request.build()).execute()){
+                        if(!response.isSuccessful())throw new Problem("Upload failed");
+                    }
+                    session.checkActive();
+                }
+                public boolean commit()throws Exception{
+                    session.report.step=UPLOAD;
+                    session.checkActive();
+                    return session.await(cloud.commitFileUpload(true,APP,sha,before.path));
+                }
+            });
             if(!committed)throw new Problem("Steam declined save");
         } finally {
             if(session.client.isConnected())

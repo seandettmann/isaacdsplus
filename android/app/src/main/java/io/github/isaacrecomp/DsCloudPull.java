@@ -34,8 +34,14 @@ final class DsCloudPull {
                 // Refuse to shadow any existing save, backup, or interrupted write.
                 File[] entries=root.listFiles();
                 if(entries==null)throw new IOException("Cannot inspect storage");
-                for(File file:entries)for(String name:DsProgress.FILES)
-                    if(file.getName().startsWith(name))throw new IOException("Legacy saves require migration");
+                for(File file:entries){
+                    String name=file.getName();
+                    for(String base:DsProgress.FILES)
+                        if(name.startsWith(base))throw new IOException("Legacy saves require migration");
+                    if(name.startsWith("continuum_") || name.startsWith("thegone_") ||
+                            name.startsWith("bumba_") || name.startsWith(".ds-cloud-") || name.equals(".ds-group"))
+                        throw new IOException("Legacy progress requires migration");
+                }
                 if(!dir.mkdir())throw new IOException("Cannot create save directory");
             }
             plan=new DsRestore(root,edition,incoming);
@@ -45,6 +51,7 @@ final class DsCloudPull {
                  DsCloudSave.sameProgress(DsSaveInventory.snapshot(root,plan.previous),incoming,edition)))
             decision=Decision.CURRENT;
         else if(plan.fingerprint.equals(baseline)) decision=Decision.KEEP_LOCAL;
+        else if(hasSuspension(root,edition)) decision=Decision.REVIEW;
         else if(plan.previous.status==DsSaveInventory.Status.MISSING) {
             // A deleted active save with recovery history is not a fresh install.
             boolean history=baseline!=null || DsRestore.undo(root,edition).exists();
@@ -67,5 +74,12 @@ final class DsCloudPull {
             decision=DsCloudSave.sameProgress(local,local,edition) && lost.isEmpty() && DsCloudSave.nonDecreasing(local,incoming,edition)
                     ? Decision.INSTALL : Decision.REVIEW;
         }
+    }
+
+    private static boolean hasSuspension(File root,int edition)throws IOException {
+        String name="continuum_"+DsProgress.TAGS[edition]+".txt";
+        File[] slots=DsProgress.saveDirectory(root).listFiles((d,n)->n.equals(name) || n.startsWith(name+"."));
+        if(slots==null)throw new IOException("Cannot inspect suspended runs");
+        return slots.length!=0;
     }
 }

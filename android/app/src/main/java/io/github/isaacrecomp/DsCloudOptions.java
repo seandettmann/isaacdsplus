@@ -25,7 +25,7 @@ final class DsCloudOptions {
         return prefs.getBoolean("auto",false)?prefs.getString("account",null):null;
     }
     boolean canPull(String id,int edition){
-        if(id==null || !id.equals(automatic()) || edition<0)return false;
+        if(id==null || !id.equals(automatic()) || edition<0 || edition>=DsProgress.TAGS.length)return false;
         String target=prefs.getString("pull-scope",uploadScope());
         if(target==null)return true; // legacy explicitly enabled downloads
         try{return target.equals(DsCloudPull.scope(id,DsStorage.resolveRootDir(owner,false),edition));}
@@ -111,7 +111,13 @@ final class DsCloudOptions {
             if(previous==null && active!=null && (next==null || active.startsWith(next.substring(0,65))))return false;
             if(active!=null && (next==null || previous==null))hold(edit,capture(edition,active));
             if(next!=null)edit.remove("held-"+next.substring(0,64));
-            return edit.putString(key,next).commit();
+            // SharedPreferences mutates its in-memory map even on a disk failure.
+            // Never let a failed capture become permission on the next retry.
+            String heldKey=next==null?null:"held-"+next.substring(0,64);
+            String priorHeld=heldKey==null?null:prefs.getString(heldKey,null);
+            if(edit.putString(key,next).commit())return true;
+            if(next!=null)prefs.edit().putString(key,active).putString(heldKey,priorHeld).commit();
+            return false;
         }
     }
     String awardStatus(int edition){return prefs.getString("award-status-"+edition,"");}
@@ -205,13 +211,22 @@ final class DsCloudOptions {
         if(client==0)client=new java.security.SecureRandom().nextLong() & Long.MAX_VALUE;
         SharedPreferences.Editor edit=prefs.edit().putString("upload",scope).putLong("client",client);
         if(scope!=null)edit.putString("pull-scope",scope).putBoolean("auto",true);
-        return client!=0 && edit.commit();
+        return client!=0 && saveSettings(edit);
     }
     boolean setAuto(boolean on,String scope){
         SharedPreferences.Editor edit=prefs.edit().putBoolean("auto",on);
         if(!on)edit.remove("upload").remove("pull-scope");
-        else if(scope!=null)edit.putString("pull-scope",scope);
-        return account()!=null && edit.commit();
+        else if(scope!=null){
+            edit.putString("pull-scope",scope);
+            if(!scope.equals(uploadScope()))edit.remove("upload");
+        }
+        return account()!=null && saveSettings(edit);
+    }
+    private boolean saveSettings(SharedPreferences.Editor edit){
+        if(edit.commit())return true;
+        // Even an unsuccessful commit can expose an enabled toggle in memory.
+        prefs.edit().putBoolean("auto",false).remove("upload").remove("pull-scope").commit();
+        return false;
     }
     boolean signOut(){
         synchronized(LOCK){

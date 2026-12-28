@@ -363,7 +363,7 @@ public class DsSetupActivity extends Activity {
             boolean[] values={true,initial.saves,initial.awards};
             DsSteamPage page=new DsSteamPage("Steam sync",Loop.WARNING,this::cancel,values,
                     "Steam ID …"+verified.substring(13)+"    "+edition.title,
-                    "Needed for automatic sync","Load on start   Send at title or pause",
+                    "Needed for automatic sync","Load on start   Send with Sync now",
                     "Eligible Steam unlocks are permanent");
             menu.steam(page);
             String[] labels={"Remember me here","Sync saves both ways","Sync new achievements"};
@@ -579,6 +579,8 @@ public class DsSetupActivity extends Activity {
                 if(!cloud && serial!=null){
                     String tag=editionTag(DsStorage.steamFile(this).getAbsolutePath());
                     selected=java.util.Arrays.asList(DsProgress.TAGS).indexOf(tag);
+                    // The installed edition or consent may have changed during login.
+                    if(!options.canPull(session.verifiedId,selected))serial=null;
                 }
                 if(serial!=null){
                     report.step=DsCloudReport.Step.EDITION;

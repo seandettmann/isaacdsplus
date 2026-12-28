@@ -38,6 +38,8 @@ final class DsCloudReport {
         return key;
     }
 
+    boolean ambiguous(){if(otherFolder)step=Step.LOCATION;return otherFolder;}
+
     void missing(){
         step=files==0?Step.EMPTY:active==0?Step.INACTIVE:otherFolder?Step.LOCATION:Step.NAME;
     }

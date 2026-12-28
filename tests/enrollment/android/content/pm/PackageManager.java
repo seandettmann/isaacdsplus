@@ -1,0 +1,1 @@
+package android.content.pm; public class PackageManager{public PackageInfo p=new PackageInfo();public static class NameNotFoundException extends Exception {}public PackageInfo getPackageInfo(String n,int i)throws NameNotFoundException{return p;}}

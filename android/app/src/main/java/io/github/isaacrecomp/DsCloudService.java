@@ -149,9 +149,12 @@ public final class DsCloudService extends Service {
                     session.account=options.session(id,options.automatic()!=null,session.view);
                 if(command==SYNC){
                     String scope=out.getString("scope");
-                    DsCloudSync sync=session.syncCloud(root,edition,scope,args.getString("baseline"),options.clientId());
+                    DsCloudSync sync=session.syncCloud(root,edition,scope,args.getString("baseline"),options.clientId(),
+                            args.getBoolean("syncNow") && !args.getBoolean("background"));
                     session.checkActive();
-                    if(sync.action==DsCloudSync.Action.REVIEW){
+                    if(sync.action==DsCloudSync.Action.HELD){
+                        options.checked("Local progress waiting. Close Isaac on PC and choose Sync now.");
+                    }else if(sync.action==DsCloudSync.Action.REVIEW){
                         options.checked("Saves differ. Check Steam in Save Management. Nothing uploaded.");
                     }else{
                         out.putString("verified",sync.fingerprint);
@@ -159,7 +162,18 @@ public final class DsCloudService extends Service {
                     }
                     kind=SYNCED;
                 }else{
-                    byte[] serial=session.readCloud();
+                    byte[] serial;
+                    try{serial=session.readCloud();}
+                    finally{
+                        // Remembering can succeed even when Cloud is empty or offline.
+                        // Refresh the menu identity before returning either outcome.
+                        String remembered=options.account();
+                        if(remembered!=null && remembered.equals(session.verifiedId)){
+                            out.putString("scope",DsCloudPull.scope(remembered,root,edition));
+                            out.putString("accountLabel","Steam ID …"+remembered.substring(13));
+                            out.putBoolean("privateAwards",root.equals(DsStorage.steamRoot(this)));
+                        }
+                    }
                     session.checkActive();
                     if(serial==null)throw new java.io.IOException();
                     report.step=DsCloudReport.Step.EDITION;

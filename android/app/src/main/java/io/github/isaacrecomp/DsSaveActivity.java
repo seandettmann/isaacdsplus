@@ -312,8 +312,8 @@ public final class DsSaveActivity extends Activity {
                 String baseline=DsCloudAuto.baseline(this,selected,scope);
                 DsCloudPull pull=new DsCloudPull(root,selected,serial,baseline);
                 DsRestore plan=pull.plan;
-                if(plan.previous.status==DsSaveInventory.Status.PARSEABLE)
-                    DsCloudRecovery.retain(root,selected,scope,DsSaveInventory.snapshot(root,plan.previous),serial);
+                DsCloudRecovery.retain(root,selected,scope,plan.previous.status==DsSaveInventory.Status.PARSEABLE
+                        ?DsSaveInventory.snapshot(root,plan.previous):null,serial);
                 if(closed)return;
                 if(pull.decision==DsCloudPull.Decision.CURRENT){
                     baselines().edit().putString("owner-"+selected,scope).putString(scope,plan.fingerprint).remove("keep-"+scope).commit();

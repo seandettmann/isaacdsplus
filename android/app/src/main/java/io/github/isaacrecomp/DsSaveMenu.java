@@ -284,7 +284,7 @@ final class DsSaveMenu implements ServiceConnection {
     }
     private void saveSettings(){
         if(twoWay){
-            paper("Save sync","Load on start   Send at title or pause",this::syncSettings,
+            paper("Save sync","Close Isaac on PC before Sync now",this::syncSettings,
                     new Row("Sync now",()->send(SYNC)),new Row("Stop uploads",()->send(DISABLE)),
                     new Row("Stop save sync",()->send(AUTO)),new Row("Back",this::syncSettings));
         }else{
@@ -338,7 +338,10 @@ final class DsSaveMenu implements ServiceConnection {
         Bundle b=new Bundle();
         b.putInt("edition",edition);b.putBoolean("auto",!auto);b.putBoolean("remember",remember);
         b.putString("scope",scope);
-        if(command==SYNC && scope!=null)b.putString("baseline",DsCloudAuto.baseline(owner,edition,scope));
+        if(command==SYNC && scope!=null){
+            b.putString("baseline",DsCloudAuto.baseline(owner,edition,scope));
+            b.putBoolean("syncNow",true);
+        }
         m.setData(b);
         if(command!=STATUS){
             waiting=id;
@@ -384,7 +387,7 @@ final class DsSaveMenu implements ServiceConnection {
             DsCloudAuto.prefs(owner).edit().putString("upload-"+edition,twoWay?scope:null).apply();
         }
         if(m.what==AWARD_ON || m.what==AWARD_OFF || m.what==AWARD_CHECK)awardSettings();
-        else if(m.what==ENABLE)send(SYNC);
+        else if(m.what==ENABLE)saveSettings();
         else if(requested && (m.what==DISABLE || m.what==AUTO))syncSettings();
         else if(m.what==SYNCED)details();
         else if(m.what==ERROR)notice(b.getString("error"),this::cloud);

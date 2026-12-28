@@ -64,7 +64,7 @@
     [
       142,
       174,
-      "        try { return DsStorage.resolveRootDir(sSelf, true).getAbsolutePath(); }\n        catch (DsStorage.Unavailable e) { return \"\"; }\n"
+      "        try { return DsRestore.readyRoot(DsStorage.resolveRootDir(sSelf, true)); }\n        catch (DsStorage.Unavailable | java.io.IOException e) { return \"\"; }\n"
     ],
     [
       177,

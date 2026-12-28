@@ -88,8 +88,15 @@ final class DsAchievementSync {
         byte[] states=current.match(ids);
         DsAchievementQueue before=new DsAchievementQueue(checkpoint,scope,ids,local,observed,states);
         if(before.reset)throw new IOException("Achievement baseline changed");
-        BitSet batch=selection==null ? before.review :
+        BitSet batch=selection==null ? (BitSet)before.review.clone() :
                 DsAchievementQueue.revalidate(checkpoint,scope,ids,selection,local,observed,states);
+        // Authentication may span another save. Only send slots that were
+        // already waiting in the committed checkpoint supplied by the service.
+        if(selection==null){
+            DsAchievementQueue durable=new DsAchievementQueue(checkpoint,scope,ids,
+                    new BitSet(),new BitSet(),new byte[ids.length]);
+            batch.and(durable.pending);
+        }
         if(batch.isEmpty())return new Result(current,before);
         Map<Integer,Integer> changes=current.verifiedChanges(ids,batch);
         if(!local.equals(saved()) || !observed.equals(history()))

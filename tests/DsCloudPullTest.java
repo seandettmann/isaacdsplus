@@ -26,6 +26,10 @@ public class DsCloudPullTest {
             reject(()->new DsCloudPull(root,e,first,null));
             check(!new File(root,"saves").exists());
             check(legacy.delete());
+            File suspended=new File(root,"continuum_"+DsProgress.TAGS[e]+".txt");
+            check(suspended.createNewFile());
+            reject(()->new DsCloudPull(root,e,first,null));
+            check(!new File(root,"saves").exists() && suspended.delete());
             DsCloudPull init=new DsCloudPull(root,e,first,null);
             check(init.decision==INSTALL);
             init.plan.commit(root);
@@ -52,14 +56,17 @@ public class DsCloudPullTest {
             byte[] earned=ascii(prefix+"ft"+"f".repeat(slots-2)+suffix);
             byte[] emptySerial=DsCloudSave.verifiedExport(empty,e);
             byte[] earnedSerial=DsCloudSave.verifiedExport(earned,e);
-            check(new DsCloudSync(earned,emptySerial,e,DsSaveInventory.hash(DsCloudSave.verifiedImport(emptySerial,e))).action==DsCloudSync.Action.UPLOAD);
+            check(new DsCloudSync(earned,emptySerial,e,DsSaveInventory.hash(DsCloudSave.verifiedImport(emptySerial,e)),true).action==DsCloudSync.Action.UPLOAD);
             check(new DsCloudSync(empty,earnedSerial,e,DsSaveInventory.hash(DsCloudSave.verifiedImport(earnedSerial,e))).action==DsCloudSync.Action.REVIEW);
             byte[] advanced=DsCloudSave.verifiedImport(later,e);
             check(new DsCloudSync(current,first,e,null).action==DsCloudSync.Action.SAME);
             check(new DsCloudSync(advanced,first,e,null).action==DsCloudSync.Action.REVIEW);
             check(new DsCloudSync(advanced,first,e,"different").action==DsCloudSync.Action.REVIEW);
-            DsCloudSync upload=new DsCloudSync(advanced,first,e,baseline);
+            DsCloudSync upload=new DsCloudSync(advanced,first,e,baseline,true);
             check(upload.action==DsCloudSync.Action.UPLOAD);
+            check(new DsCloudSync(advanced,first,e,baseline,false).action==DsCloudSync.Action.HELD);
+            check(new DsCloudSync(advanced,first,e,null,false).action==DsCloudSync.Action.REVIEW);
+            check(new DsCloudSync(advanced,upload.serial,e,baseline,false).action==DsCloudSync.Action.SAME);
             check(Arrays.equals(DsCloudSave.verifiedImport(upload.serial,e),advanced));
             // If Steam accepted the bytes but its reply was lost, a fresh read
             // must suppress a second upload even with the old baseline.

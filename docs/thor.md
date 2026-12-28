@@ -2,6 +2,68 @@
 
 Read only the section needed for the current feature. Track results in PROJECT_STATE.md.
 
+## Steam verification on the Ayn Thor
+
+Use the next signed prerelease after test.33. Record the build, edition,
+storage, step and result. Stop at each stage for review. Keep QR codes,
+tokens, account details and save files private.
+
+### Stage 1 — Existing progress, offline only
+
+1. Close Isaac on PC. Put the Thor in airplane mode before opening test.33
+   from Cocoon. At title, choose More Options → Save Management → Export save.
+   Save a verified recovery copy outside app storage and keep its filename.
+   Record the edition, unlock count, Continue availability and sync settings.
+   Export characters separately if used. A recovery export excludes the suspended run.
+2. Install over test.33 offline. Never uninstall or clear data. Skip this
+   upgrade on an irreplaceable suspension. Open from Cocoon. Expect no new
+   enrollment, unchanged progress, Continue and settings. Do not resume.
+3. Check Steam Cloud and Back with touch, D-pad, left stick and B. For a
+   remembered account, inspect Recovery and cancel any preview. Expect no
+   save change. Stay offline if either automatic feature is enabled.
+
+**Stop** on export failure, signing conflict, missing progress, changed settings,
+an unexpected prompt or a missing Continue. Keep both copies and record the screen.
+
+### Stage 2 — Disposable installation and saves, no Steam writes
+
+4. Use an isolated test installation and disposable licensed account. Never
+   clear your primary installation. Cancel setup after edition selection.
+   Retry and uncheck Remember. Both sync options should clear. On a separate
+   clean setup check the masked ID, edition and defaults, then disable both
+   sync options before agreeing. Interrupt the download. Expect no enrollment.
+5. With achievements off, use Check Steam on disposable saves with a compatible
+   existing serial. Change local progress offline. Compare, Keep local, then
+   review a replacement and press B. Expect both copies unchanged.
+6. Suspend in a cleared room. In Recovery select an earlier local or Steam
+   copy. Expect Cancel first. Confirm once, check the reloaded edition and
+   counters, then use Game backups → Before import to undo. Verify Continue
+   still resumes the original room and inventory. Check the other edition
+   separately. Repeat offline with the account remembered.
+7. With achievements still off, enable both ways and return to title with
+   newer disposable local progress. Expect a waiting result under Last check.
+   Never select Sync now. Test offline restart, expired login and switching
+   accounts. Each account should see only its own recovery history.
+
+**Stop** if any write is offered as complete without Sync now, account or
+edition differs, Cancel changes progress, or undo or the suspension disappears.
+
+### Stage 3 — Separate live-write approval required
+
+8. Only after explicit approval, back up disposable PC and Thor copies. With
+   the PC game closed, verify Sync now, exact PC readback and a second
+   matching check. Repeat in reverse. Test a dropped reply, then compare
+   before retrying. Reserve concurrent edits for an isolated destructive test.
+9. With a disposable achievement account and private storage, enable only
+   achievements. Earn one stock unlock offline. Restart and sign out offline.
+   Reconnect with the same account and re-enable. Check Steam independently
+   for one award, unchanged unrelated stats and no duplicate. Test an import,
+   a modded resume and a different account separately. Expect no new awards.
+
+**Stop** on uncertain readback, missing unrelated progress, wrong identity,
+unexpected awards or an unexpected remote change. Disconnect and preserve
+both devices before any retry.
+
 ## 0.2.0 prerelease checklist
 
 Use disposable progress and turn off automatic Cloud and achievement uploads. Record the build, edition, storage location, enabled mods and any failed step. Stop on unexpected save changes and keep the recovery copies.
@@ -63,7 +125,7 @@ the one Flash pocket across editions.
 
 ## Saves and runs
 
-Keep Cloud pulls opt-in. Exports and Cloud exclude suspensions.
+Only confirm Cloud pulls on disposable progress during testing. Exports and Cloud exclude suspensions.
 
 In combat verify Start pauses and suspension is blocked. Suspend in a
 cleared room, close and reopen. Start retains the slot. Continue restores
@@ -85,25 +147,11 @@ Approved private art uses #33 OLED
 launcher/icon, G7468 OLED hero, DS+ white at 100%. Reference routing is
 CocoonFE 2691e5e on Windows. Check Thor resume, hero overlay and Rebirth isolation.
 
-For Cloud checks, close the PC game and back up disposable saves on both devices. Verify filename discovery, an existing compatible serial.txt, matching baseline, local and remote changes, conflicts, offline retry and both transfer directions. Use Sync now before switching devices. Confirm no mod files or suspensions transfer.
-
-Launcher → Local achievements → Check Steam sets a baseline per account,
-storage root and edition. Check again after a stock unlock. Compare the
-proposed Steam title and ID before confirming a permanent send. Verify
-readback in Steam and ensure a second check offers no duplicate. Test
-offline recovery, account changes and imported saves without sending.
+Use the staged Steam checklist above. Manual achievement review is available
+from the Local achievements shortcut. Never confirm a permanent send without
+separate approval.
 
 App 113200 uses 52 / 84 / 99 IDs. The Windows helper forwards arguments
 unchanged. Preserve original chapter 11 IDs even when titles disagree.
 The schema uses numeric child keys and skips stat 3 bit 20. Never infer
 unreported stat values or map by title.
-
-Use a simulated service or a separately authorized disposable Steam account.
-Keep the PC game closed. On a clean private install verify both features
-start checked after selecting the edition. Disable save sync only. Verify
-Steam Cloud → Achievements, earn one eligible unlock offline, then reconnect
-and return to title or pause the app. Check again should confirm it once.
-Verify the unlock independently in Steam. Try again with save sync enabled.
-Check that turning achievements off leaves save sync alone and that signing
-out clears achievement consent. Never test with disposable unlocks on an
-account where permanent awards are unwanted.

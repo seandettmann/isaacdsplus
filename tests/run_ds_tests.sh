@@ -74,6 +74,9 @@ java -cp "$bin" io.github.isaacrecomp.DsCloudReportTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src/DsCloudPull.java" "$java_src/DsCloudSync.java" "$java_src/DsCloudRecovery.java" "$java_src/DsAchievementSync.java" "$java_src/DsSyncConsent.java" tests/DsCloudPullTest.java tests/DsSyncSafetyTest.java
 java -cp "$bin" io.github.isaacrecomp.DsCloudPullTest "$bin/pulls"
 java -cp "$bin" io.github.isaacrecomp.DsSyncSafetyTest "$bin/safety"
+# Keep the fake Android and vault classes out of the other storage and login tests.
+javac --release 17 -cp "$bin" -d "$bin/enrollment" $(find tests/enrollment -name '*.java') "$java_src"/{DsEdition,DsCloudOptions}.java
+java -cp "$bin/enrollment:$bin" io.github.isaacrecomp.DsEnrollmentTest "$bin/enrollment-files"
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsFlashWriter,DsPortableSave}.java tests/DsPortableSaveTest.java
 java -cp "$bin" io.github.isaacrecomp.DsPortableSaveTest
 javac --release 17 -cp "$bin" -d "$bin" "$java_src"/{DsModRecovery,DsSoundtrack}.java tests/DsModFilesTest.java

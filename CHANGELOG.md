@@ -2,13 +2,16 @@
 
 ### Before upgrading
 
-Export your main save and keep the suggested filename. Turn off automatic uploads before testing with disposable progress. Install over 0.1.0 to keep private storage. If Android reports a signing conflict, stop before uninstalling.
+Export your main save and keep the suggested filename. Turn off save and achievement sync before testing with disposable progress. Install over 0.1.0 to keep private storage. If Android reports a signing conflict, stop before uninstalling.
 
 ### New in this build
 
 - On a new private Steam setup, choose your edition, then review save and achievement sync. Both start checked. Clear either one before continuing. Existing preferences stay in place.
 - **More Options → Save Management → Steam Cloud → Recovery** lets you review earlier local and Steam copies before restoring one on your device.
 
+- Save uploads now wait for **Sync now**. Close Isaac on other devices first. Automatic downloads and achievement sync still follow your choices.
+- DS+ asks before replacing progress when a suspended run or its backup is present.
+- If a restore is interrupted, DS+ checks which save was installed before updating your undo copy.
 - Steam sync keeps up to four earlier copies of each side for recovery and checks again for changes before committing an upload. Imports and undo require a fresh comparison.
 - Pending Steam achievements survive a local rollback. Turning sync off or signing out pauses the queue. Sign back into the same account and enable achievements to resume. Automatic awards require private game storage.
 

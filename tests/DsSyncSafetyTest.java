@@ -44,6 +44,14 @@ public class DsSyncSafetyTest {
         Files.writeString(ledger.toPath(),"DSCAND1\neternal\n"+"0".repeat(112)+"10\n");
         String pending=sync.capture(baseline).checkpoint;
         Steam steam=new Steam();
+        // A second unlock during login cannot bypass the durable checkpoint.
+        check(sync.run(baseline,null,steam).pending==1 && steam.writes==0);
+        Files.write(save.toPath(),ascii("ISAACSO1o1:4:locka3:ftt"));
+        Files.writeString(ledger.toPath(),"DSCAND1\neternal\n"+"0".repeat(111)+"110\n");
+        Steam racing=new Steam();
+        check(sync.run(pending,null,racing).pending==1 && racing.writes==1 && racing.mask==17);
+        Files.write(save.toPath(),earned);
+        Files.writeString(ledger.toPath(),"DSCAND1\neternal\n"+"0".repeat(112)+"10\n");
         steam.expired=true;
         reject(()->sync.run(pending,null,steam));
         check(steam.writes==0);
@@ -66,6 +74,53 @@ public class DsSyncSafetyTest {
         check(steam.writes==1);
         check(new DsAchievementSync(root,E,ACCOUNT).run(resumed,null,steam).pending==0);
         check(steam.writes==1 && steam.mask==17);
+    }
+
+    static void uploads()throws Exception{
+        String source=FLAGS+fields(E);
+        byte[] remote=ascii(source), local=DsCloudSave.verifiedImport(ascii(source.replace(",2,",",21,")),E);
+        String baseline=DsSaveInventory.hash(DsCloudSave.verifiedImport(remote,E));
+        DsCloudSync plan=new DsCloudSync(local,remote,E,baseline,true);
+        DsCloudSync.Remote before=new DsCloudSync.Remote();
+        before.path="serial.txt";before.bytes=remote;before.change=2;
+        class Transfer implements DsCloudSync.Transfer {
+            int reads,puts,commits;
+            String fault="";
+            byte[] live=remote;
+            public DsCloudSync.Remote read()throws IOException{
+                reads++;
+                if(reads==2 && fault.equals("offline"))throw new IOException("lost connection");
+                DsCloudSync.Remote r=new DsCloudSync.Remote();
+                r.path=before.path;r.change=before.change;r.bytes=live;
+                if(reads==2 && fault.equals("other device"))r.change++;
+                return r;
+            }
+            public byte[] local(){return reads==2 && fault.equals("local edit")?new byte[0]:local;}
+            public void put()throws IOException{
+                puts++;
+                if(fault.equals("put"))throw new IOException("interrupted PUT");
+            }
+            public boolean commit()throws IOException{
+                commits++;
+                live=plan.serial;
+                if(fault.equals("ack"))throw new IOException("lost acknowledgement");
+                return true;
+            }
+        }
+        Transfer held=new Transfer();
+        reject(()->new DsCloudSync(local,remote,E,baseline).transfer(before,2,local,held));
+        check(held.puts==0 && held.commits==0);
+        for(String fault:new String[]{"put","offline","other device","local edit","ack"}){
+            Transfer tx=new Transfer();tx.fault=fault;
+            reject(()->plan.transfer(before,2,local,tx));
+            boolean accepted=fault.equals("ack");
+            check(tx.puts==1 && tx.commits==(accepted?1:0));
+            check(new DsCloudSync(local,tx.live,E,baseline).action==
+                    (accepted?DsCloudSync.Action.SAME:DsCloudSync.Action.HELD));
+        }
+        Transfer ok=new Transfer();
+        check(plan.transfer(before,2,local,ok) && ok.puts==1 && ok.commits==1);
+        before.verify(ok.read(),plan.serial);
     }
 
     static void saves(File root)throws Exception{
@@ -109,10 +164,47 @@ public class DsSyncSafetyTest {
         check(Arrays.equals(prior,DsCloudRecovery.restore(root,E,scope,false,files[6])));
         String review=new DsRestore(root,E,prior).comparison();
         check(review.contains("Local 2 wins") && review.contains("Steam 15 wins"));
-        new DsRestore(root,E,prior).commit(root);
+        File[] separate={new File(root,"saves/continuum_eternal.txt.bak"),
+                new File(root,"saves/continuum_eternal.txt"),new File(root,"saves/thegone_eternal.txt"),
+                new File(root,"saves/bumba_eternal.txt")};
+        for(File f:separate){
+            Files.writeString(f.toPath(),"untouched");
+            check(new DsCloudPull(root,E,DsCloudRecovery.read(files[6]),DsSaveInventory.hash(local))
+                    .decision==DsCloudPull.Decision.REVIEW);
+        }
+        DsRestore preview=DsRestore.preview(root,E,prior);
+        File full=new File(root.getPath()){
+            @Override public long getUsableSpace(){return 0;}
+        };
+        reject(()->preview.prepare(full));
+        check(Arrays.equals(local,DsCloudSync.snapshot(root,E)) && !DsRestore.undo(root,E).exists());
+        File ticket=preview.prepare(root);
+        DsRestore.resume(root,ticket.getName(),root,E,preview.location(),preview.previous.sha256,preview.fingerprint).commit(root);
         check(Arrays.equals(prior,DsCloudSync.snapshot(root,E)));
         new DsRestore(root,E,Files.readAllBytes(DsRestore.undo(root,E).toPath())).commit(root);
         check(Arrays.equals(local,DsCloudSync.snapshot(root,E)));
+        for(File f:separate)check(Files.readString(f.toPath()).equals("untouched"));
+        // Simulate death either side of the primary rename. No old undo is
+        // displaced until the replacement is proven to have happened.
+        File undo=DsRestore.undo(root,E);
+        File staged=new File(undo+".pending-"+DsSaveInventory.hash(local)+"-"+DsSaveInventory.hash(prior));
+        Files.write(staged.toPath(),local);
+        DsRestore.readyRoot(root);
+        check(!staged.exists() && Arrays.equals(prior,Files.readAllBytes(undo.toPath())));
+        Files.write(staged.toPath(),local);
+        Files.write(active.toPath(),prior);
+        DsRestore.readyRoot(root);
+        check(!staged.exists() && Arrays.equals(local,Files.readAllBytes(undo.toPath())));
+        Files.write(staged.toPath(),new byte[]{1});
+        reject(()->DsRestore.readyRoot(root));
+        check(staged.exists() && Arrays.equals(prior,DsCloudSync.snapshot(root,E)));
+        check(staged.delete());
+        Files.write(active.toPath(),local);
+        File journal=new File(active+".ds-candidates.pending");
+        check(journal.createNewFile());
+        reject(()->DsCloudSync.snapshot(root,E));
+        reject(()->DsRestore.preview(root,E,prior));
+        check(journal.delete());
         Files.write(files[3].toPath(),new byte[0]);
         reject(()->DsCloudRecovery.retain(root,E,scope,local,remote));
         check(Arrays.equals(local,DsCloudSync.snapshot(root,E)));
@@ -125,6 +217,9 @@ public class DsSyncSafetyTest {
         reject(()->a.unchanged(b,2,local,local));
         reject(()->a.verify(b,remote));
         a.verify(b,b.bytes);
+        b.build++;
+        reject(()->a.verify(b,b.bytes));
+        b.build--;
         b.path="./serial.txt";
         reject(()->a.verify(b,b.bytes));
     }
@@ -140,6 +235,7 @@ public class DsSyncSafetyTest {
             check(choice.saves==a && choice.awards==b && choice.confirmed);
         }
         try{setup.confirm(false,true,true);throw new AssertionError();}catch(IllegalStateException expected){}
+        uploads();
         awards(new File(args[0],"offline"));
         saves(new File(args[0],"recovery"));
         System.out.println("PASS: offline capture, reconsent, lost reply, concurrent edits, four recovery generations and rollback");
