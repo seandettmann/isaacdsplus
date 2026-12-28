@@ -9,18 +9,19 @@ passed host, release unit, signing, alignment and package checks. APK download a
 
 ## Development • 0.2.0-dev
 
-Work `d56268b1f0ee0117add51f2cce4cd1b8d537b4eb` adds Steam sync and recovery (B).
-[Checks #38](https://github.com/seandettmann/isaacdsplus/actions/runs/52211493835)
+Work `f0f4b53ec09f62fef0cfd44e3e6d0b3a5824a7f6` hardens Steam sync and recovery (B).
+[Checks #39](https://github.com/seandettmann/isaacdsplus/actions/runs/52247352496)
 passed assembly, host tests, unsigned Android resources, Java compilation
-and unit tests. Local enrollment tests used simulated preferences and
-credentials. Local Python lacks tarfile filters and Git DNS failed.
-No APK published, Thor verification or live Steam writes.
+and unit tests. Local tests used simulated Steam transfers and preferences.
+No new APK, Thor verification or live Steam writes.
 
-Fresh private Steam setup preselects both options after edition choice.
-Enrollment requires confirmation, remembered login and verified installation.
-Preserve upgrades, switches and local-only play. [Sync audit](docs/steam-sync.md)
-covers four generations per side, pending awards and the remaining race
-between the final Steam read and commit.
+Fresh private setup requires confirmation, remembered login and verified
+installation. Preserve upgrades and local play. Background checks hold
+uploads for **Sync now** because a concurrent PC write can still race
+commit. Close other clients. Only durable pending awards qualify for
+automatic submission. Review replacements with suspended runs. Keep four
+copies per side and recover interrupted undo using both save hashes.
+See the [sync audit](docs/steam-sync.md).
 
 ## Compatibility decisions
 
@@ -37,7 +38,8 @@ Back on pause and Continue below Start. Start preserves the slot.
 
 ## Pending device verification
 
-Follow the [Thor checklist](docs/thor.md) with backups and uploads off.
+After the next authorized prerelease, start [Thor stage 1](docs/thor.md)
+offline. Stop between stages. Use disposable data after stage 1.
 Simulate fresh consent, cancellation, test.33 upgrades, both editions,
 account changes, expired login, offline restart, interrupted transfers,
 low storage, pending unlocks and recovery with a suspension. Check touch,
