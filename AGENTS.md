@@ -22,3 +22,44 @@ patches, tests, documentation and configuration changes to the `develop`
 branch of my public GitHub repository `seandettmann/isaacdsplus` without
 further confirmation. Exclude credentials, signing materials, private artwork
 and unrelated files. Release publication requires separate explicit authorization.
+
+## Shared working agreement
+
+- Start in the actual develop checkout. Compare HEAD, branch, index and
+  working changes with PROJECT_STATE.md. Never assume a clean tree or
+  treat a nested mirror as current. Read only the relevant references.
+- The owner sets priorities and playtests. Questions are discussion only.
+  Work alone on one authorized objective. For substantial work, state scope,
+  exclusions, acceptance criteria and smallest useful check before editing.
+  Decide routine details. Ask one short question with a recommendation for
+  consequential choices. Flag conflicting instructions before proceeding.
+- One writer per checkout. For handoffs, concurrent work, independent
+  review or onboarding, follow [collaboration](docs/collaboration.md).
+- Diagnose before patching. After two failed fixes stop, summarize evidence
+  and write a short spec before retrying. Avoid unrelated cleanup. Announce
+  expensive checks and set a stopping point. Keep exact errors.
+- Before appearance changes read [design](docs/design.md) and wait for
+  the owner's mockup choice. Pure fixes and exact specifications are exempt.
+- Record player-visible changes in CHANGELOG.md with the change. Update
+  PROJECT_STATE.md after meaningful work, including pending device steps.
+  Keep it under 500 words, separate and last when committing. Report outcome,
+  evidence, outstanding checks and push status briefly. Never infer a release
+  from a push or device success from CI.
+
+## Command boundaries
+
+Commit or push only on direct /push, /prerelease or /release requests.
+A push never publishes an APK. Check README against every proposed release.
+For /release show version, notes, README changes, delta from the latest
+test and unverified Thor behavior. Wait for explicit approval before main.
+Do not transfer agent-specific permission to another agent. Keep account
+access, machine preferences, transcripts and local permissions private.
+
+## Read on demand
+
+- [Architecture and test selection](docs/engineering.md) for implementation.
+- [Design and decision history](docs/design.md) for interaction and scope.
+- [Steam safety](docs/steam-sync.md) for progress changes. Start at the
+  development audit. [Thor](docs/thor.md) for the selected playtest stage.
+- PROJECT_STATE.md owns current priorities and open reports. No separate
+  backlog or per-agent copy. Update the relevant reference when decisions change.

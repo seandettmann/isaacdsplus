@@ -9,3 +9,7 @@
 .env
 .gradle/
 local.properties
+
+# Local macOS metadata and disposable nested checkouts
+.DS_Store
+/.work-*/

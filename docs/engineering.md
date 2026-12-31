@@ -1,0 +1,50 @@
+# Engineering map
+
+## Where changes belong
+
+DS+ adapts the original Flash game for two Android displays. It tracks
+IsaacRecomp as a pinned upstream. [DS_UPSTREAM.json](../DS_UPSTREAM.json)
+records upstream, checksums, version inputs and private art revision.
+[assemble.py](../tools/assemble.py) combines upstream, patches and local
+sources in a disposable directory. Edit the overlay and rebuild, never
+commit the assembled tree. Keep the installed package, signer, version
+offset, storage paths and art revision stable.
+
+Java names below live in [the Android package](../android/app/src/main/java/io/github/isaacrecomp/).
+Start at the boundary implicated by the report.
+
+| Area | Trace | First evidence |
+| --- | --- | --- |
+| Installation | DsSetupActivity, DsSetupMenu, DsSteamContent, DsSyncConsent | Interrupted install and preserved upgrade preferences |
+| Title input | patches/controls.cpp.patch, patches/IsaacActivity.java56.json, ThorPresentationController, DsTitleMenu, DsTitleFocus, DsMenuAxis | tests/DsTitleFocusTest.java plus Thor focus transfer |
+| Parchment | patches/menuui.cpp.patch, rt/ds_run_menu.inc | tests/ds_run_menu_test.cpp plus actual sheet bounds |
+| Split HUD | rt/thor_split_policy.h, rt/thor_hud_policy.h, rt/thor_map_layout.h, ThorPresentationController | tests/thor_split_policy_test.cpp plus disconnect and wake |
+| Suspension | patches/zz-suspend.patch, rt/ds_suspend.h | tests/ds_suspend_test.cpp plus failed restore |
+| Progress | DsSaveActivity, DsCloudSync, DsAchievementSync, rt/ds_achievement_observer.h | tests/DsSyncSafetyTest.java and staged Steam checks |
+
+## Verification
+
+From the root, inspect `git status -sb` and `python3 tools/dev.py check --dry-run`.
+The selector includes untracked files. Inspect unexpected selections before
+starting costly work. Markdown needs a link, scope and consistency check.
+For code use [development checks](../README.md#development-checks).
+The native policy subset alone misses the run menu and Java focus tests.
+Use the assembled host suite for both and unsigned Android checks for
+integration. A synthetic focus transition proves neither SDL delivery nor
+what is visible on the device.
+
+For progress work use [the sync audit](steam-sync.md) and
+[staged Thor checks](thor.md). Separate host simulations, Android compilation,
+unit tests, signed artifact checks, Thor observation and live Steam results.
+Record build, edition, storage and exact reproduction steps. Keep evidence
+private when it contains accounts or save data.
+
+## Delivery
+
+- [Checks](../.github/workflows/checks.yml) covers code pushes and pull
+  requests. Verify the work SHA, which can precede the handoff commit.
+- [Signed Android release](../.github/workflows/android.yml) runs from main
+  by explicit dispatch. A develop push produces no player build.
+- [Draft attachment](../.github/workflows/attach-apk.yml) still references
+  release.json. That file describes a historical draft. Do not use it to
+  identify the current build or edit it during routine updates.

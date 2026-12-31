@@ -1,0 +1,6 @@
+# Share reviewed command adapters only. Keep machine settings and sessions local.
+*
+!.gitignore
+!skills/
+!skills/ds-*/
+!skills/ds-*/SKILL.md
