@@ -7,6 +7,71 @@ static DisplayObject *runLabel = nullptr, *runArrow = nullptr, *runReason = null
 static std::string runText, pressedRun;
 static bool runEnabled = false;
 
+// Read outlines from the installed movie. IDs and contour ordering vary by
+// edition. Identify words by size and letters by their bounds in Flash twips.
+static bool continueLetters(Path& out) {
+    struct Glyph { int left, right, top, bottom, x, y, w, h; };
+    auto word = [&](double width, double height, std::initializer_list<Glyph> letters) {
+        for (auto* ch : g_movie.chars) {
+            if (!ch || ch->type != CH_SHAPE) continue;
+            auto* s = static_cast<ShapeDef*>(ch);
+            auto b = s->bounds;
+            if (fabs(b.x1-b.x0-width) > .06 || fabs(b.y1-b.y0-height) > .06) continue;
+            Path result;
+            int count = 0;
+            for (auto& layer : s->layers) for (auto& p : layer.fillPaths) {
+                size_t j = 0;
+                for (size_t i = 0; i < p.verbs.size();) {
+                    size_t first = i, begin = j;
+                    do { j += p.verbs[i++] == 2 ? 4 : 2; }
+                    while (i < p.verbs.size() && p.verbs[i] != 0);
+                    if (j > p.pts.size()) return false;
+                    double l = p.pts[begin], r = l, t = p.pts[begin+1], bot = t;
+                    for (size_t k = begin; k < j; k += 2) {
+                        double x = p.pts[k], y = p.pts[k+1];
+                        l = std::min(l,x); r = std::max(r,x);
+                        t = std::min(t,y); bot = std::max(bot,y);
+                    }
+                    for (auto g : letters) {
+                        if (fabs(l*20-g.left)>2 || fabs(r*20-g.right)>2 ||
+                            fabs(t*20-g.top)>2 || fabs(bot*20-g.bottom)>2) continue;
+                        result.verbs.insert(result.verbs.end(),p.verbs.begin()+first,p.verbs.begin()+i);
+                        for (size_t k = begin; k < j; k += 2) {
+                            result.pts.push_back((g.x+(p.pts[k]*20-g.left)*g.w/(g.right-g.left))*.1f);
+                            result.pts.push_back((g.y+(p.pts[k+1]*20-g.top)*g.h/(g.bottom-g.top))*.1f);
+                        }
+                        ++count;
+                    }
+                }
+            }
+            if (count != (int)letters.size()) continue;
+            out.verbs.insert(out.verbs.end(),result.verbs.begin(),result.verbs.end());
+            out.pts.insert(out.pts.end(),result.pts.begin(),result.pts.end());
+            return true;
+        }
+        return false;
+    };
+    // Controls (including the O counter), Start, Exit to Main Menu.
+    return word(174.1,44.3,{{-50,635,-78,825,0,-15,695,800},
+                            {615,1069,330,763,694,245,460,485},
+                            {734,964,445,636,815,374,233,214},
+                            {1069,1485,317,727,1188,230,435,510}}) &&
+           word(119.6,45.45,{{611,1138,233,825,1596,130,530,605}}) &&
+           word(247.25,23.35,{{2801,2926,63,401,2155,231,140,510},
+                               {4232,4637,46,453,2348,195,461,545},
+                               {4649,4945,21,469,2861,185,387,567},
+                               {3934,4227,41,449,3302,206,375,535}});
+}
+
+static DisplayObject* stackedStart = nullptr;
+static Mat originalStart, fittedStart;
+static void restoreStart() {
+    // Never overwrite an intervening Flash timeline change.
+    if (stackedStart && !stackedStart->removed && stackedStart->m == fittedStart)
+        stackedStart->m = originalStart;
+    stackedStart = nullptr;
+}
+
 // Original marker strokes. The two menus have different ink and cap heights.
 // The standard handText alphabet lacks an ampersand.
 static uint16_t runInk(bool title, bool arrow) {
@@ -28,6 +93,18 @@ static uint16_t runInk(bool title, bool arrow) {
         move(-49,0); line(0,0); move(-21,-15); line(0,0); line(-21,17);
         shape->bounds = {-53,-19,4,21};
     } else if (title) {
+        Path letters;
+        if (continueLetters(letters)) {
+            shape->bounds = {0,0,368,84};
+            shape->layers.emplace_back();
+            auto& layer = shape->layers.back();
+            FillStyle ink;
+            ink.argb = 0x99333333;
+            layer.fills.push_back(ink);
+            layer.fillPaths.push_back(std::move(letters));
+            return g_synth[key] = addChar(shape);
+        }
+        // Unknown artwork revision. Keep the marker fallback selectable.
         pen.width = 11.4f; pen.argb = 0x99333333;
         move(58,19); arc(52,1,29,9); arc(6,16,6,40); arc(5,68,30,71); arc(48,73,59,58);
         move(86,23); arc(65,28,73,55); arc(80,76,100,65); arc(116,53,102,30); arc(96,21,86,23);
@@ -100,8 +177,10 @@ static void updateRunLabel(bool gameplay) {
     static bool rooted = false;
     if (!rooted) {
         for (auto* slot : {&runLabel, &runArrow, &runReason}) gcAddRoot((GcObj**)slot);
+        gcAddRoot((GcObj**)&stackedStart);
         rooted = true;
     }
+    restoreStart();
     if (!modActive("continuum")) {
         static const ModInfo nativeRun;
         continuumTick(nativeRun);
@@ -115,9 +194,9 @@ static void updateRunLabel(bool gameplay) {
     if (!r.valid() || !owner || !worldMatrix(owner).invert(inv)) { clearRunInk(); return; }
     // Scale from the printed width, since rotation and button hit padding
     // can inflate the short dimension of Exit to Main Menu considerably.
-    double k = (r.x1-r.x0)/(title ? 252 : 453);
-    double cx = (r.x0+r.x1)/2, cy = (r.y0+r.y1)/2 + k*(title ? 112 : 63);
-    double w = title ? 386 : 278, h = title ? 86 : 42;
+    double k = (r.x1-r.x0)/453;
+    double cx = (r.x0+r.x1)/2, cy = (r.y0+r.y1)/2 + k*(title ? 0 : 63);
+    constexpr double w = 278, h = 42; // Save & Exit
     static float reasonWidth = 0;
     if (!runLabel || runLabel->removed || runLabel->parent != owner || (runArrow && runArrow->removed) ||
         (runReason && runReason->removed) ||
@@ -135,15 +214,45 @@ static void updateRunLabel(bool gameplay) {
             runReason = put(owner, handText(text, 22, 0x99333333, &reasonWidth), DEPTH_BIAS+999997, 0,0);
         }
     }
+    if (title) {
+        auto* start = startButton();
+        if (!start || start->parent != owner) { clearRunInk(); return; }
+        // A1 uses the original Start width as its unit. Resize the actual
+        // button so focus, hit testing and the Flash rollover stay together.
+        double unit = r.x1-r.x0;
+        stackedStart = start;
+        originalStart = start->m;
+        start->m = fittedStart = inv * Mat{.48,0,0,.48,.52*cx,.52*cy-.096*unit} * worldMatrix(start);
+        auto box = static_cast<ShapeDef*>(static_cast<ShapeObj*>(runLabel)->def)->bounds;
+        cy += .095*unit;
+        if (runReason) {
+            // Keep a failed restore message inside the same second row.
+            double width = box.x1 + 24 + reasonWidth*2;
+            double scale = unit*.94/width;
+            double left = cx-width*scale/2;
+            runLabel->m = inv * Mat{scale,0,0,scale,left,cy-box.y1*scale/2};
+            runReason->m = inv * Mat{2*scale,0,0,2*scale,left+(box.x1+24)*scale,cy-22*scale};
+            return;
+        }
+        double scale = unit*.74/(box.x1-box.x0);
+        double a = scale*.996194698, b = scale*.087155743; // five degrees
+        runLabel->m = inv * Mat{a,b,-b,a,cx,cy} * Mat{1,0,0,1,-box.x1/2,-box.y1/2};
+        if (runArrow) {
+            double size = unit*.002;
+            runArrow->m = inv * Mat{size,0,0,size,cx-.4042*unit,cy-.0392*unit};
+            runArrow->visible = false;
+        }
+        return;
+    }
     double scale = k, left = cx-w*k/2;
     if (runReason) {
-        scale = k*(title ? 470 : 453)/(w+24+reasonWidth);
+        scale = k*453/(w+24+reasonWidth);
         left = cx-(w+24+reasonWidth)*scale/2;
         runReason->m = inv * Mat{scale,0,0,scale,left+(w+24)*scale,cy-11*scale};
     }
     runLabel->m = inv * Mat{scale,0,0,scale,left,cy-h*scale/2};
     if (runArrow) {
-        double a = k*(title ? 0.90 : 0.78);
+        double a = k*.78;
         runArrow->m = inv * Mat{a,0,0,a,left-18*k,cy};
         runArrow->visible = false; // shown only by the settled focus pass
     }
@@ -156,6 +265,7 @@ bool dsRunMouse(double x, double y, int type) {
         auto r = stageBounds(runLabel);
         if (runReason && !runReason->removed) r.x1 = stageBounds(runReason).x1;
         double pad = std::min(g_stageH / 90.0, (r.y1-r.y0)*0.22);
+        if (stackedStart) { r.y0 = stageBounds(stackedStart).y1; pad = 0; }
         hit = r.valid() && x >= r.x0-pad && x <= r.x1+pad && y >= r.y0-pad && y <= r.y1+pad;
     }
     if (type == 1) {
@@ -168,7 +278,7 @@ bool dsRunMouse(double x, double y, int type) {
     return true;
 }
 
-// Options is the top-row button to the right of Start on the main parchment.
+// On the expansion sheets Options is the last centered row below Start.
 // Flash button IDs differ by edition. Exclude sheets and other menu pages.
 static bool dsTitleOptions() {
     if (g_inGame || g_uiOpen || g_modalBtn || !g_focus || g_focus->removed ||
@@ -178,6 +288,28 @@ static bool dsTitleOptions() {
     auto* start = startButton();
     if (!start || start == g_focus || start->parent != g_focus->parent) return false;
     auto r = stageBounds(start);
+    if (start == stackedStart && runLabel) {
+        auto label = stageBounds(runLabel);
+        r.x0 = label.x0; r.x1 = label.x1; r.y1 = label.y1;
+    }
     if (!r.valid()) r = hitStageBounds(static_cast<ButtonObj*>(start));
-    return r.valid() && g_focusRect.x0 > r.x1 && g_focusRect.y0 < r.y1 && g_focusRect.y1 > r.y0;
+    if (!r.valid() || !g_focusRect.valid() || g_focusRect.y0 < r.y1) return false;
+    const double x = (g_focusRect.x0 + g_focusRect.x1) / 2;
+    if (x < r.x0 || x > r.x1) return false;
+    // Challenges can also be centered. Require the intervening menu row
+    // and reject it while another centered row remains below it.
+    bool middle = false;
+    std::vector<ButtonObj*> buttons;
+    visibleButtons(buttons);
+    for (auto* b : buttons) {
+        if (b == start || b == g_focus || b->parent != start->parent || !b->enabled || b->removed) continue;
+        auto box = stageBounds(b);
+        if (!box.valid()) box = hitStageBounds(b);
+        if (!box.valid()) continue;
+        double bx = (box.x0 + box.x1) / 2, by = (box.y0 + box.y1) / 2;
+        if (bx < r.x0 || bx > r.x1 || by > g_stageH) continue;
+        if (by > (g_focusRect.y0 + g_focusRect.y1) / 2) return false;
+        if (by > r.y1) middle = true;
+    }
+    return middle;
 }

@@ -31,10 +31,15 @@ void visibleButtons(std::vector<ButtonObj*>& out) { out = buttons; }
 ButtonObj* topButtonAt(double,double) { return nullptr; }
 Mat worldMatrix(DisplayObject* d) { return d->parent ? worldMatrix(d->parent)*d->m : d->m; }
 RectF stageBounds(DisplayObject* d) {
-    if (d->kind == OK_BUTTON) return bounds.at(d);
+    if (d->kind == OK_BUTTON) {
+        auto b = bounds.at(d);
+        auto m = d->m;
+        return {m.tx+b.x0*m.a,m.ty+b.y0*m.d,m.tx+b.x1*m.a,m.ty+b.y1*m.d};
+    }
     auto b = static_cast<ShapeDef*>(static_cast<ShapeObj*>(d)->def)->bounds;
     auto m = worldMatrix(d);
-    return {m.tx+b.x0*m.a,m.ty+b.y0*m.d,m.tx+b.x1*m.a,m.ty+b.y1*m.d};
+    return {m.tx+b.x0*m.a+b.y1*m.c,m.ty+b.y0*m.d+b.x0*m.b,
+            m.tx+b.x1*m.a+b.y0*m.c,m.ty+b.y1*m.d+b.x1*m.b};
 }
 RectF hitStageBounds(ButtonObj* b) { return bounds.at(b); }
 DisplayObject* instantiate(MovieClip* p,uint16_t id,int depth,const PlaceCmd*,bool) {
@@ -65,10 +70,46 @@ int main() {
     bounds[&other]={427,620,694,696};
     updateRunLabel(false);
     assert(!runLabel && ensureFocus(candidates())->d==&anchor);
-    // The real title's Options sits on the right of Start. Keep it selected
-    // while Android owns the lower arrow, with or without a suspended run.
-    bounds[&other]={1280,459,1496,509};
-    padNavEvent(NAV_RIGHT);
+    // Representative Wrath of the Lamb layout. Exit is beside the sheet,
+    // Challenges is below Start and Options is below that row.
+    ButtonObj challenges, exitGame;
+    for(auto* b : {&challenges,&exitGame}){
+        b->def=&def; b->kind=OK_BUTTON; b->parent=&inner; buttons.push_back(b);
+    }
+    auto checkStack = [&] {
+        choice="Continue";
+        auto original=stageBounds(&anchor);
+        double width=original.x1-original.x0, mid=(original.x0+original.x1)/2;
+        updateRunLabel(false);
+        auto fitted=anchor.m;
+        updateRunLabel(false);
+        assert(fitted==anchor.m && fabs(fitted.a-.48)<1e-6);
+        auto start=stageBounds(&anchor), label=stageBounds(runLabel);
+        assert(label.y1<stageBounds(&challenges).y0);
+        assert(fabs((label.x0+label.x1)/2-mid)<.01);
+        assert(fabs((label.y0+label.y1-start.y0-start.y1)/2-.191*width)<.01);
+        assert(!dsRunMouse(mid,(start.y0+start.y1)/2,1));
+        double y=(label.y0+label.y1)/2;
+        assert(dsRunMouse(mid,y,1) && dsRunMouse(mid,y,2) && selected=="Continue");
+        selected.clear();
+        allowed=false; choice="Cannot restore run";
+        updateRunLabel(false);
+        assert(runReason && !runArrow && stageBounds(runReason).y1<stageBounds(&challenges).y0);
+        assert(stageBounds(runLabel).y0>start.y1);
+        allowed=true; choice=nullptr;
+        updateRunLabel(false);
+        assert(!runLabel && !runArrow && anchor.m==Mat{});
+        g_focus=&anchor;
+    };
+    bounds[&anchor]={313,442,471,499};
+    bounds[&other]={320,560,420,585};
+    bounds[&challenges]={304,511,449,555};
+    bounds[&exitGame]={630,210,717,271};
+    checkStack();
+    padNavEvent(NAV_DOWN);
+    assert(g_focus==&challenges);
+    g_focusRect=bounds[&challenges]; assert(!dsTitleOptions());
+    padNavEvent(NAV_DOWN);
     assert(g_focus==&other);
     g_focusShown=true; g_focusShow=&other; g_focusRect=bounds[&other];
     Snapshot snap;
@@ -82,13 +123,41 @@ int main() {
     assert(snap.focusOn && g_focus==&other);
     g_modalBtn=&anchor; assert(!dsTitleOptions()); g_modalBtn=nullptr;
     g_inGame=true; assert(!dsTitleOptions()); g_inGame=false;
+    g_focus=&exitGame; g_focusRect=bounds[&exitGame];assert(!dsTitleOptions());
+    // Eternal Edition has a wider Start and a tilted middle row.
+    bounds[&anchor]={395,569,601,648};
+    bounds[&challenges]={346,658,571,707};
+    bounds[&other]={405,724,535,760};
+    checkStack();
+    g_focus=&anchor;
+    padNavEvent(NAV_DOWN);
+    assert(g_focus==&challenges);
+    g_focusRect=bounds[&challenges]; assert(!dsTitleOptions());
+    padNavEvent(NAV_DOWN);
+    assert(g_focus==&other);
+    g_focusRect=bounds[&other];
+    menuUiFill(snap);
+    assert(snap.thor.titleOptions);
+    // The vanilla reference has Stats and Collection either side of center.
+    buttons.resize(3);
+    bounds[&anchor]={310,471,469,531};
+    bounds[&other]={246,531,330,571};
+    bounds[&challenges]={422,553,547,591};
+    checkStack();
+    for(auto* b : buttons){
+        g_focus=b; g_focusRect=bounds[b]; assert(!dsTitleOptions());
+    }
+    buttons.resize(2);
+    bounds[&anchor]={829,476,1081,571};
     bounds[&other]={427,620,694,696};
+    g_focus=&other;
     g_focusRect=bounds[&other];assert(!dsTitleOptions());
     choice="Continue";
     updateRunLabel(false);
     auto r=stageBounds(runLabel);
     assert(runLabel->parent==&inner && runArrow->parent==&inner);
-    assert(r.y0>571 && r.x0>694 && r.x1<1280);
+    assert(r.y0>510 && r.y1<590 && r.x0>694 && r.x1<1280);
+    assert(stageBounds(&anchor).y1 < (r.y0+r.y1)/2);
     assert(ensureFocus(candidates())->d==runLabel);
     padNavEvent(NAV_UP); assert(g_focus==&anchor);
     padNavEvent(NAV_DOWN); assert(g_focus==runLabel);
@@ -96,7 +165,7 @@ int main() {
     selected.clear();
     bounds[&other]={0,0,1920,1080};
     updateRunLabel(false);
-    assert(!runLabel && !runArrow);
+    assert(!runLabel && !runArrow && anchor.m==Mat{});
     outer.name=&hud; inner.name=&pause; g_inGame=true;
     choice="Save & Exit";
 

@@ -1,6 +1,6 @@
 ![The Binding of Isaac DS+ — The original Isaac on two screens, for AYN Thor](docs/images/isaac-ds-plus.jpg)
 
-[**Download stable v0.1.0**](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.1.0) · [Try test.34](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.2.0-test.34) · [Getting started](#getting-started) · [Changelog](docs/CHANGELOG.md)
+[**Download stable v0.2.0**](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.2.0) · [All builds](https://github.com/seandettmann/isaacdsplus/releases) · [Getting started](#getting-started) · [Changelog](docs/CHANGELOG.md)
 
 You’ll need a Steam copy of [The Binding of Isaac](https://store.steampowered.com/app/113200/). [Wrath of the Lamb](https://store.steampowered.com/app/113204/) is required for the expansion and Eternal Edition. Rebirth is a separate game.
 
@@ -12,7 +12,7 @@ Play the original 2011 game on your AYN Thor. Dodge on the upper screen while th
 
 *The handheld and HUD are mockups. The upper screen uses a [Wrath of the Lamb v1.48 title image](https://vidkidz.tistory.com/6014).*
 
-**Choose stable** for everyday play. **Test.34** adds a larger HUD, direct launch, searchable Run History and an edition switcher. Each edition keeps its own progress.
+**New in v0.2.0** — a larger HUD, direct launch, searchable Run History and an edition switcher. Each edition keeps its own progress.
 
 ## Getting started
 
@@ -22,11 +22,11 @@ Play the original 2011 game on your AYN Thor. Dodge on the upper screen while th
 
 > **Upgrading?** Export your main save and character files separately. Finish any run you can’t afford to lose. Backups exclude suspended runs. Install over the existing app. If Android reports a signing conflict, stop before uninstalling or clearing storage.
 
-> **Steam sync** is opt-in on stable. On test.34, new private Steam installs start with both options checked. Uncheck both for local play. Only **Sync now** uploads saves. Steam unlocks are permanent. Use disposable progress for unverified upgrades and live sync tests.
+> **Steam sync** — On a new private Steam installation, save and achievement sync start checked. Review both before agreeing. Upgrades keep your preferences. Uncheck both for local play. Only **Sync now** uploads saves. Steam unlocks are permanent. Use disposable progress for unverified upgrades and live sync tests.
 
 ## Player guide
 
-The menu paths below follow **test.34**. Stable menus differ.
+These instructions cover **v0.2.0**.
 
 <details>
 <summary><strong>Install with Obtainium, use local files or switch editions</strong></summary>
@@ -52,7 +52,7 @@ DS+ requires ARM64 Android 7.0 or later and OpenGL ES 3.0.
 
 Thor defaults to split mode unless you saved another choice. Split mode disables touch controls during gameplay. Disconnecting the lower display restores the standard HUD. Choose **Mirror HUD** to restore the preview.
 
-**Reported on test.34** — Down may miss More Options, Continue may overlap other text and some menu choices may open unexpected screens. Tap the lower note if controller navigation stalls.
+**Thor testing still needed** — This version adjusts Continue spacing and Down navigation after reports from test.34. Some menu choices may still open unexpected screens. Tap the lower note if controller navigation stalls.
 
 </details>
 
@@ -76,7 +76,7 @@ History is read-only and local. DS+ records wins, deaths and quits. A suspended 
 
 1. Open **More Options → Save Management → Export save**. Choose a recovery copy and keep the suggested filename outside app storage. IsaacRecomp, Flash and Steam exports are for transfers.
 2. For The Gone or Bumba, use **Character recovery → Open recovery** and choose the expansion edition. Export each character separately. Opening character recovery closes the game until you return.
-3. Install over v0.1.0 or test.33. New Steam installations use private app storage. Uninstalling or clearing storage deletes that data. Older builds such as test.7 may use a different certificate. Protect all saves before reinstalling.
+3. Install over your current build. Back up before upgrading from v0.1.0, test.33 or test.34. New Steam installations use private app storage. Uninstalling or clearing storage deletes that data. Older builds such as test.7 may use a different certificate. Protect all saves before reinstalling.
 
 **Undo a Steam import** under **Steam Cloud → Recovery → Game backups → Before import**. For earlier snapshots, open **Recovery → Local copies** or **Steam copies**. Review the change before selecting **Restore local copy**. This changes only your local save.
 
@@ -95,7 +95,7 @@ Open **More Options → Save Management → Steam Cloud** or use the launcher’
 
 **Uploads** require matching saves or a previous Steam import and a remembered account. Choose **Sync settings → Sync saves → Enable both ways**. Only one edition and storage location can upload at a time. Enabling downloads alone won’t enable uploads.
 
-On test.34, returning to the title or leaving the app checks for changes. To send progress, choose **Sync settings → Sync saves → Sync now** and wait for verification before switching devices. If the result is uncertain, use **Check Steam** before retrying.
+Returning to the title or leaving the app checks for changes. To send progress, choose **Sync settings → Sync saves → Sync now** and wait for verification before switching devices. If the result is uncertain, use **Check Steam** before retrying.
 
 Missing or incompatible Steam files, conflicting changes, lost unlocks or lower counters block uploads. Only progress represented in `serial.txt` transfers. Suspended runs, Run History and achievements are separate. Populated mod-only collection slots 230–235 prevent conversion. Review standard counters after modded play.
 
@@ -104,9 +104,9 @@ Missing or incompatible Steam files, conflicting changes, lost unlocks or lower 
 <details>
 <summary><strong>Choose which achievements go to Steam</strong></summary>
 
-Achievement sync is independent of save transfers. On test.34, clearing **Remember me here** during setup disables both automatic features. Signing out stops automatic transfers. Pending awards wait for the same account and renewed consent.
+Achievement sync is independent of save transfers. Clearing **Remember me here** during setup disables both automatic features. Signing out stops automatic transfers. Pending awards wait for the same account and renewed consent.
 
-**Automatic** — Close the PC game. With private storage and a remembered account, choose **More Options → Save Management → Steam Cloud → Achievements → Enable auto sync** for the displayed edition. Stable uses **Steam Cloud → Sync settings → Achievements** and starts with automatic awards off.
+**Automatic** — Close the PC game. With private storage and a remembered account, choose **More Options → Save Management → Steam Cloud → Achievements → Enable auto sync** for the displayed edition.
 
 DS+ checks at the title screen and when the app pauses. Android can interrupt background work. Use **Check again** to see status or **Turn off** to stop. DS+ checks Steam before retrying an interrupted submission.
 
@@ -137,7 +137,7 @@ Issues are public. Leave out personal information, QR codes, account details, co
 <details>
 <summary><strong>Package identity, signing and licenses</strong></summary>
 
-The Android package is `io.github.isaacrecomp.thorpreview`. Test releases use a dedicated DS+ signing certificate with this SHA-256 fingerprint.
+The Android package is `io.github.isaacrecomp.thorpreview`. DS+ releases use a dedicated DS+ signing certificate with this SHA-256 fingerprint.
 
 ```
 4d60669c4cc16ea15c72d4e10a8e1e48a0941577f7d9485eaaf195eb8fecbc25

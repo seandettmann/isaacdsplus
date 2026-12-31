@@ -1,10 +1,10 @@
-## 0.2.0-dev
+## 0.2.0
 
 ### Before upgrading
 
-Export your main save and keep the suggested filename. Turn off save and achievement sync before testing with disposable progress. Install over v0.1.0 or test.33 to keep private storage. Export character files separately. Finish any irreplaceable suspended run first because exports exclude it. If Android reports a signing conflict, stop before uninstalling.
+Export your main save and keep the suggested filename. Turn off save and achievement sync before testing with disposable progress. Install over v0.1.0, test.33 or test.34 to keep private storage. Export character files separately. Finish any irreplaceable suspended run first because exports exclude it. If Android reports a signing conflict, stop before uninstalling.
 
-### Since test.33
+### Steam sync and recovery
 
 - On a new private Steam setup, choose your edition, then review save and achievement sync. Both start checked. Clear either one before continuing. Existing preferences stay in place.
 - **More Options → Save Management → Steam Cloud → Recovery** lets you review earlier local and Steam copies before restoring one on your device.
@@ -16,14 +16,15 @@ Export your main save and keep the suggested filename. Turn off save and achieve
 - Old mod settings no longer change new games, hide the lower HUD or block Steam achievements. DS+ keeps the settings and any LAQ files. Soundtrack import and playback of custom tracks are unavailable in DS+.
 - Continue can temporarily use previously enabled features needed by an older run. If a required feature is unavailable, DS+ keeps the run. Restart after a modded Continue before playing for Steam achievements.
 
-### Also new since v0.1.0
+### Playing on Thor
 
 - DS+ now runs IsaacRecomp 1.9.0. With a game installed, DS+ opens directly into Isaac without a launcher choice.
 - The lower HUD is larger. Hearts fill from the left in two rows of up to six.
 - **More Options → Switch Edition** now works with just one edition installed. Download another edition from Steam or reinstall the current one. Each edition keeps its own saves and suspended run.
-- On the title screen, press Down from **Options** with the D-pad or left stick to reach **More Options**. Press A to open it, B to return to the note and Up to go back to **Options**.
+- With a suspended run, **Continue** sits just below **Start** on all three title screens, leaving the other menu choices clear.
+- The controller now recognizes **Options** below the Challenges row in Wrath of the Lamb and Eternal Edition. Press Down from **Options** with the D-pad or left stick to reach **More Options**. Press A to open it, B to return to the note and Up to go back to **Options**.
 - On the Welcome screen, **More Options** fades the photo into a handwritten menu. Tap **Back** or press B to bring the same photo back.
-- **Save & Exit** now sits below **Exit to Main Menu** on the pause sheet. When a run is saved, **Continue** appears below **Start** and gets controller focus first.
+- **Save & Exit** now sits below **Exit to Main Menu** on the pause sheet. When a run is saved, **Continue** gets controller focus first.
 - Pickup titles stay centered on the ink strip as it moves, with more room at the ends for long names.
 - **More Options → Run History** opens your local results and statistics directly. Search and filter past runs without changing them. DS+ records runs automatically, including runs finished after Continue.
 - Run History and Save & Exit work without enabling mods and do not block Steam achievements on their own.
@@ -36,6 +37,9 @@ Export your main save and keep the suggested filename. Turn off save and achieve
 - If a save or character restore is interrupted, DS+ checks the files together on launch. If they conflict, it stops before loading them. Keep the entire saves folder and avoid clearing app data.
 
 ### Known limitations
+
+- Test.34 players reported that Continue can overlap title text, Down may miss More Options and some menus open unexpected screens. The Continue and Down fixes still need Thor testing. Unexpected menu destinations remain under investigation. Tap the lower note if Down fails.
+- Only **Sync now** uploads saves. Close Isaac on other devices and wait for confirmation before switching. Steam achievement unlocks are permanent.
 
 - Device upgrade, display reconnection, legacy Continue and live Steam transfers still require [Thor testing](https://github.com/seandettmann/isaacdsplus/blob/main/docs/thor.md).
 
