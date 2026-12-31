@@ -33,7 +33,11 @@ build pin alone. Never put artwork in the public repository.
   currently restarts the game. A report of inconsistent routing needs the
   exact action and return path before changing that behavior.
 - Continue belongs below Start and Save & Exit below Exit to Main Menu on
-  their respective sheets. Preserve room-clear gating. Starting a new run
+  their respective sheets. A1 was chosen after Continue overlapped existing
+  content. Check Vanilla, Wrath and Eternal separately with and without a
+  suspension. Preserve full-size Start when no slot exists. Use local
+  outlines where available and marker lettering for unknown outlines.
+  Preserve room-clear gating. Starting a new run
   keeps the suspended slot. A failed save stays paused and a failed restore
   keeps the slot. Never assume a recovery export includes a suspended run.
 - Fill hearts left to right from the top left, six per row for two rows.

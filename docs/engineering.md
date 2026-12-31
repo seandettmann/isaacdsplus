@@ -22,6 +22,19 @@ Start at the boundary implicated by the report.
 | Suspension | src/patches/zz-suspend.patch, src/rt/ds_suspend.h | src/tests/ds_suspend_test.cpp plus failed restore |
 | Progress | DsSaveActivity, DsCloudSync, DsAchievementSync, src/rt/ds_achievement_observer.h | src/tests/DsSyncSafetyTest.java and staged Steam checks |
 
+## Controller regression lessons
+
+Check native Options detection in `ds_run_menu.inc` (expansion sheet
+geometry in `1a9135d`) separately from Android focus handling (`c8e9a1c`).
+In
+`DsTitleFocus.step`, a mostly vertical Down can be claimed before SDL's
+threshold. In `motion`, returning Up consumes the remaining deflection
+until neutral so the upper menu does not move twice. Check both paths
+before changing thresholds. The [focused Java exercise](onboarding.md)
+isolates that state machine. For an unexpected destination record input,
+focused row, activity, restart and return path, then compare touch with
+D-pad and stick on the same edition. Do not infer routing from focus alone.
+
 ## Verification
 
 From the root, inspect `git status -sb` and `python3 tools/dev.py check --dry-run`.

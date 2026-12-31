@@ -4,18 +4,23 @@ Read only the section needed for the current feature. Track results in docs/PROJ
 
 ## Steam verification on the Ayn Thor
 
-Use the next signed prerelease after test.33. Record the build, edition,
+Identify the installed build and approved signed target from
+[project state](PROJECT_STATE.md) before testing. The former test.33 upgrade
+scenario is a historical fixture for a disposable installation. Never
+downgrade a current device to recreate it. On a current device use the
+installed build for the offline baseline and skip the upgrade step until
+a newer authorized build exists. Record both versions, edition,
 storage, step and result. Stop at each stage for review. Keep QR codes,
 tokens, account details and save files private.
 
 ### Stage 1 — Existing progress, offline only
 
-1. Close Isaac on PC. Put the Thor in airplane mode before opening test.33
+1. Close Isaac on PC. Put the Thor in airplane mode before opening the installed build
    from Cocoon. At title, choose More Options → Save Management → Export save.
    Save a verified recovery copy outside app storage and keep its filename.
    Record the edition, unlock count, Continue availability and sync settings.
    Export characters separately if used. A recovery export excludes the suspended run.
-2. Install over test.33 offline. Never uninstall or clear data. Skip this
+2. Install the newer build over the baseline offline. Never uninstall or clear data. Skip this
    upgrade on an irreplaceable suspension. Open from Cocoon. Expect no new
    enrollment, unchanged progress, Continue and settings. Do not resume.
 3. Check Steam Cloud and Back with touch, D-pad, left stick and B. For a
