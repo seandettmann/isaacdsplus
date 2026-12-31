@@ -16,7 +16,14 @@ guide checks. [Checks #44](https://github.com/seandettmann/isaacdsplus/actions/r
 passed workflow and host tests. Menu changes 1a9135d passed host and unsigned
 Android [checks #43](https://github.com/seandettmann/isaacdsplus/actions/runs/52897022786).
 Main and the stable tag match 4cd8a41. Keep only the two approved B3
-images public. Claude [onboarding](collaboration.md) remains pending.
+images public. Claude [onboarding](onboarding.md), [templates](project-instructions.md)
+and owner-only delegation, review and acceptance procedures pushed to
+develop at cae6cb5. Markdown only, no build selected. 20 helper tests,
+Java focus, command metadata and local links passed. A disposable test
+caught a missing held-stick reset. Next, the owner runs the solo exercise,
+local plugin setup and read-only trial. Platform settings, real delegation
+and the edit trial remain unverified. No standing delegation or new
+publication authority.
 
 ## Compatibility decisions
 
