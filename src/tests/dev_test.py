@@ -13,6 +13,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import dev
+import ds_release
 import assemble
 
 
@@ -213,6 +214,32 @@ class Sandbox(unittest.TestCase):
         self.assertTrue(all(f.read_bytes().startswith(b'\x89PNG') for f in files))
         with self.assertRaisesRegex(ValueError, 'disposable'):
             dev.run('bash', 'tests/check_android.sh', cwd=self.root)
+
+
+class ReleaseGuide(unittest.TestCase):
+    def test_current_guide(self):
+        version = json.loads((ROOT / 'tools/config/DS_UPSTREAM.json').read_text())['ds_version']
+        ds_release.check_guide('test' if version.endswith('-dev') else 'stable')
+
+    def test_refresh_and_channel_isolation(self):
+        guide = (ROOT / 'README.md').read_text()
+        lock = json.loads((ROOT / 'tools/config/DS_UPSTREAM.json').read_text())
+        lock['ds_version'] = '9.8.7'
+        lock['upstream']['release'] = '8.7.6'
+        refresh = ds_release.refresh_readme
+        updated = refresh(guide, lock, 'New controls.\n\n### Notes', 'stable')
+        self.assertIn('Download stable v9.8.7**](https://github.com/seandettmann/isaacdsplus/releases/tag/v9.8.7)', updated)
+        self.assertIn('**New in v9.8.7** — New controls.', updated)
+        self.assertIn('These instructions cover **v9.8.7**.', updated)
+        self.assertIn('IsaacRecomp v8.7.6', updated)
+        self.assertEqual(refresh(updated, lock, 'New controls.', 'stable'), updated)
+        lock['ds_version'] = '9.9.0-dev'
+        self.assertEqual(refresh(updated, lock, 'Next test.', 'test'), updated)
+        lock['ds_version'] = '9.8.7'
+        with self.assertRaises(ValueError):
+            refresh(guide, lock, '### Missing summary', 'stable')
+        with self.assertRaises(ValueError):
+            refresh(guide + guide, lock, 'New controls.', 'stable')
 
 
 if __name__ == '__main__':

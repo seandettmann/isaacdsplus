@@ -8,7 +8,22 @@ For /release finalize the approved stable version and changelog. Use channel
 
 ## Shared publication procedure
 
-1. Stop publication on unclear version, channel or scope. Run the development
+1. Stop publication on unclear version, channel or scope.
+   On every stable and test release read the entire README, including all
+   collapsed sections. Compare with the shipping code, the last stable and
+   latest test, release notes, images, Cocoon guide and open device reports.
+   Update all affected instructions, setup, controls, saves, Steam consent,
+   recovery, limitations, support, credits, licenses and development details.
+   Preserve historical upgrade references. Keep prereleases distinct from
+   stable and link to All builds until a test tag exists.
+   Start stable changelog notes with one line of player highlights. Run
+   `python3 tools/ds_release.py --update-readme --channel stable` (use
+   `test` for prereleases). Review all changes and include them in the
+   candidate before promotion. For stable, show version, notes, README
+   changes, delta from last test and outstanding Thor checks after CI.
+   Wait for explicit approval before promoting. After publication check
+   the rendered README and its release links against the published APK.
+   Run the development
    steps in ../push/SKILL.md once without invoking /push or writing a handoff.
 2. Verify applicable develop checks, including the last code changes behind
    any documentation-only commits. Review the complete promotion diff.

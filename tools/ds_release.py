@@ -44,13 +44,70 @@ def prepare(lock, changelog, channel, run):
     return metadata, matches[0] + '\n'
 
 
+def refresh_readme(text, lock, notes, channel):
+    """Refresh release facts without rewriting the player guide or its history."""
+    def replace(pattern, value):
+        nonlocal text
+        text, count = re.subn(pattern, lambda _: value, text, flags=re.M)
+        if count != 1:
+            raise ValueError('Expected one README field matching ' + pattern)
+
+    upstream = lock['upstream']
+    replace(r'\[IsaacRecomp v[^\]]+\]\([^)]+\)',
+            f"[IsaacRecomp v{upstream['release']}]({upstream['repository']}/tree/{upstream['commit']})")
+    if channel == 'stable':
+        tag = 'v' + lock['ds_version']
+        highlights = notes.split('\n', 1)[0].strip()
+        if not highlights or highlights.startswith(('#', '-', '*')):
+            raise ValueError('Start the stable changelog with a one-line player summary')
+        replace(r'\[\*\*Download stable [^\]]+\]\([^)]+\)',
+                f'[**Download stable {tag}**](https://github.com/seandettmann/isaacdsplus/releases/tag/{tag})')
+        replace(r'^\*\*New in v.*$', f'**New in {tag}** — {highlights}')
+        replace(r'^These instructions cover .*$', f'These instructions cover **{tag}**.')
+    return text
+
+
+def check_guide(channel, write=False):
+    lock = json.loads((ROOT / 'tools/config/DS_UPSTREAM.json').read_text())
+    _, notes = prepare(lock, (ROOT / 'docs/CHANGELOG.md').read_text(), channel, 1)
+    path = ROOT / 'README.md'
+    current = path.read_text(encoding='utf-8')
+    updated = refresh_readme(current, lock, notes, channel)
+    if updated != current and not write:
+        raise ValueError('Stale README. Run tools/ds_release.py --update-readme --channel ' + channel)
+    signer = (ROOT / 'tools/config/ANDROID_SIGNER_SHA256.txt').read_text().strip()
+    if not signer or signer not in updated:
+        raise ValueError('Check README signing fingerprint')
+    if updated.count('<details>') != updated.count('</details>'):
+        raise ValueError('Unbalanced README details')
+    for target in re.findall(r'\]\(([^)]+)\)', updated):
+        if target.startswith(('https://', 'http://')):
+            continue
+        name, _, anchor = target.partition('#')
+        if name:
+            local = (ROOT / name).resolve()
+            if ROOT not in local.parents or not local.is_file():
+                raise ValueError('Missing README resource ' + name)
+        elif anchor and not any(line.lstrip('# ').lower().replace(' ', '-') == anchor
+                                for line in updated.splitlines() if line.startswith('#')):
+            raise ValueError('Missing README heading ' + anchor)
+    if write and updated != current:
+        path.write_text(updated, encoding='utf-8')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--channel', choices=['test', 'stable'], required=True)
-    parser.add_argument('--run', type=int, required=True, help='Positive run number relative to android_run_offset')
-    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--update-readme', action='store_true')
+    parser.add_argument('--run', type=int, help='Positive run number relative to android_run_offset')
+    parser.add_argument('--out', type=Path)
     args = parser.parse_args()
     try:
+        check_guide(args.channel, args.update_readme)
+        if args.update_readme:
+            return
+        if not args.run or not args.out:
+            parser.error('--run and --out are required for builds')
         meta, notes = prepare(json.loads((ROOT / 'tools/config/DS_UPSTREAM.json').read_text()),
                               (ROOT / 'docs/CHANGELOG.md').read_text(encoding='utf-8'),
                               args.channel, args.run)

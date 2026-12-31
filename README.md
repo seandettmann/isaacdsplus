@@ -12,7 +12,7 @@ Play the original 2011 game on your AYN Thor. Dodge on the upper screen while th
 
 *The handheld and HUD are mockups. The upper screen uses a [Wrath of the Lamb v1.48 title image](https://vidkidz.tistory.com/6014).*
 
-**New in v0.2.0** — a larger HUD, direct launch, searchable Run History and an edition switcher. Each edition keeps its own progress.
+**New in v0.2.0** — Launch directly into Isaac, see more on the larger lower HUD, browse Run History and switch editions without mixing saves.
 
 ## Getting started
 
@@ -22,7 +22,7 @@ Play the original 2011 game on your AYN Thor. Dodge on the upper screen while th
 
 > **Upgrading?** Export your main save and character files separately. Finish any run you can’t afford to lose. Backups exclude suspended runs. Install over the existing app. If Android reports a signing conflict, stop before uninstalling or clearing storage.
 
-> **Steam sync** — On a new private Steam installation, save and achievement sync start checked. Review both before agreeing. Upgrades keep your preferences. Uncheck both for local play. Only **Sync now** uploads saves. Steam unlocks are permanent. Use disposable progress for unverified upgrades and live sync tests.
+> **Steam sync** — On a new private Steam installation, save and achievement sync start checked. Review both before agreeing. Upgrades keep your preferences. Uncheck both for local play. Only **Sync now** uploads saves. Steam unlocks are permanent. Back up your progress before upgrading or testing live sync.
 
 ## Player guide
 
@@ -45,7 +45,7 @@ DS+ requires ARM64 Android 7.0 or later and OpenGL ES 3.0.
 
 | Action | How |
 | --- | --- |
-| Open More Options | Tap the lower note, or highlight **Options** up top and press Down with the D-pad or left stick, then A. |
+| Open More Options | Tap the lower note in any edition. In Wrath of the Lamb and Eternal Edition, highlight **Options** above, press Down with the D-pad or left stick, then A. |
 | Go back | B returns to the note. Up returns to the upper menu. |
 | Pause | Press Start with default bindings. |
 | Split the HUD | Choose **More Options → Display and Map → Split HUD (controller only) → Save for next launch**, then restart with one secondary display. |
@@ -59,7 +59,7 @@ Thor defaults to split mode unless you saved another choice. Split mode disables
 <details>
 <summary><strong>Save a run, continue later and browse Run History</strong></summary>
 
-Clear the room, pause and choose **Save & Exit** below **Exit to Main Menu**. Wait for the main menu before closing DS+. Choose **Continue** below **Start** to return to the saved room.
+Clear the room, pause and choose **Save & Exit** below **Exit to Main Menu**. Wait for the main menu before closing DS+. With a suspended run, **Continue** appears below **Start** in all three editions and gets controller focus first. Choose it to return to the saved room.
 
 Each edition has one local slot. Starting another run leaves that slot occupied until you resume the saved run. Chosen seeds are excluded. Suspended rooms stay on this device.
 
@@ -186,6 +186,6 @@ Code changes retain the full host suite in CI. Develop pushes and pull
 requests also verify Android when relevant inputs change. The optional
 `[verify-android]` marker forces this step on a develop code push.
 Markdown and command-only changes skip CI. Releases use the separate
-main-only signing workflow.
+main-only signing workflow. Each release includes a full guide review. Release preparation refreshes version details and checks local links, images and the signing fingerprint.
 
 </details>

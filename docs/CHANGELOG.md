@@ -1,5 +1,7 @@
 ## 0.2.0
 
+Launch directly into Isaac, see more on the larger lower HUD, browse Run History and switch editions without mixing saves.
+
 ### Before upgrading
 
 Export your main save and keep the suggested filename. Turn off save and achievement sync before testing with disposable progress. Install over v0.1.0, test.33 or test.34 to keep private storage. Export character files separately. Finish any irreplaceable suspended run first because exports exclude it. If Android reports a signing conflict, stop before uninstalling.
