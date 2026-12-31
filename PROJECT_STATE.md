@@ -9,12 +9,16 @@ passed host, release unit, signing, alignment and package checks. APK download a
 
 ## Development • 0.2.0-dev
 
-Prerelease readiness work `6149d935589a23bfe2f53c2d4a562d18a3388ff5`.
-[Checks #40](https://github.com/seandettmann/isaacdsplus/actions/runs/52252203646)
-passed assembly, host tests, unsigned Android resources, Java compilation
-and unit tests. Upgrade fixtures cover v0.1.0 and test.33. Local assembly
-lacked Python tarfile filters. Steam transfers and preferences were simulated.
-Test.34 published as a prerelease. No Thor results or live Steam writes.
+Codex pushed shared workflows, onboarding, cleanup and README changes
+in 2c1c781d6372f15324048f7c8c5344c588a6bfc6. No new build.
+[Checks #41](https://github.com/seandettmann/isaacdsplus/actions/runs/52869308766)
+passed workflow tests, assembly and host tests. Android skipped.
+Local Python lacked tar filters. Local links and six command mappings
+passed. Claude's [read-only onboarding](docs/collaboration.md) is pending.
+
+Test.34 readiness 6149d93 passed [Checks #40](https://github.com/seandettmann/isaacdsplus/actions/runs/52252203646)
+including unsigned Android checks and upgrade fixtures for stable and
+test.33. Steam transfers were simulated.
 
 ## Compatibility decisions
 
@@ -34,7 +38,14 @@ signer, art pin, bindings, HUD fallback and cross-screen navigation.
 
 ## Pending device verification
 
-On test.34, start [Thor stage 1](docs/thor.md) offline.
+Test.34 reports, unconfirmed: Continue overlaps other content, Down
+fails to reach More Options and menu destinations feel inconsistent.
+Back up offline. With a disposable suspension check Continue spacing
+and selection. Test Down from highlighted
+Options separately with D-pad and left stick, A to open, B and Up to return.
+Compare each route with touch, recording screen, focus and any restart.
+
+For the sync audit, start [Thor stage 1](docs/thor.md) offline.
 Back up first. Stop between stages. Use disposable data for the upgrade
 matrix and later stages. Verify progress, preferences, Continue, legacy
 engines, stock play after resume, history, navigation, wake, HUD, edition
