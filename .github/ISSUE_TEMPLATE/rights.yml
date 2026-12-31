@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         **This report will be public.** Leave out personal details, confidential records and game files.
-        See [our process](https://github.com/seandettmann/isaacdsplus/blob/main/TAKEDOWN.md) for formal reporting options.
+        See [our process](https://github.com/seandettmann/isaacdsplus/blob/main/docs/TAKEDOWN.md) for formal reporting options.
   - type: input
     id: location
     attributes:

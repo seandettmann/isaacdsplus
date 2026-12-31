@@ -10,36 +10,50 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 import dev
+import assemble
 
 
 class Selection(unittest.TestCase):
+    def test_build_layout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            build = Path(folder)
+            assemble.copy_overlay(build)
+            for path in ('tools/config/DS_UPSTREAM.json', 'tools/config/ANDROID_SIGNER_SHA256.txt',
+                         'docs/licenses/THIRD-PARTY-LICENSES.txt', 'docs/CHANGELOG.md'):
+                self.assertEqual((ROOT / path).read_bytes(), (build / Path(path).name).read_bytes())
+            for path in ('android/STEAM-LICENSES.txt', 'rt/thor_hud_policy.h', 'tests/run_ds_tests.sh'):
+                self.assertEqual((ROOT / 'src' / path).read_bytes(), (build / path).read_bytes())
+            self.assertTrue((build / 'tools/ds_apk_check.py').is_file())
+            self.assertTrue(any(assemble.source.glob('patches/*.patch')))
+            self.assertTrue(any(assemble.source.glob('patches/*.json')))
+
     def test_documentation(self):
         self.assertEqual(dev.plan(['README.md', '.agents/skills/check/agents/openai.yaml']), set())
 
     def test_native(self):
-        self.assertEqual(dev.plan(['rt/thor_hud_policy.h', 'tests/thor_map_layout_test.cpp']), {'native'})
+        self.assertEqual(dev.plan(['src/rt/thor_hud_policy.h', 'src/tests/thor_map_layout_test.cpp']), {'native'})
 
     def test_android_inputs(self):
-        for name in ('android/app/res/style.xml', 'android/app/assets/label', 'app/build.gradle.kts',
-                     'patches/build.gradle26.json', 'patches/AndroidManifest.xml27.json',
-                     'patches/IsaacActivity.java56.json', 'tests/DsMenuArtTest.java', 'DS_UPSTREAM.json'):
+        for name in ('src/android/app/res/style.xml', 'src/android/app/assets/label', 'app/build.gradle.kts',
+                     'src/patches/build.gradle26.json', 'src/patches/AndroidManifest.xml27.json',
+                     'src/patches/IsaacActivity.java56.json', 'src/tests/DsMenuArtTest.java', 'tools/config/DS_UPSTREAM.json'):
             with self.subTest(path=name):
                 self.assertIn('android', dev.plan([name]))
 
     def test_save_changes_expand_coverage(self):
-        for name in ('rt/ds_save_backup.h', 'patches/zz-suspend.patch', 'patches/snapshot.cpp.patch',
-                     'android/DsStorage.java', 'android/DsCloudPull.java', 'android/Migration.java'):
+        for name in ('src/rt/ds_save_backup.h', 'src/patches/zz-suspend.patch', 'src/patches/snapshot.cpp.patch',
+                     'src/android/DsStorage.java', 'src/android/DsCloudPull.java', 'src/android/Migration.java'):
             with self.subTest(path=name):
-                self.assertIn('host', dev.plan([name, 'rt/thor_hud_policy.h']))
-        self.assertEqual(dev.plan(['android/DsSaveActivity.java']), {'host', 'android'})
+                self.assertIn('host', dev.plan([name, 'src/rt/thor_hud_policy.h']))
+        self.assertEqual(dev.plan(['src/android/DsSaveActivity.java']), {'host', 'android'})
 
     def test_mixed_and_unknown(self):
-        self.assertEqual(dev.plan(['tools/dev.py', 'rt/thor_title_visit.h', 'android/DsSetupFly.java']),
+        self.assertEqual(dev.plan(['tools/dev.py', 'src/rt/thor_title_visit.h', 'src/android/DsSetupFly.java']),
                          {'workflow', 'native', 'android'})
-        self.assertEqual(dev.plan(['patches/unknown.patch', 'rt/unknown.h']), {'host'})
+        self.assertEqual(dev.plan(['src/patches/unknown.patch', 'src/rt/unknown.h']), {'host'})
 
     @patch.object(dev.tarfile, 'data_filter', None, create=True)
     def test_full_uses_one_disposable_tree(self):
@@ -105,13 +119,13 @@ class Sandbox(unittest.TestCase):
 
     def test_entire_push_and_deletion(self):
         base = dev.git('rev-parse', 'HEAD')
-        self.stage('android/First.java')
+        self.stage('src/android/First.java')
         first = self.commit()
         self.stage('README.md', 'second')
         self.commit()
         self.assertTrue(dev.android_output(base))
         self.assertFalse(dev.android_output(first))
-        dev.git('mv', 'android/First.java', 'old.md')
+        dev.git('mv', 'src/android/First.java', 'old.md')
         self.commit()
         self.assertTrue(dev.android_output(first))
         self.assertTrue(dev.android_output('0' * 40))
@@ -137,8 +151,8 @@ class Sandbox(unittest.TestCase):
             dev.preflight()
 
     def test_guards_use_staged_content(self):
-        for name in ('art/File.PNG', 'signing.jks', 'out/test', 'android/local.properties', 'save.sol',
-                     '.env.local', 'rt/core.cpp'):
+        for name in ('art/File.PNG', 'signing.jks', 'out/test', 'src/android/local.properties', 'save.sol',
+                     '.env.local', 'src/rt/core.cpp'):
             self.stage(name)
             with self.assertRaisesRegex(ValueError, 'Excluded'):
                 dev.preflight()
@@ -148,8 +162,26 @@ class Sandbox(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'credential'):
             dev.preflight()
 
+    def test_only_approved_readme_exports(self):
+        for name in dev.README_IMAGES:
+            target = self.root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, target)
+            dev.git('add', '--', name)
+        with contextlib.redirect_stdout(io.StringIO()):
+            dev.preflight()
+        shutil.copyfile(target, self.root / 'copy.jpg')
+        dev.git('add', 'copy.jpg')
+        with self.assertRaisesRegex(ValueError, 'Binary'):
+            dev.preflight()
+        dev.git('restore', '--staged', 'copy.jpg')
+        self.stage(name, 'replacement')
+        shutil.copyfile(ROOT / name, target)
+        with self.assertRaisesRegex(ValueError, 'Unapproved README image'):
+            dev.preflight()
+
     def test_handoff_is_separate(self):
-        self.stage('PROJECT_STATE.md')
+        self.stage('docs/PROJECT_STATE.md')
         with self.assertRaisesRegex(ValueError, 'separate'):
             dev.preflight()
         with contextlib.redirect_stdout(io.StringIO()):
@@ -158,10 +190,20 @@ class Sandbox(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'separate'):
             dev.preflight(True)
 
+    def test_state_relocation(self):
+        self.stage('PROJECT_STATE.md')
+        self.commit()
+        dev.git('rm', 'PROJECT_STATE.md')
+        self.stage('docs/PROJECT_STATE.md')
+        with contextlib.redirect_stdout(io.StringIO()):
+            dev.preflight(True)
+        with self.assertRaisesRegex(ValueError, 'separate'):
+            dev.preflight()
+
     def test_unsigned_wrapper(self):
         (self.root / 'tests').mkdir()
         (self.root / 'android').mkdir()
-        shutil.copy(ROOT / 'tests/check_android.sh', self.root / 'tests')
+        shutil.copy(ROOT / 'src/tests/check_android.sh', self.root / 'tests')
         (self.root / 'android/gradlew').write_text('echo "$@"')
         result = dev.run('bash', 'tests/check_android.sh', cwd=self.root)
         self.assertIn(':app:testReleaseUnitTest', result)

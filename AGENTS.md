@@ -1,7 +1,7 @@
 # Isaac DS+
 
-Develop on `seandettmann/isaacdsplus:develop`. Read PROJECT_STATE.md for continuity.
-Use `rt/` and `android/` for DS+ code and `patches/` for pinned IsaacRecomp
+Develop on `seandettmann/isaacdsplus:develop`. Read docs/PROJECT_STATE.md for continuity.
+Use `src/rt/` and `src/android/` for DS+ code and `src/patches/` for pinned IsaacRecomp
 edits. Assemble only in disposable directories with `tools/assemble.py`.
 Preserve gameplay, upstream compatibility, edition saves, settings, migrations,
 package, signer, version offset and private art pin. Sign only on main.
@@ -26,7 +26,7 @@ and unrelated files. Release publication requires separate explicit authorizatio
 ## Shared working agreement
 
 - Start in the actual develop checkout. Compare HEAD, branch, index and
-  working changes with PROJECT_STATE.md. Never assume a clean tree or
+  working changes with docs/PROJECT_STATE.md. Never assume a clean tree or
   treat a nested mirror as current. Read only the relevant references.
 - The owner sets priorities and playtests. Questions are discussion only.
   Work alone on one authorized objective. For substantial work, state scope,
@@ -40,8 +40,8 @@ and unrelated files. Release publication requires separate explicit authorizatio
   expensive checks and set a stopping point. Keep exact errors.
 - Before appearance changes read [design](docs/design.md) and wait for
   the owner's mockup choice. Pure fixes and exact specifications are exempt.
-- Record player-visible changes in CHANGELOG.md with the change. Update
-  PROJECT_STATE.md after meaningful work, including pending device steps.
+- Record player-visible changes in docs/CHANGELOG.md with the change. Update
+  docs/PROJECT_STATE.md after meaningful work, including pending device steps.
   Keep it under 500 words, separate and last when committing. Report outcome,
   evidence, outstanding checks and push status briefly. Never infer a release
   from a push or device success from CI.
@@ -61,5 +61,5 @@ access, machine preferences, transcripts and local permissions private.
 - [Design and decision history](docs/design.md) for interaction and scope.
 - [Steam safety](docs/steam-sync.md) for progress changes. Start at the
   development audit. [Thor](docs/thor.md) for the selected playtest stage.
-- PROJECT_STATE.md owns current priorities and open reports. No separate
+- docs/PROJECT_STATE.md owns current priorities and open reports. No separate
   backlog or per-agent copy. Update the relevant reference when decisions change.

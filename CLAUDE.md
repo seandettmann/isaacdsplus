@@ -1,6 +1,6 @@
 @AGENTS.md
 
-Use the shared instructions above and read PROJECT_STATE.md. Start Claude
+Use the shared instructions above and read docs/PROJECT_STATE.md. Start Claude
 Code in the isaacdsplus repository. On first use follow the read-only
 exercise in [collaboration](docs/collaboration.md).
 

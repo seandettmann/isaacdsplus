@@ -1,7 +1,7 @@
 # Design and decisions
 
 The Thor should feel like one game across two displays. These are design
-targets. Check [open reports](../PROJECT_STATE.md) before describing them
+targets. Check [open reports](PROJECT_STATE.md) before describing them
 as verified behavior.
 
 ## Visual review

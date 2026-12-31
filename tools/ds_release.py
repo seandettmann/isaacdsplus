@@ -51,8 +51,8 @@ def main():
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args()
     try:
-        meta, notes = prepare(json.loads((ROOT / 'DS_UPSTREAM.json').read_text()),
-                              (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'),
+        meta, notes = prepare(json.loads((ROOT / 'tools/config/DS_UPSTREAM.json').read_text()),
+                              (ROOT / 'docs/CHANGELOG.md').read_text(encoding='utf-8'),
                               args.channel, args.run)
         args.out.mkdir(mode=0o700, parents=True, exist_ok=False)
         (args.out / 'build.json').write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')

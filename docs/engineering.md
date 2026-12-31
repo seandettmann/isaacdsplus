@@ -3,24 +3,24 @@
 ## Where changes belong
 
 DS+ adapts the original Flash game for two Android displays. It tracks
-IsaacRecomp as a pinned upstream. [DS_UPSTREAM.json](../DS_UPSTREAM.json)
+IsaacRecomp as a pinned upstream. [DS_UPSTREAM.json](../tools/config/DS_UPSTREAM.json)
 records upstream, checksums, version inputs and private art revision.
 [assemble.py](../tools/assemble.py) combines upstream, patches and local
 sources in a disposable directory. Edit the overlay and rebuild, never
 commit the assembled tree. Keep the installed package, signer, version
 offset, storage paths and art revision stable.
 
-Java names below live in [the Android package](../android/app/src/main/java/io/github/isaacrecomp/).
+Java names below live in [the Android package](../src/android/app/src/main/java/io/github/isaacrecomp/).
 Start at the boundary implicated by the report.
 
 | Area | Trace | First evidence |
 | --- | --- | --- |
 | Installation | DsSetupActivity, DsSetupMenu, DsSteamContent, DsSyncConsent | Interrupted install and preserved upgrade preferences |
-| Title input | patches/controls.cpp.patch, patches/IsaacActivity.java56.json, ThorPresentationController, DsTitleMenu, DsTitleFocus, DsMenuAxis | tests/DsTitleFocusTest.java plus Thor focus transfer |
-| Parchment | patches/menuui.cpp.patch, rt/ds_run_menu.inc | tests/ds_run_menu_test.cpp plus actual sheet bounds |
-| Split HUD | rt/thor_split_policy.h, rt/thor_hud_policy.h, rt/thor_map_layout.h, ThorPresentationController | tests/thor_split_policy_test.cpp plus disconnect and wake |
-| Suspension | patches/zz-suspend.patch, rt/ds_suspend.h | tests/ds_suspend_test.cpp plus failed restore |
-| Progress | DsSaveActivity, DsCloudSync, DsAchievementSync, rt/ds_achievement_observer.h | tests/DsSyncSafetyTest.java and staged Steam checks |
+| Title input | src/patches/controls.cpp.patch, src/patches/IsaacActivity.java56.json, ThorPresentationController, DsTitleMenu, DsTitleFocus, DsMenuAxis | src/tests/DsTitleFocusTest.java plus Thor focus transfer |
+| Parchment | src/patches/menuui.cpp.patch, src/rt/ds_run_menu.inc | src/tests/ds_run_menu_test.cpp plus actual sheet bounds |
+| Split HUD | src/rt/thor_split_policy.h, src/rt/thor_hud_policy.h, src/rt/thor_map_layout.h, ThorPresentationController | src/tests/thor_split_policy_test.cpp plus disconnect and wake |
+| Suspension | src/patches/zz-suspend.patch, src/rt/ds_suspend.h | src/tests/ds_suspend_test.cpp plus failed restore |
+| Progress | DsSaveActivity, DsCloudSync, DsAchievementSync, src/rt/ds_achievement_observer.h | src/tests/DsSyncSafetyTest.java and staged Steam checks |
 
 ## Verification
 

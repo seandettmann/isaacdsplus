@@ -1,6 +1,6 @@
 # Thor design and playtest reference
 
-Read only the section needed for the current feature. Track results in PROJECT_STATE.md.
+Read only the section needed for the current feature. Track results in docs/PROJECT_STATE.md.
 
 ## Steam verification on the Ayn Thor
 
@@ -143,13 +143,13 @@ cleared room, close and reopen. Start retains the slot. Continue restores
 character, inventory and room near the door. Test backup fallback and
 failed restores with synthetic fixtures. Closing alone creates no checkpoint.
 
-Continuum uses `patches/zz-suspend.patch` and `rt/ds_suspend.h`. Each edition
+Continuum uses `src/patches/zz-suspend.patch` and `src/rt/ds_suspend.h`. Each edition
 has one slot. Writes use temporary files, checksums and a backup. Cleanup
 waits for playable floor and room agreement. Chosen seeds are excluded.
 
 ## Cocoon and Steam
 
-Follow the [export instructions](../android/app/src/main/assets/cocoon/README.txt)
+Follow the [export instructions](../src/android/app/src/main/assets/cocoon/README.txt)
 for Steam 113200. On Thor, select the files inside the ZIP to extract them.
 Add the scanned game to Home, scrape it, then choose the supplied artwork
 or a connected source. Check the selection after relaunching Cocoon.

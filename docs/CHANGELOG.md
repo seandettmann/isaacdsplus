@@ -37,7 +37,7 @@ Export your main save and keep the suggested filename. Turn off save and achieve
 
 ### Known limitations
 
-- Device upgrade, display reconnection, legacy Continue and live Steam transfers still require [Thor testing](docs/thor.md).
+- Device upgrade, display reconnection, legacy Continue and live Steam transfers still require [Thor testing](https://github.com/seandettmann/isaacdsplus/blob/main/docs/thor.md).
 
 ## 0.1.0
 

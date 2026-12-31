@@ -2,10 +2,10 @@
 
 ## First session
 
-Open the checkout containing DS_UPSTREAM.json, not the parent workspace.
+Open the checkout containing tools/config/DS_UPSTREAM.json, not the parent workspace.
 Use this prompt with either assistant before giving it an implementation task.
 
-> Read only. Follow AGENTS.md and PROJECT_STATE.md. Identify the checkout,
+> Read only. Follow AGENTS.md and docs/PROJECT_STATE.md. Identify the checkout,
 > branch, local work and recorded builds. Explain the game and both screens,
 > trace one open issue to source and a test, and distinguish intended behavior
 > from device evidence. Explain how to check, push and publish, what requires
@@ -41,7 +41,7 @@ art access separate. Never share credentials or copy local permission files.
    review a fixed commit or a frozen diff read-only. It must cover untracked
    additions explicitly. Do not stage, switch branches or run formatters
    during another session's work.
-2. On a meaningful stop, replace stale handoff details in PROJECT_STATE.md.
+2. On a meaningful stop, replace stale handoff details in docs/PROJECT_STATE.md.
    Record objective, owner, base revision, changes and rationale, decisions,
    checks and failures, missing device steps, next authorized action and
    local/committed/pushed status. Separate published builds from development.

@@ -11,7 +11,9 @@ import tarfile
 import tempfile
 
 root = Path(__file__).resolve().parents[1]
-lock = json.loads((root/'DS_UPSTREAM.json').read_text())
+source = root/'src'
+config = root/'tools/config'
+lock = json.loads((config/'DS_UPSTREAM.json').read_text())
 up = lock['upstream']
 
 
@@ -50,22 +52,29 @@ def assemble(out, archive, art):
                 tar.extract(entry, out, filter='data')
     if digest(out) != up['tree_sha256']:
         raise ValueError('Upstream contents differ from verified source')
-    for patch in sorted((root/'patches').glob('*.patch')):
+    for patch in sorted((source/'patches').glob('*.patch')):
         subprocess.run(['git','apply','--whitespace=nowarn',str(patch)], cwd=out, env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(out.parent)), check=True)
-    for patch in sorted((root/'patches').glob('*.json')):
+    for patch in sorted((source/'patches').glob('*.json')):
         spec = json.loads(patch.read_text())
         target = out/spec['path']
         lines = target.read_text().splitlines(True)
         for start, end, replacement in reversed(spec['edits']):
             lines[start:end] = [replacement]
         target.write_text(''.join(lines))
-    for name in ('rt', 'android', 'tools', 'tests'):
-        shutil.copytree(root/name, out/name, dirs_exist_ok=True)
-    for name in ('DS_UPSTREAM.json','ANDROID_SIGNER_SHA256.txt','THIRD-PARTY-LICENSES.txt','CHANGELOG.md'):
-        shutil.copyfile(root/name, out/name)
+    copy_overlay(out)
     install_atlas_fonts(out)
     if art:
         install_art(out, art)
+
+
+def copy_overlay(out):
+    # Keep IsaacRecomp's layout inside the disposable build tree.
+    for name in ('rt', 'android', 'tests'):
+        shutil.copytree(source/name, out/name, dirs_exist_ok=True)
+    shutil.copytree(root/'tools', out/'tools', dirs_exist_ok=True)
+    for path in (config/'DS_UPSTREAM.json', config/'ANDROID_SIGNER_SHA256.txt',
+                 root/'docs/licenses/THIRD-PARTY-LICENSES.txt', root/'docs/CHANGELOG.md'):
+        shutil.copyfile(path, out/path.name)
 
 
 def install_art(out, art):

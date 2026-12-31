@@ -11,12 +11,17 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'seandettmann/isaacdsplus'
+# Approved B3 exports only. Match staged Git blobs, not filenames alone.
+README_IMAGES = {
+    'docs/images/isaac-ds-plus.jpg': '273239e3082f941929f46004afbf294e6109fc3e',
+    'docs/images/hud.jpg': '65cd41a8b4417f55909f65d0edf102debd78a381',
+}
 ANDROID = re.compile(r'(^android/|\.java|\.kt(s)?$|\.xml|gradle|^patches/.*\.json$|'
-                     r'^DS_UPSTREAM\.json$|^tools/assemble\.py$|^tests/check_android\.sh$)', re.I)
+                     r'^tools/config/DS_UPSTREAM\.json$|^tools/assemble\.py$|^tests/check_android\.sh$)', re.I)
 SAVES = re.compile(r'save|suspend|snapshot|migrat|storage|restore|cloud|flashwriter|backup|builtins', re.I)
 PRIVATE = re.compile(r'(^|/)(\.env([./]|$)|\.work/|out/|build/|\.gradle/|local\.properties$|'
                      r'(?:keystore|signing)\.properties$|(?:secrets?|credentials?)([./]|$)|serial\.txt$)|'
-                     r'^(gen(720|psp)?/|third_party/|rt/(core|platform)\.cpp$)|'
+                     r'^(?:src/)?(gen(720|psp)?/|third_party/|rt/(core|platform)\.cpp$)|'
                      r'\.(apk|aab|jks|keystore|p12|pem|key|pfx|png|zip|jar|so|exe|sol|sav|class)$', re.I)
 
 
@@ -53,6 +58,7 @@ def plan(paths):
     for path in paths:
         if path.endswith('.md') or path.startswith('.agents/'):
             continue
+        path = path.removeprefix('src/')
         if ANDROID.search(path):
             groups.add('android')
         if SAVES.search(path):
@@ -60,7 +66,7 @@ def plan(paths):
         elif path in ('tools/dev.py', 'tests/dev_test.py', '.github/workflows/checks.yml'):
             groups.add('workflow')
         elif (re.fullmatch(r'rt/(ds|thor)_\w+\.h', path) and
-              (ROOT / 'tests' / (Path(path).stem + '_test.cpp')).is_file()):
+              (ROOT / 'src/tests' / (Path(path).stem + '_test.cpp')).is_file()):
             groups.add('native')
         elif re.fullmatch(r'tests/(ds|thor)_\w+_test\.cpp', path):
             groups.add('native')
@@ -91,8 +97,11 @@ def preflight(handoff=False):
     paths = changed(staged=True)
     if not paths or git('ls-files', '-u'):
         raise ValueError('Stage intended files and resolve conflicts first')
-    state = 'PROJECT_STATE.md'
-    if (handoff and paths != [state]) or (not handoff and state in paths):
+    state = 'docs/PROJECT_STATE.md'
+    # A handoff may move the former root file, but never add a second copy.
+    if handoff and paths == ['PROJECT_STATE.md', state] and not git('ls-files', '--', 'PROJECT_STATE.md'):
+        paths = [state]
+    if (handoff and paths != [state]) or (not handoff and {state, 'PROJECT_STATE.md'}.intersection(paths)):
         raise ValueError('Keep PROJECT_STATE.md separate and last')
     # Check the index, including forced additions of ignored files, never the working copy.
     added = git('diff', '--cached', '--name-only', '--no-renames', '--diff-filter=ACMT', '-z')
@@ -100,6 +109,10 @@ def preflight(handoff=False):
         mode, oid, _ = git('ls-files', '--stage', '--', ':(literal)' + path).split()[:3]
         if PRIVATE.search(path) or mode not in ('100644', '100755'):
             raise ValueError(f'Excluded file or link: {path}')
+        if path in README_IMAGES:
+            if mode != '100644' or oid != README_IMAGES[path]:
+                raise ValueError(f'Unapproved README image: {path}')
+            continue
         data = subprocess.check_output(['git', 'cat-file', 'blob', oid], cwd=ROOT)
         if b'\0' in data or re.search(rb'-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}', data):
             raise ValueError(f'Binary or possible credential in {path}')
@@ -115,10 +128,10 @@ def check(groups, archive):
         print('No code checks selected. No build.')
         return
     if 'workflow' in groups:
-        run(sys.executable, 'tests/dev_test.py')
+        run(sys.executable, 'src/tests/dev_test.py')
         print('PASS workflow tests', flush=True)
     if 'native' in groups:
-        run('bash', 'tests/run_ds_tests.sh', '--policies')
+        run('bash', 'src/tests/run_ds_tests.sh', '--policies')
         print('PASS native policy tests', flush=True)
     if not groups.intersection({'host', 'android'}):
         return

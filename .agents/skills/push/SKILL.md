@@ -37,7 +37,8 @@ in ../handoff/SKILL.md exactly once, even on failure. Never promote or publish.
    outgoing commits too. Never push private inputs, credentials or build output.
 2. Run relevant checks per ../check/SKILL.md. Reuse results for identical
    inputs. Clearly identify checks deferred to CI. Stage explicit intended
-   files excluding PROJECT_STATE.md. Inspect the staged diff and run
+   files excluding docs/PROJECT_STATE.md and its former root path.
+   Inspect the staged diff and run
    `python3 tools/dev.py preflight` before committing. Avoid empty commits.
 3. Push only reviewed work to develop without force and verify its remote
    SHA. For Markdown or command-only changes expect no checks. Otherwise

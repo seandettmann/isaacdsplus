@@ -114,4 +114,4 @@ on either side of the primary rename. The native backup test simulates
 interruption by presenting the exact states before and after replacement.
 These are host checks. Android preference persistence, process termination,
 the real batch protocol, simultaneous PC writes and Thor controls require the
-device checklist in PROJECT_STATE.md. No live writes are authorized.
+device checklist in docs/PROJECT_STATE.md. No live writes are authorized.

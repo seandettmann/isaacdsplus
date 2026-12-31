@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
       - id: art
-        run: echo "commit=$(jq -r .art.commit DS_UPSTREAM.json)" >> "$GITHUB_OUTPUT"
+        run: echo "commit=$(jq -r .art.commit tools/config/DS_UPSTREAM.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: seandettmann/isaacdsplus-art
@@ -62,7 +62,7 @@ jobs:
           path: |
             ~/.gradle/wrapper/dists
             ~/.gradle/caches/modules-2
-          key: gradle-v1-ubuntu24-jdk17-${{ hashFiles('DS_UPSTREAM.json', 'patches/*gradle*', 'android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+          key: gradle-v1-ubuntu24-jdk17-${{ hashFiles('tools/config/DS_UPSTREAM.json', 'src/patches/*gradle*', 'src/android/**/*.gradle*', 'src/android/**/gradle-wrapper.properties') }}
           restore-keys: gradle-v1-ubuntu24-jdk17-
       - name: Restore encrypted compiler and task caches
         uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306

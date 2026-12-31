@@ -1,132 +1,169 @@
-# The Binding of Isaac · DS+
+![The Binding of Isaac DS+ — The original Isaac on two screens, for AYN Thor](docs/images/isaac-ds-plus.jpg)
 
-Play the original 2011 **The Binding of Isaac** on the AYN Thor. DS+ keeps the action on the upper display and puts health, pickups, items and a larger map within a glance on the lower one. It supports the base game, Wrath of the Lamb and Eternal Edition.
+[**Download stable v0.1.0**](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.1.0) · [Try test.34](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.2.0-test.34) · [Getting started](#getting-started) · [Changelog](docs/CHANGELOG.md)
 
-[Browse APKs](https://github.com/seandettmann/isaacdsplus/releases) · [What changed](CHANGELOG.md) · [Back up before upgrading](#upgrades-and-saves) · [Cocoon setup](#launch-from-cocoon)
+You’ll need a Steam copy of [The Binding of Isaac](https://store.steampowered.com/app/113200/). [Wrath of the Lamb](https://store.steampowered.com/app/113204/) is required for the expansion and Eternal Edition. Rebirth is a separate game.
 
-## Choose a build
+## Your run at a glance
 
-| Channel | Build documented here | Who it's for |
-| --- | --- | --- |
-| Stable | [v0.1.0](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.1.0) | Start here for regular play. |
-| Prerelease | [v0.2.0-test.34](https://github.com/seandettmann/isaacdsplus/releases/tag/v0.2.0-test.34) | Test direct launch, the larger HUD, Run History, edition switching and Steam recovery. |
+Play the original 2011 game on your AYN Thor. Dodge on the upper screen while the lower one shows your health, pickups, items and map. Boss health and pickup banners stay with the action.
 
-This guide covers **test.34**. Stable menus and sync defaults differ. Test.34 passed automated build and signing checks. Device upgrades and live Steam transfers still need verification. Use disposable progress for sync testing.
+![Lower HUD with five red hearts, one soul heart, pickups and items](docs/images/hud.jpg)
 
-> **Before upgrading** export your main save and any character files separately. Finish any irreplaceable suspended run first. Never uninstall or clear app storage to resolve a signing conflict.
+*The handheld and HUD are mockups. The upper screen uses a [Wrath of the Lamb v1.48 title image](https://vidkidz.tistory.com/6014).*
 
-## Install the ARM64 build
+**Choose stable** for everyday play. **Test.34** adds a larger HUD, direct launch, searchable Run History and an edition switcher. Each edition keeps its own progress.
 
-[Browse DS+ releases](https://github.com/seandettmann/isaacdsplus/releases)
+## Getting started
 
-DS+ requires Android 7.0 or later, OpenGL ES 3.0 and a separately purchased copy of the [original 2011 game](https://store.steampowered.com/app/113200/). Expansion content requires [Wrath of the Lamb](https://store.steampowered.com/app/113204/). Rebirth is a separate game.
+1. Download the **ARM64 APK** from [Releases](https://github.com/seandettmann/isaacdsplus/releases) and install it on your Thor.
+2. Open DS+ and choose **Sign in with Steam**. Scan the QR code with Steam Guard on your phone. Approve only a sign-in you started for **Isaac DS+ on Android**.
+3. Choose your edition, review the sync options and let DS+ verify the download. Once installed, you can play offline.
 
-1. In [Obtainium](https://github.com/ImranR98/Obtainium), select **Add app**, paste `https://github.com/seandettmann/isaacdsplus`. Enable **Include prereleases** only for test builds. You can also install the APK directly from [GitHub Releases](https://github.com/seandettmann/isaacdsplus/releases).
-2. Open DS+. If it finds a compatible game, it opens directly. A remembered account may check Steam first. Otherwise, choose **Sign in with Steam**. On a separate phone, open Steam Guard in Steam Mobile, scan the QR code and review the request. Approve only a sign-in you started for **Isaac DS+ on Android**.
-3. Choose an edition. On test.34, first-time private Steam setup shows the account ID ending and edition. **Remember me here**, **Sync saves both ways** and **Sync new achievements** start checked. Clear any option before choosing **Agree and continue**. Clearing Remember Me turns off both automatic features. Steam achievements are permanent.
-4. DS+ downloads and verifies `Isaac.exe` before saving your choices. You can play offline. Upgrades, local-only installs and edition switches skip automatic enrollment.
+> **Upgrading?** Export your main save and character files separately. Finish any run you can’t afford to lose. Backups exclude suspended runs. Install over the existing app. If Android reports a signing conflict, stop before uninstalling or clearing storage.
 
-Steam setup uses the unofficial JavaSteam client. Approve the QR code with Steam Guard. DS+ never asks for your password. Remembering the account is optional. DS+ protects saved session credentials with Android Keystore.
+> **Steam sync** is opt-in on stable. On test.34, new private Steam installs start with both options checked. Uncheck both for local play. Only **Sync now** uploads saves. Steam unlocks are permanent. Use disposable progress for unverified upgrades and live sync tests.
 
-## Play on Thor
+## Player guide
 
-Tap **More Options** on the lower Welcome screen. Choose **Switch Edition** to change games or reinstall an edition. Each edition keeps its own progress and suspended run.
+The menu paths below follow **test.34**. Stable menus differ.
 
-| Action | Controls |
+<details>
+<summary><strong>Install with Obtainium, use local files or switch editions</strong></summary>
+
+DS+ requires ARM64 Android 7.0 or later and OpenGL ES 3.0.
+
+- **Obtainium** — In [Obtainium](https://github.com/ImranR98/Obtainium), choose **Add app** and paste `https://github.com/seandettmann/isaacdsplus`. Enable **Include prereleases** only for test builds.
+- **Steam** — DS+ uses the unofficial JavaSteam client and never asks for your password. Check the account ID ending and edition before choosing **Agree and continue**. DS+ saves your choices after verifying `Isaac.exe`. Android Keystore protects remembered session credentials.
+- **Local files** — If DS+ misses an existing shared installation, choose **Use local files** before signing in. Only shared storage needs a storage grant, including **All files access** on Android 11 or later. DS+ keeps accessible shared saves and settings. External `IsaacFlash` folders and custom paths in `IsaacFlash/datadir.txt` take precedence over `/storage/emulated/0/IsaacFlash/`.
+- **Change editions** — Tap **More Options → Switch Edition** on the lower title screen to download or reinstall an edition. Upgrades, local installs and edition switches skip automatic enrollment.
+
+</details>
+
+<details>
+<summary><strong>Use the controller and set up the lower screen</strong></summary>
+
+| Action | How |
 | --- | --- |
-| Move from the upper menu to the lower screen | Highlight **Options**, then press Down with the D-pad or left stick. |
-| Open or leave the panel | A opens it. B returns to the note. Up returns to the upper menu. |
-| Pause | Press Start with the default bindings. |
-| Save a run | Clear the room, pause and select **Save & Exit**. |
+| Open More Options | Tap the lower note, or highlight **Options** up top and press Down with the D-pad or left stick, then A. |
+| Go back | B returns to the note. Up returns to the upper menu. |
+| Pause | Press Start with default bindings. |
+| Split the HUD | Choose **More Options → Display and Map → Split HUD (controller only) → Save for next launch**, then restart with one secondary display. |
 
-**Reported on test.34** — Down can fail to reach **More Options**. Tap the lower note if that happens. **Continue** can overlap other title text, and some menu actions lead to unexpected screens. These reports still need independent verification.
+Thor defaults to split mode unless you saved another choice. Split mode disables touch controls during gameplay. Disconnecting the lower display restores the standard HUD. Choose **Mirror HUD** to restore the preview.
 
-### Run History
+**Reported on test.34** — Down may miss More Options, Continue may overlap other text and some menu choices may open unexpected screens. Tap the lower note if controller navigation stalls.
 
-Choose **More Options → Run History** to browse local runs, search by item or character, filter by edition or result, and view statistics. Use **X** to switch screens and **B** to go back. Opening history restarts the game. Closing it takes you through the intro to the same edition.
+</details>
 
-DS+ records wins, deaths and quits automatically. **Save & Exit** leaves a run unfinished. After **Continue**, the final result counts once. History stays on this device, separate from Steam Cloud. You can read existing records but cannot edit or clear them in the viewer.
+<details>
+<summary><strong>Save a run, continue later and browse Run History</strong></summary>
 
-Run History and Continue alone do not block Steam achievements. New games ignore old mod selections. DS+ keeps your settings and files, including any LAQ tracks. The Android menu has no mod browser or soundtrack importer. The game uses its original music.
+Clear the room, pause and choose **Save & Exit** below **Exit to Main Menu**. Wait for the main menu before closing DS+. Choose **Continue** below **Start** to return to the saved room.
 
-**Continuing an older modded run** can temporarily activate the character, timer, seed or challenge features it needs. If a required feature is missing or disabled, DS+ keeps the suspension. After a modded Continue, fully restart DS+ before playing for new Steam achievements.
+Each edition has one local slot. Starting another run leaves that slot occupied until you resume the saved run. Chosen seeds are excluded. Suspended rooms stay on this device.
 
-**Save Management** still handles progress, backups and Cloud sync. Under **Character recovery → Open recovery**, choose the edition to export or restore The Gone or Bumba (expansions only). Keep the suggested filename. Character backups are separate from your main recovery copy and Steam exports.
+Open **More Options → Run History** to search by item or character, filter by edition or result and view statistics. Press **X** to switch screens and **B** to return. Opening history restarts the game. Closing it takes you through the intro to the same edition.
 
-If an older build closed during a save edit, reopen DS+ on the same storage for automatic recovery. If recovery stops, preserve the entire saves folder including hidden files and check storage access and free space.
+History is read-only and local. DS+ records wins, deaths and quits. A suspended run counts once when you finish it. History and Continue alone don’t block Steam achievements.
 
-### Suspend a run
+**Older modded runs** may temporarily need their original character, timer, seed or challenge features. If a required feature is unavailable, DS+ keeps the suspended run. Restart DS+ after a modded Continue before playing for new Steam achievements. New games ignore old mod selections. Custom music files and settings are preserved, but DS+ plays the original music and has no mod browser or soundtrack importer.
 
-Clear the room, pause and choose **Save & Exit** below **Exit to Main Menu**. Wait for the main menu before closing DS+. Choose **Continue** below **Start** to return to the saved room. Use the left stick, D-pad or touch. Each edition has one local slot. Starting another run leaves the slot occupied until you resume the saved run. Chosen seeds are excluded. Suspension is separate from Steam Cloud and save exports.
+</details>
 
-## Upgrades and saves
+<details>
+<summary><strong>Back up, upgrade or recover a save</strong></summary>
 
-**Upgrading from v0.1.0 or test.33** — Install over the existing app. Export your main save and any separate character files first. A recovery export excludes suspended runs. Finish an irreplaceable run before upgrading. Older releases such as test.7 require a separate save backup before reinstalling. Back up any existing saves first. Earlier disposable builds have a different certificate. If Android reports a signature conflict, stop and protect your saves before changing the installation.
+1. Open **More Options → Save Management → Export save**. Choose a recovery copy and keep the suggested filename outside app storage. IsaacRecomp, Flash and Steam exports are for transfers.
+2. For The Gone or Bumba, use **Character recovery → Open recovery** and choose the expansion edition. Export each character separately. Opening character recovery closes the game until you return.
+3. Install over v0.1.0 or test.33. New Steam installations use private app storage. Uninstalling or clearing storage deletes that data. Older builds such as test.7 may use a different certificate. Protect all saves before reinstalling.
 
-- A new Steam installation keeps game data and saves in private app storage. Uninstalling DS+ or clearing storage deletes private data. On Thor choose **More Options → Save Management → Export save** and keep the suggested filename. Recovery copies preserve local data. IsaacRecomp, Flash and Steam exports are for transfer. Follow the displayed filename instructions on the destination device.
-- If you already use shared storage and DS+ cannot see it, choose **Use local files** before signing in. Only shared storage requires a storage grant, including **All files access** on Android 11 or later. An accessible shared `IsaacFlash` folder keeps its save and settings locations. Custom paths in `IsaacFlash/datadir.txt` and external `IsaacFlash` folders still take precedence over `/storage/emulated/0/IsaacFlash/`.
+**Undo a Steam import** under **Steam Cloud → Recovery → Game backups → Before import**. For earlier snapshots, open **Recovery → Local copies** or **Steam copies**. Review the change before selecting **Restore local copy**. This changes only your local save.
 
-## Steam Cloud
+Recovery keeps up to four copies per side for the current account, storage location and edition. Keep the account remembered for offline access. Use **Import save** for a downloaded `serial.txt`.
 
-On Thor, open **More Options → Save Management** at the title screen. Check the displayed edition and export a recovery copy. Choose **Steam Cloud** to sign in, check now, change automatic downloads or sign out. Back from the regular save menu returns without restarting. **Replace and reload** rechecks the files and reopens the edition. **Character recovery → Open recovery** also closes the game until you go back. The launcher shortcut **Local achievements → Save management** also works.
+If an older build closed during a save edit, reopen it on the same storage. If recovery stalls, preserve the entire saves folder including hidden files. Check storage access and free space.
 
-### Downloads and recovery
+</details>
 
-Automatic downloads use the installation session and check again on later launches of a Steam-installed game. Launch checks allow up to seven seconds before continuing offline. A compatible save can fill an empty slot or update an unchanged previous import. If a suspended run is present, a different incoming save requires review. If both copies changed, choose **Keep local** or **Review Steam save**. Replacements keep an undo copy.
+<details>
+<summary><strong>Sync saves with Steam and resolve conflicts</strong></summary>
 
-Open **Steam Cloud → Recovery** to review up to four local and four Steam snapshots for the current account, storage and edition. Select **Local copies** or **Steam copies**, review the change, then cancel or choose **Restore local copy**. This changes only the local save. To undo a replacement, choose **Recovery → Game backups → Before import**. Keep the account remembered to access its copies offline. You can also use **Import save** for a downloaded serial.txt.
+Open **More Options → Save Management → Steam Cloud** or use the launcher’s **Local achievements → Save management** shortcut. Check the account and edition. Back up both saves and close Isaac on other devices. Wait for Steam to finish syncing. Simultaneous changes can still conflict during a transfer.
 
-### Send progress to Steam
+**Downloads** can fill an empty slot or update an unchanged previous import. Launch checks wait up to seven seconds before continuing offline. If both copies changed or a suspended run needs protection, choose **Keep local** or **Review Steam save**. Keeping local leaves Steam untouched. **Replace and reload** rechecks both files, keeps an undo copy and reopens the edition.
 
-Experimental two-way sync transfers only progress represented in `serial.txt`. Export a recovery copy and close Isaac on the other device. Start with matching saves or a previous Steam import. With a remembered account, open **Steam Cloud → Sync settings → Sync saves** and choose **Enable both ways**. Only one edition and storage location can upload at a time. Existing download settings never enable uploads on their own.
+**Uploads** require matching saves or a previous Steam import and a remembered account. Choose **Sync settings → Sync saves → Enable both ways**. Only one edition and storage location can upload at a time. Enabling downloads alone won’t enable uploads.
 
-**Only Sync now sends a save on test.34.** With two-way sync enabled, title visits and leaving the app check for changes. Close Isaac on every other device and wait for Steam to finish syncing. Choose **Sync settings → Sync saves → Sync now** and wait for a verified result before switching devices. If the result is uncertain, use **Check Steam** to compare both copies before trying again.
+On test.34, returning to the title or leaving the app checks for changes. To send progress, choose **Sync settings → Sync saves → Sync now** and wait for verification before switching devices. If the result is uncertain, use **Check Steam** before retrying.
 
-A missing or incompatible remote file, divergent changes, lost unlocks or lower counters block uploads. Use **Check Steam** to review differences. Keeping local does not overwrite Steam. Avoid simultaneous play because Steam changes during a transfer may still race.
+Missing or incompatible Steam files, conflicting changes, lost unlocks or lower counters block uploads. Only progress represented in `serial.txt` transfers. Suspended runs, Run History and achievements are separate. Populated mod-only collection slots 230–235 prevent conversion. Review standard counters after modded play.
 
-Cloud save sync excludes suspended rooms and achievements. Steam conversion rejects populated mod-only collection slots 230–235. A modded run can still affect standard save counters. Review them before sending a save.
+</details>
 
-## Steam achievements
+<details>
+<summary><strong>Choose which achievements go to Steam</strong></summary>
 
-**Automatic achievements on Thor** require private storage. Close the PC game. At the title screen, open **More Options → Save Management → Steam Cloud → Achievements** with a remembered account. Choose **Enable auto sync** for the displayed edition. This is independent of Steam Cloud save transfers. It excludes existing progress and permanently unlocks eligible new achievements on Steam. Signing out stops automatic transfers. Pending achievements wait for the same account and renewed consent.
+Achievement sync is independent of save transfers. On test.34, clearing **Remember me here** during setup disables both automatic features. Signing out stops automatic transfers. Pending awards wait for the same account and renewed consent.
 
-DS+ checks at the title screen and when the app pauses. Android may interrupt background work. Use **Check again** on the same page for status or **Turn off** to stop. After an interrupted attempt DS+ checks Steam before sending again. If a Steam stat block is absent, the unlock stays pending until Steam reports it.
+**Automatic** — Close the PC game. With private storage and a remembered account, choose **More Options → Save Management → Steam Cloud → Achievements → Enable auto sync** for the displayed edition. Stable uses **Steam Cloud → Sync settings → Achievements** and starts with automatic awards off.
 
-**Manual review** is available from the launcher’s **Local achievements** shortcut. Select the edition and use **Check Steam** before playing to establish a baseline. After earning and saving an unlock in stock gameplay, check again with the same account. Close the PC game and choose **Send earned achievements to Steam**. Review the account and awards before confirming. Unlocks are permanent.
+DS+ checks at the title screen and when the app pauses. Android can interrupt background work. Use **Check again** to see status or **Turn off** to stop. DS+ checks Steam before retrying an interrupted submission.
 
-Only new, locally observed unlocks with matching Steam data qualify. Importing progress alone cannot earn Steam achievements. A pending unlock waits if its local evidence is missing. If confirmation fails, check Steam again before retrying. Missing stats or a changed schema can prevent sending. Live Steam writes still need device testing.
+**Manual** — Open the launcher’s **Local achievements** shortcut, select the edition and choose **Check Steam** before playing. Earn and save an unlock in stock gameplay, then check again with the same account. Close the PC game, choose **Send earned achievements to Steam** and review the account and awards before confirming.
 
-## Split the HUD across both screens
+Only newly observed local unlocks with matching Steam data qualify. Importing a save doesn’t earn awards. Missing local evidence, unavailable Steam stats or a changed schema can leave awards pending. Check Steam before retrying.
 
-Thor defaults to controller-only split during gameplay unless you saved a display choice. The regular HUD stays off the upper screen from the first game frame, even during the title fade or a stalled lower draw. Disconnecting the lower display restores the standard layout. Contextual boss health stays on top. To enable split manually, choose **More Options → Display and Map → Split HUD (controller only) → Save for next launch**. Restart DS+ with a single eligible secondary display. Gameplay touch controls are disabled in split mode. Select **Mirror HUD** to restore the preview.
+</details>
 
-## Launch from Cocoon
+<details>
+<summary><strong>Launch from Cocoon</strong></summary>
 
-Choose **More Options → Cocoon Integration** to export the ZIP and save it in Downloads. On Thor, open the ZIP and long-press a file **inside** it to select all and extract. Follow the [per-game setup guide](android/app/src/main/assets/cocoon/README.txt) to route Steam game 113200 to DS+. Add the scanned game to Home and scrape it before choosing artwork. Keep your default Steam player for other games.
+1. Choose **More Options → Cocoon Integration** and save the ZIP in Downloads.
+2. On Thor, open the ZIP, long-press a file **inside** it, select all and extract.
+3. Follow the [per-game setup guide](src/android/app/src/main/assets/cocoon/README.txt) to route Steam game **113200** to DS+. Keep your default Steam player for other games.
+4. Add the scanned game to Home and let Cocoon scrape it before choosing artwork.
 
-## Build and updates
+</details>
 
-The package ID is `io.github.isaacrecomp.thorpreview`. Test releases use a dedicated DS+ signing certificate. Its SHA-256 fingerprint is
+## About DS+
+
+DS+ is an unofficial fan project built on [IsaacRecomp v1.9.0](https://github.com/whylurking/IsaacRecomp/tree/fb611815bed706a7d11072a5e524e70cb90c482f) by whylurking. The original executable, music and in-game graphics come from your copy.
+
+[Report a bug](https://github.com/seandettmann/isaacdsplus/issues/new) · [All releases](https://github.com/seandettmann/isaacdsplus/releases) · [Development branch](https://github.com/seandettmann/isaacdsplus/tree/develop)
+
+Issues are public. Leave out personal information, QR codes, account details, confidential documents, game files, saves and raw logs.
+
+<details>
+<summary><strong>Package identity, signing and licenses</strong></summary>
+
+The Android package is `io.github.isaacrecomp.thorpreview`. Test releases use a dedicated DS+ signing certificate with this SHA-256 fingerprint.
 
 ```
 4d60669c4cc16ea15c72d4e10a8e1e48a0941577f7d9485eaaf195eb8fecbc25
 ```
 
-DS+ builds on [IsaacRecomp v1.9.0](https://github.com/whylurking/IsaacRecomp/tree/fb611815bed706a7d11072a5e524e70cb90c482f) by whylurking. The APK includes compiled game logic and achievement identifiers. The original executable, music and in-game graphics come from your own copy. Engine and third-party notices are under `assets/licenses/` in the APK. The [development branch](https://github.com/seandettmann/isaacdsplus/tree/develop) contains DS+ sources and patches. See [current project state](PROJECT_STATE.md) and the [Thor playtest reference](docs/thor.md).
+The APK includes compiled game logic and achievement identifiers. See the [IsaacRecomp license](docs/licenses/IsaacRecomp-LICENSE.txt) and [third-party notices](docs/licenses/THIRD-PARTY-LICENSES.txt). Packaged notices are in `assets/licenses/` in the APK.
 
-## Rights and takedowns
+</details>
 
-DS+ is an unofficial fan project. It is unaffiliated with and has no endorsement from the game's creators, publishers, Valve or AYN. The Binding of Isaac and its associated content and marks belong to their respective rights holders.
+<details>
+<summary><strong>Rights and takedowns</strong></summary>
 
-**We will acknowledge and review takedown requests promptly, act on substantiated concerns by correcting, restricting or removing affected material, and respond with the outcome.** This notice does not grant anyone permission to redistribute protected material.
+DS+ is unaffiliated with and has no endorsement from the game’s creators, publishers, Valve or AYN. The Binding of Isaac and its associated content and marks belong to their respective rights holders.
 
-[Report a rights concern](https://github.com/seandettmann/isaacdsplus/issues/new?template=rights.yml) · [Read the takedown process](TAKEDOWN.md)
+We will acknowledge and review takedown requests promptly, act on substantiated concerns by correcting, restricting or removing affected material, and respond with the outcome. This notice does not grant anyone permission to redistribute protected material.
 
-GitHub issues are public. Keep QR codes, account details, personal information, confidential documents, game files, saves and raw logs out of reports.
+[Report a rights concern](https://github.com/seandettmann/isaacdsplus/issues/new?template=rights.yml) · [Read the takedown process](docs/TAKEDOWN.md)
 
-## Development checks
+</details>
 
-Start with [project state](PROJECT_STATE.md) and the [engineering map](docs/engineering.md). See [design decisions](docs/design.md), [Steam safety](docs/steam-sync.md) or [working across assistants](docs/collaboration.md) as needed.
+<a name="development-checks"></a>
+<details>
+<summary><strong>Development checks and build instructions</strong></summary>
+
+
+Start with [project state](docs/PROJECT_STATE.md) and the [engineering map](docs/engineering.md). See [design decisions](docs/design.md), [Steam safety](docs/steam-sync.md) or [working across assistants](docs/collaboration.md) as needed.
 
 From the `develop` checkout run `python3 tools/dev.py` with one subcommand.
 
@@ -150,3 +187,5 @@ requests also verify Android when relevant inputs change. The optional
 `[verify-android]` marker forces this step on a develop code push.
 Markdown and command-only changes skip CI. Releases use the separate
 main-only signing workflow.
+
+</details>
