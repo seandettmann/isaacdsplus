@@ -2,28 +2,21 @@
 
 ## Current build
 
-[v0.2.0-test.34](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0-test.34/isaacdsplus-0.2.0-test.34.apk)
-shipped from `83cd2174ea9193ab1f4ab9f1a4026315c2062994`, Android code 226.
-[Run 13](https://github.com/seandettmann/isaacdsplus/actions/runs/52252993205)
-passed host, release unit, signing, alignment and package checks. APK download and tag verified. Downloaded APK SHA-256 matches GitHub and the signed build. Stable remains v0.1.0 (223).
+[Stable v0.2.0](https://github.com/seandettmann/isaacdsplus/releases/download/v0.2.0/isaacdsplus-0.2.0.apk)
+shipped from main `4cd8a41d03cc06dd1ed4186828e27811c76eb0ea`, Android code 227.
+[Run 14](https://github.com/seandettmann/isaacdsplus/actions/runs/52897959472)
+passed host, release unit, signing, alignment and package checks. Verified
+Latest, tag, README download path and APK SHA-256 against GitHub and the
+signed build. Last prerelease was test.34 (226).
 
-## Development • 0.2.0-dev
+## Development • 0.2.0 released
 
-Pushed repository cleanup and illustrated README in 8f70b4e.
-[Checks #42](https://github.com/seandettmann/isaacdsplus/actions/runs/52878314694)
-passed workflow tests, assembly, host suite, unsigned Android resources,
-Java compilation and unit tests. Local preflight, links, release metadata
-and image hashes passed. No APK published. Main unchanged.
-
-Only the two finished B3 JPEGs in docs/images/ were approved for publication.
-Keep source artwork and other mockups private. Overlay sources and tests
-live in src/, configuration in tools/config/ and notes in docs/. Assembled
-paths are unchanged. Preserve the historical release.json trigger.
-Claude's [onboarding](collaboration.md) is pending.
-
-Test.34 readiness 6149d93 passed [Checks #40](https://github.com/seandettmann/isaacdsplus/actions/runs/52252203646)
-including unsigned Android checks and upgrade fixtures for stable and
-test.33. Steam transfers were simulated.
+4cd8a41 adds the full README review and automated release metadata and
+guide checks. [Checks #44](https://github.com/seandettmann/isaacdsplus/actions/runs/52897377282)
+passed workflow and host tests. Menu changes 1a9135d passed host and unsigned
+Android [checks #43](https://github.com/seandettmann/isaacdsplus/actions/runs/52897022786).
+Main and the stable tag match 4cd8a41. Keep only the two approved B3
+images public. Claude [onboarding](collaboration.md) remains pending.
 
 ## Compatibility decisions
 
@@ -43,12 +36,15 @@ signer, art pin, bindings, HUD fallback and cross-screen navigation.
 
 ## Pending device verification
 
-Test.34 reports, unconfirmed: Continue overlaps other content, Down
-fails to reach More Options and menu destinations feel inconsistent.
-Back up offline. With a disposable suspension check Continue spacing
-and selection. Test Down from highlighted
-Options separately with D-pad and left stick, A to open, B and Up to return.
-Compare each route with touch, recording screen, focus and any restart.
+A1 shipped. Host tests passed for all three layouts, local outlines and
+controller focus. Unknown outlines use marker lettering.
+
+Back up offline. In each edition, use a disposable suspension to check
+Continue spacing, lettering and focus. Confirm full-size Start without it.
+On Wrath and Eternal, highlight Options and press Down to reach More Options.
+Test D-pad and left stick separately, A to open, B and Up to return.
+Unexpected destinations remain unresolved. Compare controller and touch
+routes, recording screen, focus and any restart.
 
 For the sync audit, start [Thor stage 1](thor.md) offline.
 Back up first. Stop between stages. Use disposable data for the upgrade
