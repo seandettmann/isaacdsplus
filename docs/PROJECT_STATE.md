@@ -9,12 +9,17 @@ passed host, release unit, signing, alignment and package checks. APK download a
 
 ## Development • 0.2.0-dev
 
-Codex pushed shared workflows, onboarding, cleanup and README changes
-in 2c1c781d6372f15324048f7c8c5344c588a6bfc6. No new build.
-[Checks #41](https://github.com/seandettmann/isaacdsplus/actions/runs/52869308766)
-passed workflow tests, assembly and host tests. Android skipped.
-Local Python lacked tar filters. Local links and six command mappings
-passed. Claude's [read-only onboarding](docs/collaboration.md) is pending.
+Pushed repository cleanup and illustrated README in 8f70b4e.
+[Checks #42](https://github.com/seandettmann/isaacdsplus/actions/runs/52878314694)
+passed workflow tests, assembly, host suite, unsigned Android resources,
+Java compilation and unit tests. Local preflight, links, release metadata
+and image hashes passed. No APK published. Main unchanged.
+
+Only the two finished B3 JPEGs in docs/images/ were approved for publication.
+Keep source artwork and other mockups private. Overlay sources and tests
+live in src/, configuration in tools/config/ and notes in docs/. Assembled
+paths are unchanged. Preserve the historical release.json trigger.
+Claude's [onboarding](collaboration.md) is pending.
 
 Test.34 readiness 6149d93 passed [Checks #40](https://github.com/seandettmann/isaacdsplus/actions/runs/52252203646)
 including unsigned Android checks and upgrade fixtures for stable and
@@ -27,7 +32,7 @@ installation. Preserve upgrades and local play. Only **Sync now** sends
 saves. Close other clients because concurrent writes can race commit.
 Submit only durable pending awards automatically. Review replacements with
 suspensions. Keep four copies per side and recover interrupted undo using
-both hashes. See [sync audit](docs/steam-sync.md).
+both hashes. See [sync audit](steam-sync.md).
 
 Keep direct launch, read-only Run History and native Save & Exit. Leave
 old mod selections dormant except for required Continue engines. Preserve
@@ -45,7 +50,7 @@ and selection. Test Down from highlighted
 Options separately with D-pad and left stick, A to open, B and Up to return.
 Compare each route with touch, recording screen, focus and any restart.
 
-For the sync audit, start [Thor stage 1](docs/thor.md) offline.
+For the sync audit, start [Thor stage 1](thor.md) offline.
 Back up first. Stop between stages. Use disposable data for the upgrade
 matrix and later stages. Verify progress, preferences, Continue, legacy
 engines, stock play after resume, history, navigation, wake, HUD, edition
